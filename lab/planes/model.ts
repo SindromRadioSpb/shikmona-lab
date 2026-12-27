@@ -1,3 +1,4 @@
+import {displayFixed} from '../decimal'
 /** mm for coordinates, µm for individual height deviations. */
 export type Method='flatness'|'parallelism'
 export const scenarios=[
@@ -9,7 +10,7 @@ export const scenarios=[
 export const points=Array.from({length:9},(_,i)=>({x:(i%3-1)*40,y:(1-Math.floor(i/3))*20})).concat({x:-20,y:10})
 export const path=[0,1,2,5,4,3,6,7,8]
 export const tolerance=60
-export const mm=(u:number,n=3)=>(u/1000).toFixed(n).replace('.',',')
+export const mm=(u:number,n=3)=>displayFixed(u/1000,n)
 export type Contact={x:number,y:number,h:number}
 export function height(index:number,x:number,y:number){
  const {rise,crown,bump}=scenarios[index]

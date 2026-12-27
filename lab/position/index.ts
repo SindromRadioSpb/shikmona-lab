@@ -1,4 +1,5 @@
 import type {Mount} from '../core'
+import {attemptMeta} from '../../app/attempts'
 
 // The selected example survives navigation, but a request to open a particular
 // chapter only applies on the next mount. The lesson stores its own values.
@@ -53,7 +54,7 @@ export const mount:Mount=(root,ctx)=>{
   if(d.attempts.length>count)for(const r of d.attempts.slice(count)){
    if(typeof r?.method!=='string')continue
    ctx.log({step:r.method,detail:[r.source,r.response,r.feedback].filter(Boolean).join(' · '),
-    outcome:r.outcome==='pass'||r.outcome==='retry'?r.outcome:r.feedback==='Верно'?'pass':r.method.startsWith('Зачёт')?'retry':'info'})
+    outcome:attemptMeta(r).outcome})
   }
   count=d.attempts.length
   ctx.save({count,summary})

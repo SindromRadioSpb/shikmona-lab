@@ -1,3 +1,4 @@
+import {displayFixed} from '../decimal'
 export const ids = ['intro','datums','concentricity','shaftMMC','lmc'] as const
 export type Task = typeof ids[number]
 // All linear input values in integer micrometres. No limits are checked on formatted strings.
@@ -21,7 +22,7 @@ export const choices:Record<Task,Preset[]>={
  shaftMMC:[item('Сборка с зазором',45,60,9940),item('Наибольший палец',45,60),item('Касание кольца',60,80,9900),item('Слишком тонкий палец',0,0,9880)],
  lmc:[item('Тонкая стенка',80,0,10060),item('Предельное касание',50,0,10100),item('Сдвиг от края',-110,0,10050),item('Меньшее отверстие',80)]
 }
-export const mm=(u:number,n=3)=>(u/1000).toFixed(n).replace('.',',').replace('-','−')
+export const mm=(u:number,n=3)=>displayFixed(u/1000,n).replace('-','−')
 export const sq=(u:number)=>u<0?'('+mm(u)+')²':mm(u)+'²'
 export const axes=['Сдвиг X','Сдвиг Y','Сдвиг Z','Поворот X','Поворот Y','Поворот Z']
 // Workpiece 80 × 50 mm. Positions of the centres of physical contact pads.

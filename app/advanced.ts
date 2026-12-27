@@ -106,9 +106,9 @@ export function extraLab(part:number,s:Experiments,h:Hooks){
    field('slide'+key).value=String(v);field('num'+key).value=mm(v)
   }
   const plus=mm(r.allowance)
-  $('mmCalc').innerHTML=(r.valid?'<div>Добавка = '+mm(item.d)+' − '+mm(minD)+' = <b>'+plus+'</b></div>'+
-   '<div>Предел E = '+mm(basic)+' + '+plus+' = <b>'+mm(r.limit)+' мм</b></div>'+
-   '<div>E = '+r.position.display+' мм　'+tag(r.ok,r.position.label)+'</div>':
+  $('mmCalc').innerHTML=(r.valid?'<div>Добавка = <bdi dir="ltr">'+mm(item.d)+' − '+mm(minD)+' = <b>'+plus+'</b></bdi></div>'+
+   '<div>Предел E = <bdi dir="ltr">'+mm(basic)+' + '+plus+' = <b>'+mm(r.limit)+' мм</b></bdi></div>'+
+   '<div><bdi dir="ltr">E = '+r.position.display+' мм</bdi>　'+tag(r.ok,r.position.label)+'</div>':
    tag(false,'Размер вне '+mm(minD)+' … '+mm(maxD)+' мм')+'<p>Сначала исправьте размер. Добавка не может устранить нарушение размера.</p>')
   if(isGauge){
    $('extraTable').innerHTML=table()
@@ -199,7 +199,7 @@ function formLab(s:Experiments,h:Hooks,footer:()=>void){
    const a=sampleProfile(model,4),b=sampleProfile(model,32)
    const delta=Math.abs(a.e-b.e)
    const side=(v:typeof a)=>v.e<=g.T?'≤':'&gt;'
-   $('scanResult').innerHTML='<div class="rule">4 точки · '+fmt(a.e,4)+' '+side(a)+' '+fmt(g.T)+'<br>32 точки · '+fmt(b.e,4)+' '+side(b)+' '+fmt(g.T)+'</div>'+
+   $('scanResult').innerHTML='<div class="rule">4 точки · <bdi dir="ltr">'+fmt(a.e,4)+' '+side(a)+' '+fmt(g.T)+'</bdi><br>32 точки · <bdi dir="ltr">'+fmt(b.e,4)+' '+side(b)+' '+fmt(g.T)+'</bdi></div>'+
     '<p>Центр по 4 точкам ('+coord(a.cx)+'; '+coord(a.cy)+'), по 32 точкам ('+coord(b.cx)+'; '+coord(b.cy)+'). Координаты в мм от заданного центра зоны.</p>'+
     '<p>'+(model.amp===0?'Обе выборки восстановили один и тот же круг. Задайте три волны и повторите.':
      delta>.0001?'Две оценки E различаются на '+fmt(delta,4)+' мм. Между четырьмя точками остались незамеченные участки.':

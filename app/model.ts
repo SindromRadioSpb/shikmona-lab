@@ -1,7 +1,8 @@
+import {displayFixed} from '../lab/decimal'
 import data from '../lesson/plate.json'
 export const {drawing:g,assumed:plate,examplesUm:examples,chapters}=data
 export const points=[0,1,2,3].map(i=>[g.far-(i%2?0:g.pitch),g.far-(i<2?g.pitch:0)])
-export const fmt=(n:number,p=3)=>n.toFixed(p).replace('.',',')
+export const fmt=(n:number,p=3)=>displayFixed(n,p)
 export function measure(x:number,y:number,T=g.T,scale=1) {
  const q=4*(x*x+y*y),limit=(Math.round(T*1000)*scale)**2
  const e=Math.sqrt(q)/(scale*1000)

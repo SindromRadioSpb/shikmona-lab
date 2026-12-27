@@ -6,6 +6,7 @@ import type {LessonContext,LessonDefinition,Dispose,LessonId} from './core'
 import {initRoomSound,workshopSound} from './tide/roomSound'
 import {lessonText} from './language'
 import topics from './topics.json'
+import packageInfo from '../package.json'
 import hero from './images/dial.jpg'
 import {groups,bridges} from './groups'
 let selected=-1
@@ -90,7 +91,7 @@ function home(){
   <div class="lab-stations">
    ${groups.map(({name,photo,lessons},i)=>group(name,photo,lessons,i)).join('')}
   </div>
-  <div class="lab-end">Лаборатория · 0.7.0　 ${tip}</div>
+  <div class="lab-end">Лаборатория · ${packageInfo.version}　 ${tip}</div>
  </div>`
  const choose=(index:number)=>{
   selected=index
@@ -117,20 +118,20 @@ async function open(){
  lastRoute=id||''
  active=catalog.find(d=>d.id===id)
  workshopSound(active||id==='compare'?'measurement':id==='tide'?'room':'')
- const homeLabel=active||id==='tide'||id==='compare'?'Выбор практикума':'Метрология'
+ const homeLabel=active||id==='tide'||id==='compare'||id==='show'||id==='studio'?'Выбор практикума':'Метрология'
  el('lab-home').querySelector('span')!.textContent=homeLabel
  el('lab-home').setAttribute('aria-label',homeLabel)
  explore=mode==='explore'
  el('lab-location').hidden=!active
  el('lab-index').hidden=!!active
- el('lab-home').setAttribute('aria-current',!active?'page':'false')
+ el('lab-home').setAttribute('aria-current',!id?'page':'false')
  all.hidden=true
  document.body.classList.toggle('in-lesson',!!active)
  window.scrollTo(0,0)
  if(id==='show'||id==='compare'||id==='studio'||id==='tide'){
   const ctl=new AbortController()
   current=ctl
-  document.title=(id==='show'?'Демонстрация':'Круглость и биение')+' · Метрология'
+  document.title=(id==='show'?'Демонстрация':id==='studio'?'Осмотр приборов в 3D':id==='tide'?'Приливная станция':'Круглость и биение')+' · Метрология'
   const screen=document.createElement('div')
   screen.innerHTML='<p class="lab-loading" role="status">Готовим демонстрацию…</p>'
   host.replaceChildren(screen)
@@ -202,10 +203,10 @@ function showPlan(){
 function showLog(){
  const record=journal.export(catalog)
  const list=record.records.map(r=>`<section class="lab-record">
- <h3><a href="#/${r.id}">${r.title}</a><span>${r.percent}%</span></h3>
- <p>${esc(r.summary)||'Нет завершённых действий.'}</p>
- ${r.retry?'<p><b>Повторная попытка · '+r.retry.percent+'%</b> '+esc(r.retry.summary)+'</p>':''}
- ${r.events.length?'<details><summary>Записи · '+r.events.length+'</summary>'+r.events.map(e=>'<div class="lab-event"><b>'+esc(e.step)+' · '+(titles[e.outcome]??'')+'</b><p>'+esc(e.detail)+'</p></div>').join('')+'</details>':''}</section>`).join('')
+ <h3><a href="#/${r.id}">${r.title}</a><span dir="ltr" style="unicode-bidi:isolate">${r.percent}%</span></h3>
+ <p dir="auto">${esc(r.summary)||'Нет завершённых действий.'}</p>
+ ${r.retry?'<p><b>Повторная попытка · '+r.retry.percent+'%</b> <bdi>'+esc(r.retry.summary)+'</bdi></p>':''}
+ ${r.events.length?'<details><summary>Записи · '+r.events.length+'</summary>'+r.events.map(e=>'<div class="lab-event"><b><bdi>'+esc(e.step)+'</bdi> · '+(titles[e.outcome]??'')+'</b><p dir="auto">'+esc(e.detail)+'</p></div>').join('')+'</details>':''}</section>`).join('')
  modal('Журнал занятий','<p>Пройдено '+progress()+' из '+catalog.length+'. Зачёт сохраняется при повторе. Свободные опыты в журнал не входят. Результаты хранятся в текущей вкладке.</p><div class="lab-save"><button id="export">Скачать JSON</button><button id="printLab">Печать / PDF</button></div>'+list+'<p>'+tip+'</p>','lab-journal')
  el('export').onclick=()=>{
   const a=document.createElement('a')

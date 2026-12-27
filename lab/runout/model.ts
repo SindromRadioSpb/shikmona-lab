@@ -1,3 +1,4 @@
+import {displayFixed} from '../decimal'
 import {type Exercise, type Station, type Measurements, defaults, evaluate, isExercise, stations, trace, parseAnswer} from './physics'
 
 export type Camera='whole'|'dial'|'contact'|'diagram'
@@ -18,7 +19,7 @@ export type State={
  verified:boolean
  completed:boolean
 }
-export const fmt=(n:number)=> (n/1000).toFixed(3).replace('.',',').replace('-','−')
+export const fmt=(n:number)=> displayFixed(n/1000,3).replace('-','−')
 export const place=(x:number)=>x===0?'0':x>0?'+'+x:'−'+Math.abs(x)
 export const title=(total:boolean)=>total?'Полное радиальное биение':'Круговое радиальное биение'
 export function fresh(total:boolean,mode:LessonMode):State{

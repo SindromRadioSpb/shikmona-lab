@@ -1,5 +1,7 @@
 import english from './en.json'
 import hebrew from './he.json'
+import decimalText from './decimal-text.json'
+const decimalKeys=new Set(decimalText)
 import './language.css'
 
 const key='shikmona.language'
@@ -17,7 +19,7 @@ export function lessonText(text:string){
  return text.replace(/[^<>"'&\n]+/g,part=>{
   const source=part.trim()
   const translation=Object.hasOwn(dictionary,source)?dictionary[source]:undefined
-  return translation?part.replace(source,()=>translation):part
+  return translation?part.replace(source,()=>translation):decimalKeys.has(source)?part.replace(source,()=>source.replace(/(\d),(?=\d)/g,'$1.')):part
  })
 }
 
@@ -26,7 +28,7 @@ if(language!=='ru'){
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT)
  while(walker.nextNode()){
   const node=walker.currentNode as Text
-  if(/[а-яё]/i.test(node.data))node.data=lessonText(node.data)
+  node.data=lessonText(node.data)
  }
  for(const element of document.querySelectorAll('[aria-label],[title],[placeholder],[alt]')){
   for(const name of ['aria-label','title','placeholder','alt']){
