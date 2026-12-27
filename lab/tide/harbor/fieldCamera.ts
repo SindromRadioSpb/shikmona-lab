@@ -25,7 +25,9 @@ export function fieldCamera(renderer:T.WebGLRenderer){
  uniform vec4 projection;
  uniform float sunlit;
  float distanceZ(vec2 uv){
-  float z=texture2D(tDepth,uv).x;
+  // Screen buffers have one level. Explicit LOD avoids implicit gradients
+  // inside the depth-dependent sampling loop on ANGLE/D3D11.
+  float z=textureLod(tDepth,uv,0.).x;
   return clipRange.x/(1.-z*(1.-clipRange.x/clipRange.y));
  }
  vec3 unprojectPoint(vec2 uv,float z){return vec3(((2.*uv-1.)+projection.zw)*projection.xy,-1.)*z;}
@@ -68,7 +70,7 @@ export function fieldCamera(renderer:T.WebGLRenderer){
      for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
       vec2 v=uv+vec2(float(i),float(j))*pixel*2.;
       float w=1./(1.+abs(distanceZ(v)-z)/(.013+.006*z));
-      occ+=texture2D(tContact,v).r*w;
+      occ+=textureLod(tContact,v,0.).r*w;
       count+=w;
      }
      occ/=max(.01,count);
