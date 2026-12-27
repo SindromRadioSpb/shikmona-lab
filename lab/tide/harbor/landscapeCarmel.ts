@@ -54,7 +54,10 @@ export function carmelGroves(height:Terrain,add:(x:number,z:number,y:number,h:nu
    const floor=height(X,Z)
    if(floor<4.2)continue
    const tall=random()<.55
-   const h=tall?5.2+random()*5.8:2.4+random()*3.7
+   // The high ridge seen in 085 has a low crown line. Leave the mapped
+   // tree heights intact, taper only the supplementary shrub layer.
+   const ridge=Math.min(1,Math.max(0,(floor-76)/35))
+   const h=(tall?5.2+random()*5.8:2.4+random()*3.7)*(1-.83*ridge*ridge*(3-2*ridge))
    add(X,Z,floor-h*.11,h,(tall?0:2)+(random()<.5?0:1),.57+.73*grove+.31*random())
   }
  }

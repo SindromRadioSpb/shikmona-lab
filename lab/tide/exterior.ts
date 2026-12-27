@@ -120,7 +120,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  function observeAt(which:Landmark,animated=true){
   if(walking())savePose(true);stopMotion();visit=undefined
   if(animated&&!reduced)dissolve();visitorMode='observe';spot=which;control.enabled=false
-  const p=shot(which);cam.position.copy(V(...p.eye));({yaw,pitch}=orientation(cam.position,V(...p.target)));cam.fov=cam.aspect<1.5?Math.min(100,T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(p.fov)/2)*1.5/cam.aspect))):p.fov;cam.near=.14;lensShift=p.shift;frame();lighting();visitorLook();visitorState();workshopSound(shoreSound())
+  const p=shot(which);cam.position.copy(V(...p.eye));({yaw,pitch}=orientation(cam.position,V(...p.target)));cam.fov=cam.aspect<1.5?Math.min(100,T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(p.fov)/2)*1.5/cam.aspect))):p.fov;cam.near=which==='hillside'?1:.14;lensShift=p.shift;frame();lighting();visitorLook();visitorState();workshopSound(shoreSound())
  }
  function walkTo(which:Landmark,animated=true){
   if(animated&&!reduced)dissolve();if(!arrive(which)){observeAt(which,false);root.dispatchEvent(new CustomEvent('visitor-unavailable',{detail:which}))}
@@ -154,7 +154,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   scene.environmentIntensity=clear?.71:mode==='orbit'?.54:.75
   gl.toneMappingExposure=mode==='orbit'?(clear?1.02:.97):1.05
   scene.backgroundRotation.y=clear?1.58:1.74;scene.environmentRotation.y=scene.backgroundRotation.y
-  const fog=scene.fog as T.FogExp2;fog.color.set(clear?0xc1d3df:0x9fabba);fog.density=clear?(far?.00039:.00064):far?.00085:.00165
+  const fog=scene.fog as T.FogExp2;fog.color.set(clear?0xc1d3df:0x9fabba);fog.density=clear?(far?.000185:.00064):far?.00040:.00165
   sun.position.copy(clear?V(35,78,-53):V(-18,70,-78))
   if(sea)sea.water.material.uniforms.sunDirection.value.copy(sun.position).normalize()
   sun.color.set(clear?0xffefd3:0xffefd9);sun.intensity=clear?3.91:mode==='orbit'?.92:1.78
@@ -190,7 +190,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   // Pause ongoing movement before capturing; the photo never repositions the visitor.
   stopMotion();savePose(true)
   const point=shot(key),width=1280,height=640
-  const photo=new T.PerspectiveCamera(point.fov,2,.14,6500)
+  const photo=new T.PerspectiveCamera(point.fov,2,key==='hillside'?1:.14,6500)
   photo.position.copy(V(...point.eye));photo.lookAt(V(...point.target))
   if(point.shift)photo.setViewOffset(width,height,point.shift[0]*width,point.shift[1]*height,width,height)
   const size=gl.getSize(new T.Vector2()),ratio=gl.getPixelRatio()
