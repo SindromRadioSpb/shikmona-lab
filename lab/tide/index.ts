@@ -1,5 +1,6 @@
 import './style.css'
 import {roomVolume,setRoomVolume,workshopSound} from './roomSound'
+import {catalog} from '../catalog'
 import {viewpoints,shot} from './harbor/viewpoints'
 import type {Landmark,SiteView} from './exterior'
 import referencePools from './harbor/reference-pools.jpg'
@@ -36,10 +37,10 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  let mode:SiteView=Object.hasOwn(shots,locationKey)?locationKey:'room',paused=reduced,rotating=false
  const hashParts=location.hash.split('/')
  let selected:Landmark=Object.hasOwn(viewpoints,hashParts[3])?hashParts[3] as Landmark:'passage'
- let lampOn=true,day=mode==='orbit'&&hashParts.includes('day'),observing=hashParts.includes('photo')||!['passage','yard','gallery'].includes(selected)
+ let lampOn=true,day=mode==='orbit'&&hashParts.includes('day'),observing=hashParts.includes('photo')||!['passage','yard','gallery'].includes(selected)||!!hashParts[3]&&selected!=='passage'&&!hashParts.includes('walk')
  const resumeInitial=!hashParts[3]||performance.getEntriesByType('navigation').some(e=>(e as PerformanceNavigationTiming).type==='reload')&&!observing
  let app:Awaited<ReturnType<typeof import('./exterior').openSiteView>>=null
- host.innerHTML=`<article class="tide"><header class="tide-head"><div><small>Шикмона · Хайфа</small><h1>Приливная станция</h1></div></header>
+ host.innerHTML=`<article class="tide"><header class="tide-head"><div><small>Шикмона · Хайфа</small><h1>Приливная станция</h1></div><a id="visitor-lesson" hidden>Вернуться к занятию</a></header>
  <section class="tide-scene harbor-stage"><img id="harbor-poster" src="${hall}" alt="Морская мастерская"><div id="harbor-live"></div>
  <nav class="tide-view" aria-label="Расположение камеры">${Object.entries(shots).map(([key,s])=>'<button data-view="'+key+'">'+s.name+'</button>').join('')}</nav>
  <span id="harbor-load" role="status">Готовим трёхмерную сцену…</span>
@@ -60,6 +61,7 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  <p>Фрагменты двора, кровли, воды и растительности адаптированы из <a href="https://commons.wikimedia.org/wiki/File:Haifa_Oceanographic_Institute_air_dec_2021.jpg">аэрофотографии Элдара Эльдади, 2021</a>. Для этих текстур действует <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
  <p>Земная поверхность <a href="https://registry.opendata.aws/sentinel-2-l2a-cogs/">Contains modified Copernicus Sentinel data (2023)</a> · Рельеф <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> · Картография <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> · <a href="#" id="harbor-data" download="shikmona-geography.json">Данные карты</a> · Текстуры <a href="https://polyhaven.com/">Poly Haven</a> (CC0).</p></details></footer></article>`
  const get=<T extends HTMLElement=HTMLElement>(id:string)=>host.querySelector<T>('#'+id)!
+ try{const route=sessionStorage.getItem('shikmona.visitor.lesson')??'';const match=route.match(/^#\/([A-Za-z][A-Za-z0-9]*)(?:\/(explore|check))?$/);if(match&&catalog.some(d=>d.id===match[1])){const link=get<HTMLAnchorElement>('visitor-lesson');link.href=route;link.hidden=false}}catch{}
  get('harbor-data').onclick=async e=>{
   e.preventDefault()
   const [map,city,plants,transit]=await Promise.all([import('./harbor/geography.json'),import('./harbor/landscapeCity.json'),import('./harbor/landscapePlants.json'),import('./harbor/yardSurveyTransit.json')])
@@ -80,7 +82,7 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
   waves.setAttribute('aria-pressed',String(!paused));turn.setAttribute('aria-pressed',String(rotating))
  }
  function updateAddress(){
-  const tail=mode==='orbit'?'/'+selected+(observing?'/photo':'')+(day?'/day':''):''
+  const tail=mode==='orbit'?'/'+selected+(observing?'/photo':'/walk')+(day?'/day':''):''
   history.replaceState(history.state,'',mode==='room'?'#/tide':'#/tide/'+mode+tail)
  }
  function describeSpot(){

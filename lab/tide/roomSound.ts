@@ -29,7 +29,7 @@ function paint(){
 }
 async function sync(){
  if(!ambientAllowed()||!enabled||!unlocked||!context||document.hidden){++epoch;mix.stop();running=false;paint();return}
- if(running){mix.set(level,context,pan,dropsPan,distance);return}
+ if(running){mix.set(level,context,pan,dropsPan,distance);paint();return}
  const token=++epoch;running=true;paint()
  try{await mix.play(surf,sill,level,context);if(token===epoch)mix.set(level,context,pan,dropsPan,distance)}
  catch{if(token===epoch){running=false;paint()}}

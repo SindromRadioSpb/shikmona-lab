@@ -2933,5 +2933,6 @@
  "Здесь нет проверенного прохода. Открыт исходный обзорный ракурс.": "There is no verified walking route here. The original observation view is open.",
  "Вы находитесь в едином мире. Осматривайтесь на месте или двигайтесь по доступной поверхности.": "You are in one continuous world. Look around in place or move across accessible surfaces.",
  "Прогулка: WASD, стрелки и перетаскивание": "Walk: WASD, arrow keys and drag",
- "Наблюдение: поворачивайте взгляд перетаскиванием или стрелками": "Observation: drag or use arrow keys to look around"
+ "Наблюдение: поворачивайте взгляд перетаскиванием или стрелками": "Observation: drag or use arrow keys to look around",
+ "Вернуться к занятию": "Return to lesson"
 }
