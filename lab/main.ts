@@ -146,6 +146,7 @@ async function open(){
  explore=mode==='explore'&&!!active&&allowExplore(active)
  checking=mode==='check'&&!!active&&isOriginal(active)
  if(active&&mode==='explore'&&!explore)history.replaceState(history.state,'',path(active))
+ if(active)try{sessionStorage.setItem('shikmona.visitor.lesson',location.hash)}catch{}
  el('lab-location').hidden=!active
  el('lab-index').hidden=!!active
  el('lab-explore').hidden=!!active&&!allowExplore(active)

@@ -115,3 +115,22 @@
 #comparison-choice{display:block;margin-bottom:12px}#comparison-choice[hidden]{display:none}#comparison-choice select{font:inherit;max-width:100%}
 #harbor-path label{display:flex;align-items:center;gap:8px}
 @media(max-width:650px){.harbor-stage{aspect-ratio:1.1;min-height:290px}.harbor-zoom{right:6px;bottom:6px}.harbor-stage .tide-view{gap:4px}.harbor-stage .tide-view button{padding:6px 8px}}
+/* Unified visitor: compact place selector and thumb-friendly movement. */
+#harbor-spots{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border:1px solid #d0dddd;border-radius:10px;background:#fff;margin:12px 0 0}
+.visitor-location{display:grid;gap:2px;min-width:9rem}.visitor-location small{font-size:12px;color:#527070}.visitor-location strong{font-weight:700}
+.visitor-picker{display:flex;align-items:center;gap:8px;flex:1;min-width:12rem;max-width:23rem}.visitor-picker select{min-width:0;max-width:100%;flex:1;font-size:14px}
+#visitor-help{margin-inline-start:auto;font-size:13px;color:#386064}#visitor-help summary{cursor:pointer;font-weight:650}#visitor-help[open]{flex-basis:100%;margin-inline-start:0}#visitor-help p{margin:.5rem 0;max-width:75ch}
+#visitor-notice{font-size:13px;color:#754b1c;background:#fff2d7;padding:9px 12px;border-radius:8px;margin-top:8px}
+#visitor-pad{position:absolute;bottom:12px;left:12px;display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px);gap:5px;direction:ltr;touch-action:none}
+#visitor-pad button{background:#172e38d9;color:white;border-color:#ffffff66;padding:0;font-size:22px;border-radius:11px;touch-action:none;user-select:none;box-shadow:0 2px 10px #0003}
+#visitor-pad button:active{background:#397e74}#visitor-pad [data-move=w]{grid-area:1/2}#visitor-pad [data-move=a]{grid-area:2/1}#visitor-pad [data-move=s]{grid-area:2/2}#visitor-pad [data-move=d]{grid-area:2/3}
+@media (pointer:fine) and (min-width:900px){#visitor-pad{opacity:.72}#visitor-pad:hover,#visitor-pad:focus-within{opacity:1}}
+@media(max-width:650px){.harbor-stage{min-height:340px;aspect-ratio:.95}#harbor-spots{gap:8px;padding:9px}.visitor-location{min-width:8rem}.visitor-picker{min-width:9rem;max-width:none;flex:1}.visitor-picker select{font-size:13px}#visitor-help{font-size:12px}#visitor-pad{left:8px;bottom:8px;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(2,44px)}#visitor-return{min-height:44px}}
+
+#harbor-spots{background:#203b43;color:#f2f8f8;border-color:#46636b}
+#harbor-spots .visitor-location small,#harbor-spots .visitor-picker,#harbor-spots #visitor-help{color:#d1e4e4}
+#harbor-spots .visitor-location strong{color:#f5fbfa}
+#harbor-spots select{background:#f5faf9;color:#19383e}
+#visitor-lesson{padding:9px 12px;border-radius:8px;border:1px solid #739a9b;color:#c6e9e2;text-decoration:none;font-size:14px;font-weight:650}
+#visitor-lesson:hover{background:#234951;color:white}
+@media(max-width:650px){#visitor-lesson{min-height:44px;display:flex;align-items:center}}

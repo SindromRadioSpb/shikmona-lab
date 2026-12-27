@@ -5,7 +5,7 @@ import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import buildingUrl from './harbor/campus.glb?url'
 import workshopUrl from './world/room.glb?url'
 import stoneApronUrl from './harbor/worn-stones.glb?url'
-import {fieldPassage,passageEye,passageEntry,passageAim,windowAim,cutPassageDaylight,removeCircularFoundation,outsidePassageWall} from './harbor/fieldPassage'
+import {fieldPassage,passageEye,passageEntry,passageAim,windowAim,cutPassageDaylight,removeCircularFoundation} from './harbor/fieldPassage'
 import {installStrandSurface} from './harbor/shore-selection'
 import {removeOldTowerStem} from './harbor/fieldTower'
 import {towerFinish} from './harbor/towerFinish'
@@ -13,6 +13,7 @@ import shoreUrl from './harbor/shore.glb?url'
 import benchUrl from '../bench/bench.glb?url'
 import dayUrl from './harbor/selected-day.hdr?url'
 import {shot,type Landmark} from './harbor/viewpoints'
+import {WalkSurface,EYE_HEIGHT,lookDirection,orientation,turn,validSavedPose,type Pose} from './harbor/navigation'
 import {anchorage} from './harbor/anchorage'
 import skyUrl from './harbor/selected-overcast.hdr?url'
 import lampUrl from './world/task-light.hdr?url'
@@ -32,12 +33,14 @@ type Point=[number,number,number]
 const V=(...p:Point)=>new T.Vector3(...p)
 const up=V(0,1,0)
 
-export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:boolean,onProgress:(t:string)=>void,initial:()=>{mode:SiteView,spot:Landmark,day:boolean}){
+export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:boolean,onProgress:(t:string)=>void,initial:()=>{mode:SiteView,spot:Landmark,day:boolean,resume?:boolean,observe?:boolean}){
  const canvas=document.createElement('canvas')
  const context=canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance',alpha:false})
  if(!context)throw new Error('WebGL 2 unavailable')
  const gl=new T.WebGLRenderer({canvas,context,antialias:true})
- gl.setPixelRatio(Math.min(devicePixelRatio,1.65))
+ const phoneQuality=matchMedia('(pointer: coarse)').matches||innerWidth<650,frameInterval=phoneQuality?32:16.5
+ let quality=Math.min(devicePixelRatio,phoneQuality?1.35:1.65),slowFrames=0,measuredFrames=0,measuredTime=0
+ gl.setPixelRatio(quality)
  gl.toneMapping=T.ACESFilmicToneMapping;gl.toneMappingExposure=1.05
  gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFSoftShadowMap
  gl.shadowMap.autoUpdate=false;gl.shadowMap.needsUpdate=true
@@ -73,9 +76,55 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  let bench:T.Object3D|undefined,institute:T.Object3D|undefined
  let lampEnv:T.Texture|undefined,skyEnv:T.WebGLRenderTarget|undefined,skyMap:T.Texture|undefined
  let dayMap:T.DataTexture|undefined,dayEnv:T.WebGLRenderTarget|undefined,day=false
- let passagePosition=0
- const walking=()=>mode==='orbit'&&spot==='passage'
- const shoreSound=()=>walking()?'seaward-passage':day?'sunshore':'shore'
+ let visitorMode:'walk'|'observe'='observe',nav:WalkSurface|undefined,yaw=0,pitch=0,walkPose:Pose|undefined,walkSpot:Landmark='passage',lastSave=0
+ const walking=()=>mode==='orbit'&&visitorMode==='walk'
+ const shoreSound=()=>walking()&&walkSpot==='passage'?'seaward-passage':day?'sunshore':'shore'
+ const walkGround=(x:number,z:number)=>{const map=V(x,0,z).applyAxisAngle(up,T.MathUtils.degToRad(-38));return groundHeight(map.x+9,map.z+6)}
+ const motion=new Set<string>();let targetWalk:T.Vector3|undefined
+ const stopMotion=()=>{motion.clear();targetWalk=undefined}
+ const keyPose='shikmona.visitor.pose.v1'
+ try{const saved=JSON.parse(localStorage.getItem(keyPose)||'null');if(validSavedPose(saved?.pose)&&['passage','yard','gallery'].includes(saved?.spot)){walkPose=saved.pose;walkSpot=saved.spot}}catch{}
+ function savePose(force=false){
+  if(!walking())return
+  walkPose={x:cam.position.x,y:cam.position.y,z:cam.position.z,yaw,pitch}
+  if(force||performance.now()-lastSave>350){lastSave=performance.now();try{localStorage.setItem(keyPose,JSON.stringify({pose:walkPose,spot:walkSpot}))}catch{}}
+ }
+ function visitorLook(){
+  yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));control.target.copy(cam.position).add(lookDirection(yaw,pitch));cam.lookAt(control.target);cam.updateMatrixWorld();rain.update(clock,cam.position);sound();draw()
+  if(walking())savePose()
+  root.dataset.visitorPosition=cam.position.toArray().map(v=>v.toFixed(4)).join(',');root.dataset.visitorHeading=[yaw,pitch].map(v=>v.toFixed(4)).join(',')
+ }
+ function visitorState(){view.setAttribute('aria-label',walking()?'Прогулка: WASD, стрелки и перетаскивание':'Наблюдение: поворачивайте взгляд перетаскиванием или стрелками');root.dataset.visitorMode=visitorMode;root.dataset.currentSpot=spot;root.dispatchEvent(new CustomEvent('visitor-mode',{detail:{mode:visitorMode,spot}}))}
+ function arrive(which:Landmark,resume=false){
+  if(!nav)return false
+  const key=which==='gallery'||which==='yard'?which:'passage'
+  let eye:T.Vector3|undefined,dir:{yaw:number,pitch:number}|undefined
+  if(resume&&walkPose){eye=nav.position(walkPose.x,walkPose.z,walkPose.y-EYE_HEIGHT);if(eye)dir={yaw:walkPose.yaw,pitch:walkPose.pitch}}
+  if(!eye){
+   const p=key==='passage'?passageEye(passageEntry):key==='yard'?V(9,0,-44):V(-40,0,-13)
+   eye=nav.spawn(p.x,p.z,key==='passage'?.32:walkGround(p.x,p.z),key==='passage'?2:6)
+   if(eye)dir=orientation(eye,key==='passage'?passageAim:key==='yard'?V(-20,3.5,-22):V(-8,5,0))
+  }
+  if(!eye||!dir)return false
+  if(walking()&&!resume)savePose(true)
+  stopMotion();visit=undefined;visitorMode='walk';spot=walkSpot=resume&&walkPose?walkSpot:key;control.enabled=false
+  cam.position.copy(eye);yaw=Math.atan2(Math.sin(dir.yaw),Math.cos(dir.yaw));pitch=T.MathUtils.clamp(dir.pitch,-1.48,1.48);cam.fov=66;cam.near=.045;lensShift=undefined;frame();lighting();visitorLook();savePose(true);visitorState();workshopSound(shoreSound());return true
+ }
+ function observeAt(which:Landmark,animated=true){
+  if(walking())savePose(true);stopMotion();visit=undefined
+  if(animated&&!reduced)dissolve();visitorMode='observe';spot=which;control.enabled=false
+  const p=shot(which);cam.position.copy(V(...p.eye));({yaw,pitch}=orientation(cam.position,V(...p.target)));cam.fov=cam.aspect<1.5?Math.min(100,T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(p.fov)/2)*1.5/cam.aspect))):p.fov;cam.near=.14;lensShift=p.shift;frame();lighting();visitorLook();visitorState();workshopSound(shoreSound())
+ }
+ function walkTo(which:Landmark,animated=true){
+  if(animated&&!reduced)dissolve();if(!arrive(which)){observeAt(which,false);root.dispatchEvent(new CustomEvent('visitor-unavailable',{detail:which}))}
+ }
+ function resumeWalk(){if(!arrive(walkSpot,true))walkTo('yard')}
+ function moveVisitor(dx:number,dz:number){
+  if(!walking()||!nav)return false
+  const next=nav.move(cam.position,dx,dz),moved=next.distanceToSquared(cam.position)>1e-8
+  if(moved){cam.position.copy(next);visitorLook()}return moved
+ }
+ function holdMove(dir:string,active:boolean){if(active){if(walking()){targetWalk=undefined;motion.add(dir)}}else{motion.delete(dir);if(walking())savePose(true)}}
  let lensShift:[number,number]|undefined,spot:Landmark='facade'
  function frame(){
   const width=root.clientWidth,height=root.clientHeight
@@ -104,7 +153,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   if(key!==shadowState){shadowState=key;gl.shadowMap.needsUpdate=true}
  }
  let visit:ReturnType<typeof travel>|undefined
- const destination=new T.Vector3(),pointer=new T.Vector2(),ray=new T.Raycaster()
+ const pointer=new T.Vector2(),ray=new T.Raycaster()
 
  let dirty=true
  function draw(){dirty=true}
@@ -115,7 +164,8 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   if(mode==='bench'&&focus<.5)optics.render(scene,cam,focus);else gl.render(scene,cam)
  }
  function captureView(key:Landmark){
-  // Use the authored photographic frame without moving the visitor's camera.
+  // Pause ongoing movement before capturing; the photo never repositions the visitor.
+  stopMotion();savePose(true)
   const point=shot(key),width=1280,height=640
   const photo=new T.PerspectiveCamera(point.fov,2,.14,6500)
   photo.position.copy(V(...point.eye));photo.lookAt(V(...point.target))
@@ -140,18 +190,10 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  }
  function travel(eye:T.Vector3,target:T.Vector3,lens:number){
   const start=performance.now(),from=cam.position.clone(),aim=control.target.clone(),fov=cam.fov
-  const outside=mode==='orbit'
-  const first=new T.Spherical().setFromVector3(from.clone().sub(aim)),last=new T.Spherical().setFromVector3(eye.clone().sub(target))
-  const arc=Math.atan2(Math.sin(last.theta-first.theta),Math.cos(last.theta-first.theta))
-  const orbit=new T.Spherical(),offset=new T.Vector3()
   return (now:number)=>{
    const t=Math.min(1,Math.max(0,(now-start)/690)),u=t*t*t*(10+t*(-15+6*t))
    control.target.lerpVectors(aim,target,u)
-   if(outside){
-    orbit.set(first.radius*(last.radius/Math.max(.001,first.radius))**u,T.MathUtils.lerp(first.phi,last.phi,u),first.theta+arc*u)
-    cam.position.copy(control.target).add(offset.setFromSpherical(orbit))
-    cam.position.y+=Math.sin(Math.PI*u)*Math.min(14,6*Math.abs(arc))
-   }else cam.position.lerpVectors(from,eye,u)
+   cam.position.lerpVectors(from,eye,u)
    cam.fov=fov+(lens-fov)*u
    cam.lookAt(control.target);cam.updateProjectionMatrix();control.update();return t<1
   }
@@ -161,39 +203,16 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   else{visit=undefined;cam.position.copy(eye);control.target.copy(target);cam.fov=lens;cam.updateProjectionMatrix();control.update();draw()}
  }
  function focusAt(which:Landmark,animated=true){
-  const view=shot(which)
-  const walk=which==='passage',cut=animated&&!reduced&&(walk||walking())
-  if(cut)dissolve()
-  spot=which;lensShift=view.shift;frame();lighting()
-  cam.near=walk?.022:.14
-  control.enableZoom=!walk
-  control.minPolarAngle=walk?.08:.15;control.maxPolarAngle=walk?Math.PI-.08:Math.PI*.55
-  workshopSound(shoreSound())
-  control.minDistance=view.near;control.maxDistance=view.far
-  const fov=cam.aspect<1.5?T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(view.fov)/2)*1.5/cam.aspect)):view.fov
-  if(walk){
-   passagePosition=passageEntry;root.dispatchEvent(new CustomEvent('passage-position',{detail:Math.round(100*passagePosition)}))
-   const eye=passageEye(passageEntry)
-   const facing=passageAim.clone().sub(eye).normalize()
-   control.minDistance=control.maxDistance=.10
-   pose(eye,eye.clone().addScaledVector(facing,.10),view.fov,false)
-  }else pose(V(...view.eye),V(...view.target),fov,animated&&!cut)
-  root.dataset.currentSpot=which
+  if(['passage','yard','gallery'].includes(which))walkTo(which,animated);else observeAt(which,animated)
  }
  function walkPassage(percent:number){
-  if(!walking())return
-  visit=undefined
-  const fraction=T.MathUtils.clamp(percent/100,0,1)
-  const delta=passageEye(fraction).sub(passageEye(passagePosition))
-  passagePosition=fraction;cam.position.add(delta);control.target.add(delta);control.update();sound();draw()
+  if(!walking()||walkSpot!=='passage'||!nav)return
+  const p=passageEye(T.MathUtils.clamp(percent/100,0,1)),eye=nav.spawn(p.x,p.z,.32,.5)
+  if(eye){cam.position.copy(eye);visitorLook();savePose(true)}
  }
  function passageStop(windows:boolean){
-  if(!walking())return
-  passagePosition=windows?.105:passageEntry
-  const eye=passageEye(passagePosition),aim=windows?windowAim:passageAim
-  const direction=aim.clone().sub(eye).normalize()
-  pose(eye,eye.clone().addScaledVector(direction,.1),windows?84:70,false)
-  root.dispatchEvent(new CustomEvent('passage-position',{detail:Math.round(100*passagePosition)}))
+  if(!walking()||walkSpot!=='passage')return
+  walkPassage(windows?10.5:49);({yaw,pitch}=orientation(cam.position,windows?windowAim:passageAim));visitorLook()
  }
  let outgoing:HTMLCanvasElement|undefined
  function dissolve(){
@@ -216,10 +235,10 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   diffusers.forEach(m=>{m.emissiveIntensity=on?2.8:.02})
   gl.shadowMap.needsUpdate=true;draw()
  }
- function switchTo(next:SiteView,animated=true,initialSpot:Landmark='facade'){
+ function switchTo(next:SiteView,animated=true,initialSpot:Landmark='passage',initialResume=false,initialObserve=false){
   const previousMode=mode
   if(previousMode!==next&&animated&&!reduced&&(previousMode==='orbit'||next==='orbit'))dissolve()
-  mode=next;lensShift=undefined;frame()
+  if(walking())savePose(true);stopMotion();if(next!=='orbit')view.setAttribute('aria-label','Объёмная станция. Поворот мышью или стрелками, масштаб колесом, жестом или клавишами плюс и минус.');mode=next;control.enabled=next!=='orbit';lensShift=undefined;frame()
   if(next==='orbit')cabin.removeFromParent()
   else if(!cabin.parent)scene.add(cabin)
   const outside=next==='orbit'
@@ -231,7 +250,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   control.enableZoom=next!=='detail';control.rotateSpeed=outside?.7:.55
   lighting()
   workshopSound(outside?(day?'sunshore':'shore'):next==='bench'?'measurement':next==='room'?'room':'detail')
-  if(outside)focusAt(initialSpot,previousMode==='orbit'&&animated)
+  if(outside){if(initialObserve)observeAt(initialSpot,false);else if((initialResume||previousMode!=='orbit'&&animated)&&walkPose)resumeWalk();else focusAt(initialSpot,previousMode==='orbit'&&animated)}
   else if(next==='detail'){
    const eye=inside([.18,.44,-.74]),toward=V(-4,11.6,0).sub(eye).normalize()
    const target=eye.clone().addScaledVector(toward,1)
@@ -245,7 +264,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  }
  function zoom(factor:number){
   visit=undefined
-  if(walking())cam.fov=T.MathUtils.clamp(cam.fov*factor,36,92)
+  if(mode==='orbit'){cam.fov=T.MathUtils.clamp(cam.fov*factor,6,92);cam.updateProjectionMatrix();draw();return}
   else if(mode==='detail')cam.fov=T.MathUtils.clamp(cam.fov*factor,12,46)
   else{
    const delta=cam.position.clone().sub(control.target)
@@ -256,25 +275,10 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  }
  const started=()=>{visit=undefined}
  control.addEventListener('start',started)
- // Keep the orbit outside the enclosed floors; the open undercroft remains accessible.
- const floors=[
-  new T.Box3(V(-4.6,4.0,-8.0),V(12.0,7.12,1.7)),
-  new T.Box3(V(-5.1,7.12,-9.5),V(12.0,17.04,1.7)),
-  new T.Box3(V(-21.5,3.8,-2.0),V(-2.0,16.90,13.8)),
-  new T.Box3(V(-29.1,1.82,-5.65),V(-7.6,7.32,5.65))
- ]
- const guardRay=new T.Ray(),exitPoint=new T.Vector3(),localEye=new T.Vector3()
+ const localEye=new T.Vector3()
  const changed=()=>{
-  if(mode==='orbit'){
-   const mapped=localEye.copy(cam.position).applyAxisAngle(up,T.MathUtils.degToRad(-38))
-   const floorHeight=groundHeight(mapped.x+9,mapped.z+6)
-   cam.position.y=walking()?cam.position.y:Math.max(.55,floorHeight+.44,cam.position.y)
-   outsidePassageWall(cam.position)
-   for(const floor of floors)if(floor.containsPoint(cam.position)){
-    guardRay.origin.copy(cam.position);guardRay.direction.copy(cam.position).sub(control.target).normalize()
-    if(guardRay.intersectBox(floor,exitPoint))cam.position.copy(exitPoint).addScaledVector(guardRay.direction,.10)
-   }
-  }else{
+  if(mode==='orbit')return
+  {
    cabin.worldToLocal(localEye.copy(cam.position))
    localEye.x=T.MathUtils.clamp(localEye.x,-2.36,2.5)
    localEye.z=T.MathUtils.clamp(localEye.z,-2.68-.39*localEye.x,1.92)
@@ -284,10 +288,10 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   cam.lookAt(control.target);cam.updateMatrixWorld();rain.update(clock,cam.position);sound();if(!visit)draw()
  }
  control.addEventListener('change',changed)
- const onWheel=(e:WheelEvent)=>{if(mode==='detail'||walking()){e.preventDefault();zoom(Math.exp(Math.sign(e.deltaY)*.095))}}
+ const onWheel=(e:WheelEvent)=>{if(mode==='detail'||mode==='orbit'){e.preventDefault();if(!walking())zoom(Math.exp(Math.sign(e.deltaY)*.095))}}
  view.addEventListener('wheel',onWheel,{passive:false})
  const picks=(e:MouseEvent)=>{
-  if(!institute||walking())return
+  if(!institute||mode==='orbit')return
   const r=view.getBoundingClientRect();pointer.set(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height)
   ray.setFromCamera(pointer,cam)
   if(mode==='room'||mode==='bench'){
@@ -295,19 +299,21 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    if(hit){const delta=cam.position.clone().sub(hit.point).setLength(.26);control.minDistance=.065;control.maxDistance=1.4;pose(hit.point.clone().add(delta),hit.point.clone(),35,true)}
    return
   }
-  if(mode!=='orbit')return
-  const hit=ray.intersectObject(institute,true).find(contact=>{
-   for(let node:T.Object3D|null=contact.object;node;node=node.parent)if(!node.visible)return false
-   return true
-  })
-  if(hit){lensShift=undefined;frame();destination.copy(hit.point);const delta=cam.position.clone().sub(hit.point).setLength(Math.max(5,Math.min(22,hit.distance*.52)))
-   control.minDistance=3.4;control.maxDistance=150;pose(hit.point.clone().add(delta),destination.clone(),39,true)}
+
  }
  view.addEventListener('dblclick',picks)
  view.onkeydown=e=>{
+  if(mode==='orbit'){
+   const k=moveKey(e);if(['w','a','s','d'].includes(k)){e.preventDefault();holdMove(k,true);return}
+   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','Escape','+','-','='].includes(e.key)){
+    e.preventDefault();if(e.key==='Escape'){stopMotion();return}if(e.key==='Home'){if(walking())walkTo(walkSpot,false);else observeAt(spot,false);return}
+    if(['+','-','='].includes(e.key)){if(!walking())zoom(e.key==='-'?1.13:.88);return}
+    yaw+=(e.key==='ArrowLeft'?-.09:e.key==='ArrowRight'?.09:0);pitch=T.MathUtils.clamp(pitch+(e.key==='ArrowUp'?.07:e.key==='ArrowDown'?-.07:0),-1.48,1.48);visitorLook();return
+   }return
+  }
   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','=','Home'].includes(e.key))return
   e.preventDefault();visit=undefined
-  if(e.key==='Home'){if(mode==='orbit')focusAt(spot,false);else switchTo(mode,false);return}
+  if(e.key==='Home'){switchTo(mode,false);return}
   if(['+','-','='].includes(e.key)){zoom(e.key==='-'?1.13:.88);return}
   const spherical=new T.Spherical().setFromVector3(cam.position.clone().sub(control.target))
   if(e.key==='ArrowLeft')spherical.theta-=.08
@@ -324,30 +330,72 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  }
  const touches=new Map<number,T.Vector2>();let pinch=0
  const onTouch=(e:PointerEvent)=>{
-  if(e.pointerType!=='touch')return
+  if(mode==='orbit'||e.pointerType!=='touch')return
   if(e.type==='pointermove'&&!touches.has(e.pointerId))return
   if(e.type==='pointerup'||e.type==='pointercancel'){touches.delete(e.pointerId);pinch=0;return}
   touches.set(e.pointerId,new T.Vector2(e.clientX,e.clientY))
   if((mode==='detail'||walking())&&touches.size===2){const [a,b]=Array.from(touches.values());const d=a.distanceTo(b);if(pinch>1&&d>1)zoom(pinch/d);pinch=d}
  }
  for(const key of ['pointerdown','pointermove','pointerup','pointercancel'])view.addEventListener(key,onTouch as EventListener)
+ let pointerDrag:{id:number,x:number,y:number,startX:number,startY:number,moved:boolean}|undefined
+ const moveKey=(e:KeyboardEvent)=>/^Key[WASD]$/.test(e.code)?e.code.slice(3).toLowerCase():e.key.toLowerCase()
+ const releaseKey=(e:KeyboardEvent)=>{holdMove(moveKey(e),false);if(walking())savePose(true)}
+ const blur=()=>{savePose(true);stopMotion();pointerDrag=undefined}
+ const visitorPointer=(e:PointerEvent)=>{
+  if(mode!=='orbit')return
+  if(e.type==='pointerdown'){
+   if(e.button!==0||pointerDrag)return
+   view.focus({preventScroll:true});view.setPointerCapture(e.pointerId);targetWalk=undefined
+   pointerDrag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};return
+  }
+  if(!pointerDrag||pointerDrag.id!==e.pointerId)return
+  const p=pointerDrag
+  if(e.type==='pointermove'){
+   const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY
+   if(Math.hypot(e.clientX-p.startX,e.clientY-p.startY)>5)p.moved=true
+   if(p.moved){({yaw,pitch}=turn(yaw,pitch,dx,dy));yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));visitorLook()}return
+  }
+  pointerDrag=undefined;savePose(true)
+  if(e.type==='pointerup'&&!p.moved&&walking()&&nav){
+   const box=view.getBoundingClientRect();pointer.set((e.clientX-box.left)/box.width*2-1,1-(e.clientY-box.top)/box.height*2);ray.setFromCamera(pointer,cam)
+   if(ray.ray.direction.y<-.07){
+    const feet=cam.position.y-EYE_HEIGHT,point=new T.Vector3()
+    // Select only reachable nearby ground; a wall or the horizon is not a destination.
+    for(let d=.5;d<25;d+=.2){ray.ray.at(d,point);const trial=nav.position(point.x,point.z,feet);if(trial&&point.y<=trial.y-EYE_HEIGHT+.12){const reach=nav.move(cam.position,trial.x-cam.position.x,trial.z-cam.position.z);if(reach.distanceTo(trial)<.35)targetWalk=trial;break}}
+   }
+  }
+ }
+ for(const event of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])view.addEventListener(event,visitorPointer as EventListener)
+ view.addEventListener('blur',blur);globalThis.addEventListener('keyup',releaseKey);globalThis.addEventListener('blur',blur);document.addEventListener('visibilitychange',blur);globalThis.addEventListener('pagehide',blur)
  let shaft:T.Object3D|undefined,needle:T.Object3D|undefined,small:T.Object3D|undefined,plunger:T.Object3D|undefined
  function animate(now:number){
   if(disposed)return
-  if(visible&&!document.hidden&&root.clientWidth&&(dirty||now-previous>=32)){
-   const dt=Math.min(.09,(now-previous)/1000);previous=now
+  if(visible&&!document.hidden&&root.clientWidth&&(dirty||now-previous>=frameInterval)){
+   const elapsed=now-previous,dt=Math.min(.09,elapsed/1000);previous=now
+   if((dirty||weather||spin)&&elapsed<1000&&elapsed>0){
+    measuredTime+=elapsed;measuredFrames++;slowFrames=elapsed>(phoneQuality?53:40)?slowFrames+1:Math.max(0,slowFrames-1)
+    if(measuredFrames>=45){root.dataset.visitorFps=String(Math.round(1000*measuredFrames/measuredTime));measuredFrames=measuredTime=0}
+    if(slowFrames>=45&&quality>.85){quality=Math.max(.85,quality-.15);gl.setPixelRatio(quality);gl.setSize(root.clientWidth,root.clientHeight,false);slowFrames=0;draw()}
+   }
    if(weather){clock+=dt;rain.update(clock,cam.position);gust.value=clock;sea!.water.material.uniforms.time.value=clock;pane.material.uniforms.t.value=clock}
    if(spin&&shaft&&needle&&small&&plunger){
     angle=(angle+dt*45)%360;const value=read(defaults,0,angle)
     shaft.rotation.x=angle*Math.PI/180;needle.rotation.z=-value*Math.PI/500;small.rotation.z=value*Math.PI/5000;plunger.position.y=value/1000
    }
+   if(walking()&&nav){
+    const forward=Number(motion.has('w'))-Number(motion.has('s')),strafe=Number(motion.has('d'))-Number(motion.has('a'))
+    if(forward||strafe){const scale=1.65*dt/Math.hypot(forward,strafe);moveVisitor((Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*scale,(-Math.cos(yaw)*forward+Math.sin(yaw)*strafe)*scale)}
+    else if(targetWalk){const d=targetWalk.clone().sub(cam.position);d.y=0;if(d.length()<.06)targetWalk=undefined;else{d.setLength(Math.min(1.65*dt,d.length()));if(!moveVisitor(d.x,d.z))targetWalk=undefined}}
+   }
    if(visit){if(!visit(now))visit=undefined;draw()}
    if(dirty||weather||spin)paint()
   }
+  else if(!visible||document.hidden){previous=now;slowFrames=0}
   raf=requestAnimationFrame(animate)
  }
  function dispose(){
   if(disposed)return
+  savePose(true);stopMotion();globalThis.removeEventListener('keyup',releaseKey);globalThis.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',blur);globalThis.removeEventListener('pagehide',blur)
   disposed=true;cancelAnimationFrame(raf);observer?.disconnect();visibility?.disconnect()
   view.removeEventListener('wheel',onWheel);view.removeEventListener('dblclick',picks);control.dispose()
   const geo=new Set<T.BufferGeometry>(),mats=new Set<T.Material>(),textures=new Set<T.Texture>()
@@ -405,25 +453,26 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   const layers=[facadeDetails().then(attach),inland().then(attach),yardPalms(nearGround,gust).then(attach),inspectMaterials(body,gust),coastMaterials(shore,water.maps)] as const
   const loadedLayers=await Promise.allSettled(layers)
   for(const layer of loadedLayers)if(layer.status==='rejected')throw layer.reason
-  const [detail,terrain]=await Promise.all(layers)
+  const [detail,terrain,palms]=await Promise.all(layers)
   if(signal.aborted){dispose();return null}
   const campus=new T.Group();campus.add(body,detail);registerSeawardWing(campus);cutPassageDaylight(campus);campus.add(await towerFinish(),passage);institute=campus;scene.add(campus)
   // Map X increases west and map Z north. Local coordinates keep the approved workshop camera.
   installStrandSurface(terrain,water.maps,water.water.material.uniforms.time)
-  terrain.add(await siteYard(groundHeight))
+  const yard=await siteYard(groundHeight);terrain.add(yard)
   terrain.rotation.y=T.MathUtils.degToRad(38)
   terrain.position.copy(V(-9,0,-6).applyAxisAngle(up,terrain.rotation.y))
   scene.add(anchorage());jetty(cabin)
+  scene.updateMatrixWorld(true);nav=new WalkSurface(walkGround);nav.addObject(campus);nav.addObject(yard);nav.addObject(palms)
   gl.shadowMap.needsUpdate=true
   if(signal.aborted){dispose();return null}
   observer=new ResizeObserver(resize);observer.observe(root);visibility=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting});visibility.observe(root)
-  const entry=initial();day=entry.day;resize();switchTo(entry.mode,false,entry.spot)
+  const entry=initial();day=entry.day;resize();switchTo(entry.mode,false,entry.spot,entry.resume,entry.observe)
   onProgress('Подготавливаем освещение и материалы…')
   await gl.compileAsync(scene,cam)
   if(signal.aborted){dispose();return null}
   paint()
   root.dataset.ready='true';raf=requestAnimationFrame(animate)
   signal.addEventListener('abort',dispose,{once:true})
-  return {switchTo,focusAt,walkPassage,passageStop,captureView,daylight(value:boolean){day=value;lighting();if(mode==='orbit')workshopSound(shoreSound());draw()},benchFocus,lightBench,zoom,weather(value:boolean){weather=value;draw()},shaft(value:boolean){spin=value},dispose}
+  return {switchTo,focusAt,walkTo,observeAt,resumeWalk,holdMove,walkPassage,passageStop,captureView,daylight(value:boolean){day=value;lighting();if(mode==='orbit')workshopSound(shoreSound());draw()},benchFocus,lightBench,zoom,weather(value:boolean){weather=value;draw()},shaft(value:boolean){spin=value},dispose}
  }catch(err){dispose();throw err}
 }
