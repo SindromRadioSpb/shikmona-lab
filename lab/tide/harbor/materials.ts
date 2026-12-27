@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {sculptApron} from './shore-apron'
 import {cutLandwardGallery} from './campusCourt'
 import {applyFacadeStudy,marineAtlas,rememberFacadeFrame} from './facadeStudy'
 import {beachScrub,shelfMaps,tidalShelf} from './shore-shelf'
@@ -13,8 +14,8 @@ async function surfaces(name:string){
  for(const tex of [albedo,normal,roughness]){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8}
  return {albedo,normal,roughness}
 }
-export async function inspectMaterials(model:T.Object3D,gust:{value:number}){
- const [concrete,stone,study]=await Promise.all([surfaces('concrete_wall_006'),new T.TextureLoader().loadAsync(stoneUrl),marineAtlas()])
+export async function inspectMaterials(model:T.Object3D,gust:{value:number},coast?:Awaited<ReturnType<typeof shelfMaps>>){
+ const [concrete,stone,study]=await Promise.all([surfaces('concrete_wall_006'),coast?.capping??new T.TextureLoader().loadAsync(stoneUrl),marineAtlas()])
  cutLandwardGallery(model)
  model.updateWorldMatrix(true,true)
  stone.colorSpace=T.SRGBColorSpace;stone.wrapS=stone.wrapT=T.RepeatWrapping;stone.anisotropy=8
@@ -27,15 +28,33 @@ export async function inspectMaterials(model:T.Object3D,gust:{value:number}){
    if(m.userData.coastal)continue
    m.userData.coastal=true
    if(/rockDry|rockWet|limestone/i.test(m.name)){
-    m.map=stone;m.roughness=.82;m.metalness=.015;m.color.set(0xc1b8a7)
+    if(m.name==='rockWet shore stone'&&o.geometry.index){
+     const block=o.geometry
+     o.geometry=sculptApron(block,coast?.apron)
+     block.dispose()
+     m.vertexColors=true
+    }
+    m.map=stone;m.roughness=.82;m.metalness=0;m.color.set(0xe8f3ee)
+    if(coast){m.normalMap=coast.rockNormal;m.normalScale.setScalar(.92)}
     m.onBeforeCompile=s=>{
+     s.uniforms.shoreClock=gust
      s.vertexShader='varying vec3 localShelf;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalShelf=(modelMatrix*vec4(position,1.)).xyz;')
-     s.fragmentShader='varying vec3 localShelf;\n'+s.fragmentShader.replace('#include <map_fragment>',`vec2 q=localShelf.xz+localShelf.y*vec2(.35,.74);
-      vec3 stoneColor=texture2D(map,q*.81).rgb;
-      float dry=smoothstep(-.05,.58,localShelf.y+.06*sin(localShelf.z));
-      float patchiness=.5+.5*sin(localShelf.x*1.43+.72*sin(localShelf.z*2.77))*cos(localShelf.z*1.19);
-      vec3 deposit=mix(vec3(.61,.66,.61),vec3(.94,.88,.73),patchiness);
-      diffuseColor.rgb*=stoneColor*deposit*mix(vec3(.29,.36,.30),vec3(.92),dry);`)
+     s.fragmentShader='varying vec3 localShelf;uniform float shoreClock;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      vec3 point=localShelf;
+      vec3 n=normalize(cross(dFdx(point),dFdy(point)));
+      vec3 w=pow(abs(n),vec3(3.));
+      w/=max(.01,dot(w,vec3(1.)));
+      vec3 rock=texture2D(map,point.zy*.68).rgb*w.x+texture2D(map,point.xz*.68).rgb*w.y+texture2D(map,point.xy*.68).rgb*w.z;
+      float salt=texture2D(map,point.xz*.25+point.y*.41).g;
+      float poolPhase=point.x*.58+point.z*.13+shoreClock*1.15+.46*sin(point.z*.18+point.x*.05);
+      float waterLine=.076+.057*sin(poolPhase)+.16*salt;
+      float soaked=1.-smoothstep(waterLine-.018,waterLine+.15,point.y+.10*rock.g);
+      float sprayBelt=smoothstep(.14,.51,point.y+salt*.27);
+      float grain=dot(rock,vec3(.30,.59,.11));
+      vec3 limestone=mix(rock,vec3(grain),.48)*vec3(1.22,1.14,1.06);
+      diffuseColor.rgb*=limestone*mix(vec3(.37,.46,.39),vec3(1.),sprayBelt)*mix(1.,.54,soaked);
+     `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      roughnessFactor=mix(.89,.36+.17*salt,soaked);`)
     }
     continue
    }

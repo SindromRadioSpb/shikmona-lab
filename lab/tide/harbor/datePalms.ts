@@ -23,7 +23,7 @@ export async function yardPalms(ground:(x:number,z:number)=>number,wind:{value:n
  const palms:[number,number,number,number,boolean][]=[
   [-29.6,-12.6,10.45,3.1,false],[-35.4,-17.8,12.35,2.45,true],[-38.5,-17.4,10.17,2.15,true],
   [-48.8,-.85,9.44,2.65,false],[-50.4,1.62,11.45,2.40,true],[-52.8,4.10,12.75,2.50,true],
-  [-56.0,4.85,8.95,2.05,true],[-33.9,-19.2,12.3,3.36,false],[-46.4,-17.8,8.8,2.24,false]]
+  [-56.0,4.85,8.95,2.05,true],[-33.9,-19.2,12.3,3.36,false],[-46.4,-17.8,8.8,2.24,false],[-68.4,2.95,10.38,2.1,true],[-64.9,-17.88,8.89,2.07,true]]
  for(const [x,z,h,breadth,fan] of palms){
   const y=ground(x,z)-.12,lean=p((random()-.55)*.95,0,(random()-.4)*1.1)
   const trunkPart:number[]=[],uv:number[]=[],ix:number[]=[]
@@ -137,9 +137,81 @@ export async function yardPalms(ground:(x:number,z:number)=>number,wind:{value:n
   s.vertexShader='attribute float flex;uniform float palmWind;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    float gust=sin(palmWind*1.33+position.x*.43+position.z*.32);
    transformed.x+=.16*flex*flex*gust;transformed.z+=.092*flex*flex*sin(palmWind*2.11+position.y*.74);`)
-  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`outgoingLight+=diffuseColor.rgb*vec3(.105,.12,.065);
+  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`outgoingLight+=diffuseColor.rgb*vec3(.046,.056,.028);
    #include <opaque_fragment>`)
  }
- const canopy=new T.Mesh(leaves,green);canopy.castShadow=canopy.receiveShadow=true;group.add(canopy)
+ const canopy=new T.Mesh(leaves,green);canopy.castShadow=canopy.receiveShadow=true;group.add(canopy,courtShrubs(ground))
  return group
+}
+/** Salt-pruned foliage in 027/086/176. Generate folded sprays once
+ * and vary orientation, colour, spread and height per planting. */
+function courtShrubs(ground:(x:number,z:number)=>number){
+ let seed=921
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
+ const pos:number[]=[],color:number[]=[],ix:number[]=[]
+ const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
+ const point=(p:T.Vector3,c:T.Color,k:number)=>{
+  pos.push(...p.toArray());color.push(c.r*k,c.g*k,c.b*k)
+  return pos.length/3-1
+ }
+ for(let j=0;j<62;j++){
+  const a=2.399963*j,reach=.65*Math.sqrt((j+.2)/62)
+  const out=V(Math.cos(a),0,Math.sin(a)),side=V(-out.z,0,out.x)
+  const tip=out.clone().multiplyScalar(reach*(.77+.29*rand()))
+  tip.y=(.97-.61*(reach/.65)**3)*(.84+.29*rand())
+  const base=V(tip.x*.24,.12,tip.z*.24)
+  const twig=new T.Color(0x554732)
+  const anchor=point(base.clone().addScaledVector(side,.021),twig,.36)
+  point(base.clone().addScaledVector(side,-.021),twig,.4);point(tip,twig,.78)
+  ix.push(anchor,anchor+1,anchor+2)
+  const leaf=new T.Color(rand()>.94?0x967a47:0x3c4b24).lerp(new T.Color(0x838548),rand()*.82)
+  for(let k=0;k<7;k++){
+   const f=.28+.11*k,tone=(.25+.66*f)*(.56+.56*rand())
+   const root=base.clone().lerp(tip,f)
+   const blade=side.clone().multiplyScalar((k%2===0?-1:1)*(.067+.046*rand())).addScaledVector(out,.052+.097*rand())
+   blade.y=.028+.119*rand()
+   const across=V(-blade.z,.014,blade.x).multiplyScalar(.22)
+   const mid=root.clone().addScaledVector(blade,.51)
+   const n=point(root,leaf,.54*tone)
+   const edgeA=mid.clone().add(across),edgeB=mid.clone().sub(across)
+   const end=root.clone().add(blade)
+   point(edgeA,leaf,tone)
+   point(edgeB,leaf,.89*tone)
+   point(end,leaf,1.28*tone)
+   point(edgeA.clone().lerp(end,.51).addScaledVector(across,.18),leaf,1.06*tone)
+   point(edgeB.clone().lerp(end,.51).addScaledVector(across,-.18),leaf,.95*tone)
+   ix.push(n,n+1,n+2,n+2,n+1,n+4,n+2,n+4,n+5,n+5,n+4,n+3)
+  }
+ }
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ geo.setAttribute('color',new T.Float32BufferAttribute(color,3))
+ geo.setIndex(ix);geo.computeVertexNormals()
+ const beds:[number,number,number,number][]=[]
+ function row(x:number,z:number,dx:number,dz:number,count:number,h:number,spread:number){
+  for(let i=0;i<count;i++){
+   const f=i/Math.max(count-1,1)
+   beds.push([x+dx*f+(rand()-.5)*.36,z+dz*f+(rand()-.5)*.36,h*(.72+.56*rand()),spread*(.82+.41*rand())])
+  }
+ }
+ row(-43,-17.63,-19,-.54,20,1.14,1.25)
+ row(-63,-18.02,-13,.18,12,1.82,1.58)
+ row(-71,-.27,-11,.32,11,1.25,1.37)
+ row(-68,3.12,15,-.19,13,.98,1.17)
+ row(-47.5,-.48,4.26,.05,7,1.34,1.06)
+ row(-38.6,-17.23,8,.35,11,1.05,1.25)
+ row(-30.03,-16.04,.03,2.25,5,.72,.88)
+ row(-33.81,-5.54,0,4.81,7,.72,.74)
+ row(-64.5,-20.91,-8.4,-3.71,8,2.55,2.2)
+ row(-39.6,-30.66,-23,-1.78,16,.43,.83)
+ const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.87,envMapIntensity:.55})
+ const shrubs=new T.InstancedMesh(geo,mat,beds.length)
+ shrubs.name='Salt-pruned shrubs';shrubs.receiveShadow=shrubs.castShadow=true
+ beds.forEach(([x,z,h,w],i)=>{
+  const y=Math.max(ground(x,z),x> -43&&z> -17?1.66:0)-.1
+  const q=new T.Quaternion().setFromEuler(new T.Euler((rand()-.5)*.28,rand()*6.28,.08*(rand()-.5)))
+  shrubs.setMatrixAt(i,new T.Matrix4().compose(V(x,y,z),q,V(w,h,w*(.75+.35*rand()))))
+  shrubs.setColorAt(i,new T.Color(.85+rand()*.24,.92+rand()*.31,.79+.34*rand()))
+ })
+ return shrubs
 }

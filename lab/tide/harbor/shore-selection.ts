@@ -26,7 +26,7 @@ export async function selectedCoastMaps(loader:T.TextureLoader){
 type CoastMaps=Awaited<ReturnType<typeof selectedCoastMaps>>
 
 /** The DEM is in map metres; the shore and the wave field live in scene metres. */
-export function installStrandSurface(terrain:T.Group,maps:CoastMaps,time:{value:number}){
+export function installStrandSurface(terrain:T.Group,maps:CoastMaps&{apron:T.DataTexture},time:{value:number}){
  terrain.traverse(node=>{
   if(!(node instanceof T.Mesh)||!node.geometry.getAttribute('bank'))return
   const mat=node.material as T.MeshStandardMaterial
@@ -36,9 +36,10 @@ export function installStrandSurface(terrain:T.Group,maps:CoastMaps,time:{value:
    previous.call(this,shader,renderer)
    shader.uniforms.strandSand={value:maps.beachGrains}
    shader.uniforms.strandTime=time
+   shader.uniforms.rockTide={value:maps.apron}
    shader.vertexShader='varying vec3 surveyedStrand;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     surveyedStrand=(modelMatrix*vec4(position,1.)).xyz;`)
-   shader.fragmentShader='varying vec3 surveyedStrand;uniform sampler2D strandSand;uniform float strandTime;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   shader.fragmentShader='varying vec3 surveyedStrand;uniform sampler2D strandSand,rockTide;uniform float strandTime;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
     vec2 ss=surveyedStrand.xz;
     float variation=texture2D(strandSand,ss*.052).r;
     float width=beachEdge.y*(1.-smoothstep(7.,18.,beachEdge.x))*
@@ -51,7 +52,18 @@ export function installStrandSurface(terrain:T.Group,maps:CoastMaps,time:{value:
     vec3 beachColor=mix(nativeSand,otherGrains,.22)*(.88+.29*variation);
     beachColor*=mix(vec3(.97,.95,.92),vec3(.54,.57,.57),damp);
     diffuseColor.rgb=mix(diffuseColor.rgb,beachColor,width*.86);
-    roughnessFactor=mix(roughnessFactor,mix(.91,.43,damp),width);`)
+    roughnessFactor=mix(roughnessFactor,mix(.91,.43,damp),width);
+    // The slip has its own crescent of gravel offset from the southern
+    // shoreline. Wetting remains tied to height there, including at low tide.
+    float northApron=(1.-smoothstep(26.,31.,ss.y))*smoothstep(12.,17.,ss.y)
+      *smoothstep(-67.,-57.,ss.x)*(1.-smoothstep(-3.,2.,ss.x));
+    float sprayTop=.31+.19*variation+.047*sin(ss.x*3.18+ss.y*1.72);
+    float dampSkirt=northApron*(1.-smoothstep(.02,sprayTop,surveyedStrand.y));
+    vec2 rootUV=(ss+vec2(72.,32.))/vec2(102.4,64.);
+    vec2 footprint=texture2D(rockTide,rootUV).rg;
+    float shade=footprint.g*smoothstep(-.33,.34,1.5*footprint.r-.55-surveyedStrand.y);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.46,.49,.45),dampSkirt)*(1.-.53*shade);
+    roughnessFactor=mix(roughnessFactor,.42,dampSkirt);`)
   }
   mat.needsUpdate=true
  })

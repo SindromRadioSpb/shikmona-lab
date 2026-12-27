@@ -99,6 +99,12 @@ export async function campusArchitecture(){
    float groove=1.-smoothstep(.006,.018+fwidth(joint),joint);
    diffuseColor.rgb*=mix(vec3(.74,.72,.68),vec3(1.10),film)*(1.-.19*groove);
    diffuseColor.rgb*=mix(vec3(1.),vec3(.40,.42,.36),base);
+   // Wind-driven rust tracks descend from panel joints. Blend across the
+   // different grain scales, avoiding large uniformly dirty rectangles.
+   float tideDust=texture2D(roughnessMap,panel*vec2(2.2,.16)+patina*.09).r;
+   float ironLine=smoothstep(.53,.86,tideDust*.57+stain*.35+.16*film);
+   float afterRain=.45+.55*smoothstep(.3,.75,patina);
+   diffuseColor.rgb*=1.-vec3(.15,.24,.29)*ironLine*afterRain;
    roughnessFactor=clamp(roughnessFactor+.21-.28*base,.38,.96);`)
  }
  // Shallow wet patches are concentrated around the four roof drains.
@@ -207,6 +213,22 @@ export async function campusArchitecture(){
    box(sill,mid,y-.15+reach*.5*Math.tan(tilt),z-reach,strip-.014,.074,.052)
    tube(sill,point(mid-strip*.43,y-.69,z+.01),point(mid-strip*.43,y-.21,z-reach+.13),.026)
   }
+ }
+ // The dark under-slab of the low glass storey stops at a concrete
+ // upstand in 144 and 157. Follow the surveyed footprint of that slab,
+ // keeping the passage soffit and the dry head clearance underneath.
+ const fasciaCorner=22.50,fasciaZ=8.10
+ for(const [ax,bx] of [[4.60,10.51],[10.51,16.43],[16.43,fasciaCorner]]){
+  const cx=(ax+bx)/2,width=bx-ax
+  box(precast,cx,4.075,fasciaZ+.044,width-.014,.675,.205)
+  box(coping,cx,4.417,fasciaZ+.045,width,.026,.223)
+  box(seal,cx,3.738,fasciaZ+.106,width,.014,.029)
+ }
+ for(let i=0;i<5;i++){
+  const dz=2*fasciaZ/5,z=fasciaZ-(i+.5)*dz
+  box(precast,fasciaCorner+.05,4.075,z,.222,.675,dz-.014)
+  box(coping,fasciaCorner+.05,4.417,z,.239,.026,dz)
+  box(seal,fasciaCorner+.11,3.738,z,.025,.014,dz)
  }
  // The south end seen from the tidal pools has two window rows divided by broad precast walls.
  const east0=-1.8,east1=25.16,face=-11.95

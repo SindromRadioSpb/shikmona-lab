@@ -41,7 +41,11 @@ export function landwardGallery(f:Fabric,m:Finish){
     rootX,y-.036,z, tipX+shift,tipY-.036,zEnd, tipX,tipY-.036,z, rootX,y-.036,z,rootX+shift,y-.036,zEnd,tipX+shift,tipY-.036,zEnd
    ],3))
    g.computeVertexNormals();f.place(m.light,g)
-   f.tube(m.frame,P(rootX+.39,y-1.10,z+.07),P(tipX+.03,tipY-.05,z+.07),.027)
+   const stay=z+.14
+   f.box(m.frame,rootX+.175,y-.99,stay,.535,.095,.083)
+   f.tube(m.frame,P(rootX-.05,y-.99,stay),P(tipX+.046,tipY-.03,stay),.031,8)
+   f.tube(m.frame,P(rootX-.05,y-.99,stay),P(rootX-.05,y-.035,stay),.024,8)
+   f.box(m.frame,rootX+.057,y-.04,stay,.304,.084,.089)
    f.tube(m.frame,P(tipX,tipY-.024,z),P(tipX+shift,tipY-.024,zEnd),.037,6)
   }
  }

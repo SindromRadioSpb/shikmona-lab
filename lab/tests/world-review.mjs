@@ -33,6 +33,30 @@ for(const key of ['passage','yard','gallery']){
  await snap(key+'-walk')
  await page.keyboard.press('ArrowLeft');await page.keyboard.press('ArrowLeft');await page.waitForTimeout(250);await snap(key+'-turn')
 }
+if((mode==='full'||mode==='mobile')&&await page.locator('#visitor-places option[value="walk:facade"]').count()){
+ await choose('walk:facade')
+ await page.click('#harbor-day')
+ await canvas.focus()
+ await snap('entrance-rain')
+ await page.evaluate(()=>window.framesAt=[])
+ await page.keyboard.down('w')
+ await page.waitForTimeout(6700)
+ await snap('stairs')
+ await page.waitForTimeout(1800)
+ await page.keyboard.up('w')
+ await snap('landing')
+ report.stairs=await canvas.evaluate(c=>{
+  const a=window.framesAt,d=a.slice(1).map((x,i)=>x-a[i]).sort((x,y)=>x-y)
+  const position=c.closest('#harbor-live').dataset.visitorPosition
+  return {position,frames:a.length,fps:1000*d.length/(a.at(-1)-a[0]),p95:d[Math.floor(.95*d.length)],width:c.width}
+ })
+ console.log('entrance',report.stairs)
+ if(+report.stairs.position.split(',')[1]<4.30)throw Error('Visitor did not reach the upper landing')
+ await page.keyboard.down('s');await page.waitForTimeout(3800);await page.keyboard.up('s')
+ const back=await page.locator('#harbor-live').getAttribute('data-visitor-position')
+ if(+back.split(',')[1]>3.55)throw Error('Visitor did not descend')
+ await page.click('#harbor-day')
+}
 if(mode==='full'){
 report.refs={}
 for(const key of 'facade pools rear aerial sea gallery yard hillside headland tower passage boulders piers slip'.split(' ')){

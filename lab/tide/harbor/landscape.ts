@@ -287,7 +287,7 @@ async function vegetation(){
   const x=-180-random()*355,z=-445+random()*845
   for(let j=0;j<20;j++)clump(x+random()*34,z+random()*28,2+random()*5)
  }
- for(const [px,pz,len,dx,dz] of [[-45,-33,26,-1,-.10],[-42,-19.8,19,-1,-.02],[-65,-4.6,13,-1,-.31],[-36,15.7,28,-1,-.26],[-8,-25.6,23,-1,-.10]]){
+ for(const [px,pz,len,dx,dz] of [[-45,-33,26,-1,-.10],[-42,-19.8,19,-1,-.02],[-65,-18.7,13,-1,-.31],[-36,16.8,28,-1,-.107],[-8,-25.6,23,-1,-.10]]){
   for(let i=0;i<len*6;i++){
    const u=random()*len,x=px+u*dx,z=pz+u*dz-random()**2*1.3
    clump(9+x*cs+z*sn,6-x*sn+z*cs,(.24+.79*random())*(px===-8?.45:1))
@@ -295,7 +295,7 @@ async function vegetation(){
  }
  // Vegetated bank in front of the access yard seen from inland (026, 031).
  for(let i=0;i<95;i++){
-  const x=-79-random()*9,z=-24+random()*21
+  const x=-79-random()*9,z=-28+random()*9
   clump(9+x*cs+z*sn,6-x*sn+z*cs,1.3+random()*2.8)
  }
  // Alternate two independently scanned crown/branch architectures among the surveyed trees.

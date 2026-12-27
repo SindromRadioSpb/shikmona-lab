@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {groundHeight} from './landscape'
+import {apronRelief,registerLedge} from './shore-apron'
+import cappingUrl from './rock_face_03-diff.jpg'
 import {impactSpray} from './shore-spray'
 import {boulderRegion, selectedCoastMaps} from './shore-selection'
 import reliefUrl from './shore-relief.png'
@@ -26,13 +29,13 @@ export const projectPool=`
 
 export async function shelfMaps(){
  const loader=new T.TextureLoader()
- const [relief,poolShape,pool,kurkar,foam,observation,outcrop]=await Promise.all(
-  [reliefUrl,poolShapeUrl,poolUrl,kurkarUrl,foamUrl,observationUrl,outcropUrl].map(url=>loader.loadAsync(url)))
+ const [relief,poolShape,pool,kurkar,foam,observation,outcrop,capping]=await Promise.all(
+  [reliefUrl,poolShapeUrl,poolUrl,kurkarUrl,foamUrl,observationUrl,outcropUrl,cappingUrl].map(url=>loader.loadAsync(url)))
  for(const tex of [relief,poolShape,pool,observation,outcrop])tex.flipY=false
- for(const tex of [pool,kurkar]){tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8}
- for(const tex of [kurkar,foam]){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8}
+ for(const tex of [pool,kurkar,capping]){tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8}
+ for(const tex of [kurkar,foam,capping]){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8}
  const selected=await selectedCoastMaps(loader)
- return {relief,poolShape,pool,kurkar,foam,observation,outcrop,shoreTime:{value:0},shoreDay:{value:0},...selected}
+ return {apron:apronRelief(),capping,relief,poolShape,pool,kurkar,foam,observation,outcrop,shoreTime:{value:0},shoreDay:{value:0},...selected}
 }
 type ShelfMaps=Awaited<ReturnType<typeof shelfMaps>>
 
@@ -243,14 +246,17 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
  // Keep its long axis parallel to the return wall, with two tidal channels.
  const ledge:T.Matrix4[]=[],shades:T.Color[]=[]
  for(let i=0;i<327;i++){
-  const z=-15+rand()*24
+  const z=-19+rand()*32
   if(Math.abs(z+4.7)<1.2||Math.abs(z-4)<.82)continue
   const offset=rand()**1.8*3.8
-  const x=13.15-.145*z+.46*Math.sin(z*1.4)+offset
+  // The 149/152 panoramas show a clear channel before the offshore ridge.
+  // A few chips break the waterline at the ends of the passage.
+  const rubble=i%6===0&&Math.abs(z+3.)>7.
+  const x=(rubble?11.9:19.5)-.145*z+.64*Math.sin(z*.74)+offset
   const r=.07+.69*rand()**2
   const q=new T.Quaternion().setFromEuler(new T.Euler(rand()*.24-.12,rand()*2.1,rand()*.26-.13))
-  ledge.push(new T.Matrix4().compose(new T.Vector3(x,-.078-.032*offset,z),q,new T.Vector3(r,.062+r*(.18+.13*rand()),r*(.48+.43*rand()))))
-  shades.push(new T.Color(0x827258).multiplyScalar(.38+rand()*.54))
+  ledge.push(new T.Matrix4().compose(new T.Vector3(x,-.078-.032*offset,z),q,new T.Vector3(r,.074+r*(.20+.18*rand()),r*(.48+.43*rand()))))
+  shades.push(new T.Color(0xe6e3d8).multiplyScalar(.68+rand()*.40))
  }
  // Use the porous rock scan instead of beach grains for the larger stones.
  // The lip is salt-bleached but its submerged foot stays dark.
@@ -259,7 +265,7 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
  for(let i=0;i<points.count;i++){
   const x=points.getX(i),y=points.getY(i),z=points.getZ(i)
   const edge=1+.13*Math.sin(13*x+4*z)*Math.cos(9*y-3*z)
-  points.setXYZ(i,x*edge,Math.min(y*edge,.68+.14*x)+.12*Math.sin(z*17+x*4),z*edge)
+  points.setXYZ(i,x*edge,Math.min(y*edge,.78+.22*x)+.16*Math.sin(z*17+x*4),z*edge)
  }
  // Blend the fracture normals with the weathered envelope.
  const envelope=fragment.getAttribute('normal').clone()
@@ -269,15 +275,25 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
   n.fromBufferAttribute(facets,i).lerp(round.fromBufferAttribute(envelope,i),.42).normalize()
   facets.setXYZ(i,n.x,n.y,n.z)
  }
- const wet=new T.MeshStandardMaterial({map:maps.rockSurface,normalMap:maps.rockNormal,roughness:.62})
+ // Register the same geometry for foam runoff and shade.
+ const at=new T.Vector3()
+ for(const matrix of ledge)for(let i=0;i<points.count;i+=3){
+  at.fromBufferAttribute(points,i).applyMatrix4(matrix)
+  registerLedge(maps.apron,at.x,at.y,at.z)
+ }
+ maps.apron.needsUpdate=true
+ const wet=new T.MeshStandardMaterial({map:maps.capping,normalMap:normal,roughness:.62})
  wet.normalScale.setScalar(.88)
  wet.onBeforeCompile=s=>{
-  s.vertexShader='varying float rockLevel;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
-   vec3 rockP=(instanceMatrix*vec4(position,1.)).xyz;
-   rockLevel=rockP.y;
-   vMapUv=rockP.xz*1.56+rockP.y*vec2(.42,.67);vNormalMapUv=vMapUv;`)
-  s.fragmentShader='varying float rockLevel;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-   diffuseColor.rgb*=mix(vec3(.40,.52,.44),vec3(1.32),smoothstep(.01,.21,rockLevel));`)
+  s.uniforms.ledgeTime=maps.shoreTime
+  s.vertexShader='varying vec3 rockP;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+   rockP=(instanceMatrix*vec4(position,1.)).xyz;
+   vMapUv=rockP.xz*1.16+rockP.y*vec2(.42,.67);vNormalMapUv=vMapUv;`)
+  s.fragmentShader='varying vec3 rockP;uniform float ledgeTime;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   float surge=sin(rockP.x*.58+rockP.z*.13+ledgeTime*1.15+.46*sin(rockP.z*.18+rockP.x*.05));
+   float wetFilm=1.-smoothstep(.025,.18,rockP.y-.03*surge+.09*diffuseColor.g);
+   diffuseColor.rgb*=mix(vec3(.91,.94,.86),vec3(.26,.37,.30),wetFilm);
+   roughnessFactor=mix(.78,.34,wetFilm);`)
  }
  const outcrops=new T.InstancedMesh(fragment,wet,ledge.length)
  ledge.forEach((m,i)=>{outcrops.setMatrixAt(i,m);outcrops.setColorAt(i,shades[i])})
@@ -311,10 +327,16 @@ export async function beachScrub(source:T.BufferGeometry){
  const plant=new T.PlaneGeometry(1,1);plant.translate(0,.5,0)
  const material=new T.MeshBasicMaterial({map:atlas,alphaTest:.35,side:T.DoubleSide,color:0xc3c3a8})
  const pos=source.getAttribute('position'),sites=new Map<string,T.Vector3>()
+ const angle=T.MathUtils.degToRad(38),cs=Math.cos(angle),sn=Math.sin(angle)
  for(let i=0;i<pos.count;i+=21){
   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
   if(y<.64||y>2.48||Math.abs(z)>150)continue
-  sites.set(Math.floor(x/1.35)+','+Math.floor(z/1.35),new T.Vector3(x,y-.24,z))
+  if(x< -22&&x> -85&&z> -17&&z<14)continue // service road and car park
+  // Old Blender grass included the former berm, now beneath the surf.
+  // Register each root against the same dry ground as the walking mesh.
+  const floor=groundHeight(x*cs-z*sn+9,x*sn+z*cs+6)
+  if(floor<.73||Math.abs(y-floor)>.72)continue
+  sites.set(Math.floor(x/1.35)+','+Math.floor(z/1.35),new T.Vector3(x,floor-.064,z))
  }
  const mesh=new T.InstancedMesh(plant,material,sites.size)
  let i=0
