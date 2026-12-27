@@ -241,16 +241,47 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
  }
  // Low, broken ledge by the seaward piles (144 and 152). No walk surface.
  // Keep its long axis parallel to the return wall, with two tidal channels.
+ const ledge:T.Matrix4[]=[],shades:T.Color[]=[]
  for(let i=0;i<327;i++){
   const z=-15+rand()*24
   if(Math.abs(z+4.7)<1.2||Math.abs(z-4)<.82)continue
   const offset=rand()**1.8*3.8
   const x=13.15-.145*z+.46*Math.sin(z*1.4)+offset
   const r=.07+.69*rand()**2
-  const q=new T.Quaternion().setFromEuler(new T.Euler(rand()*.32,rand()*1.2,rand()*.34))
-  stones.push(new T.Matrix4().compose(new T.Vector3(x,-.072-.032*offset,z),q,new T.Vector3(r,.068+r*.32,r*.73)))
-  tones.push(new T.Color(0x877458).multiplyScalar(.57+rand()*.41))
+  const q=new T.Quaternion().setFromEuler(new T.Euler(rand()*.24-.12,rand()*2.1,rand()*.26-.13))
+  ledge.push(new T.Matrix4().compose(new T.Vector3(x,-.078-.032*offset,z),q,new T.Vector3(r,.062+r*(.18+.13*rand()),r*(.48+.43*rand()))))
+  shades.push(new T.Color(0x827258).multiplyScalar(.38+rand()*.54))
  }
+ // Use the porous rock scan instead of beach grains for the larger stones.
+ // The lip is salt-bleached but its submerged foot stays dark.
+ const fragment=new T.IcosahedronGeometry(1,2)
+ const points=fragment.getAttribute('position')
+ for(let i=0;i<points.count;i++){
+  const x=points.getX(i),y=points.getY(i),z=points.getZ(i)
+  const edge=1+.13*Math.sin(13*x+4*z)*Math.cos(9*y-3*z)
+  points.setXYZ(i,x*edge,Math.min(y*edge,.68+.14*x)+.12*Math.sin(z*17+x*4),z*edge)
+ }
+ // Blend the fracture normals with the weathered envelope.
+ const envelope=fragment.getAttribute('normal').clone()
+ fragment.computeVertexNormals()
+ const facets=fragment.getAttribute('normal'),n=new T.Vector3(),round=new T.Vector3()
+ for(let i=0;i<facets.count;i++){
+  n.fromBufferAttribute(facets,i).lerp(round.fromBufferAttribute(envelope,i),.42).normalize()
+  facets.setXYZ(i,n.x,n.y,n.z)
+ }
+ const wet=new T.MeshStandardMaterial({map:maps.rockSurface,normalMap:maps.rockNormal,roughness:.62})
+ wet.normalScale.setScalar(.88)
+ wet.onBeforeCompile=s=>{
+  s.vertexShader='varying float rockLevel;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+   vec3 rockP=(instanceMatrix*vec4(position,1.)).xyz;
+   rockLevel=rockP.y;
+   vMapUv=rockP.xz*1.56+rockP.y*vec2(.42,.67);vNormalMapUv=vMapUv;`)
+  s.fragmentShader='varying float rockLevel;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   diffuseColor.rgb*=mix(vec3(.40,.52,.44),vec3(1.32),smoothstep(.01,.21,rockLevel));`)
+ }
+ const outcrops=new T.InstancedMesh(fragment,wet,ledge.length)
+ ledge.forEach((m,i)=>{outcrops.setMatrixAt(i,m);outcrops.setColorAt(i,shades[i])})
+ outcrops.receiveShadow=outcrops.castShadow=true;root.add(outcrops)
  const chip=new T.IcosahedronGeometry(1,1),p=chip.getAttribute('position')
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),scale=.96+.12*Math.sin(x*13+z*2+y*4)

@@ -297,5 +297,11 @@ export async function surf(){
   waterTone*=1.-.61*lee*chosen*exp(-shoalThickness*6.);
   vec3 outgoingLight=mix(waterTone+specularLight*shadowMask*mix(.025,.13,clearDay),whitening,foam);
  `)
+ // Match the distant sea to the subdued lower band of the photographed sky.
+ mat.fragmentShader=mat.fragmentShader.replace('#include <fog_fragment>',`
+  #ifdef FOG_EXP2
+   float marineFog=1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.71,.73,.78),marineFog*.84);
+  #endif`)
  return {water,nm,shallows:maps.relief,bed,maps,day(value:boolean){mat.uniforms.clearDay.value=value?1:0}}
 }
