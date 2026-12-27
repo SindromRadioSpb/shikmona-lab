@@ -1,4 +1,7 @@
-export type LessonId='runout'|'total'|'flatness'|'parallelism'|'position'|'intro'|'straightness'|'roundness'|'cylindricity'|'profileLine'|'profileSurface'|'datums'|'perpendicularity'|'angularity'|'concentricity'|'symmetry'|'shaftMMC'|'lmc'
+export type OriginalLessonId='runout'|'total'|'flatness'|'parallelism'|'position'|'intro'|'straightness'|'roundness'|'cylindricity'|'profileLine'|'profileSurface'|'datums'|'perpendicularity'|'angularity'|'concentricity'|'symmetry'|'shaftMMC'|'lmc'
+export type FoundationId='measureUnits'|'readInstrument'|'repeatMeasure'|'conformity'
+export type AssessmentId='checkpoint1'|'checkpoint2'|'checkpoint3'|'checkpoint4'|'checkpoint5'|'checkpoint6'|'capstone'
+export type LessonId=OriginalLessonId|FoundationId|AssessmentId
 export type Outcome='pass'|'retry'|'info'
 export interface LabEvent {
  step:string

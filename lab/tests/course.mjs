@@ -25,7 +25,14 @@ const shot=async name=>{
 }
 const ro=k=>p.locator('#ro-'+k)
 const pl=k=>p.locator('[data-pl="'+k+'"]')
-const done=n=>p.waitForFunction(n=>document.getElementById('lab-count').textContent===n+'/18',n)
+// Guided completion is intentionally separate from mastery in v2. The independent
+// browser suite checks the further gate; this regression suite certifies the
+// original guided experiences without silently awarding mastery.
+const done=n=>p.waitForFunction(n=>{
+ const prefix='metrology.v2.'+(localStorage.getItem('metrology.v2.epoch')??'initial')+'.',ids=new Set()
+ for(const k of Object.keys(localStorage))if(k.startsWith(prefix)&&JSON.parse(localStorage.getItem(k))?.passed?.value?.percent===100)ids.add(k.slice(prefix.length).split('@')[0])
+ return ids.size===n
+},n)
 try{
  await p.goto(base)
  await p.click('#lab-index')
@@ -68,14 +75,14 @@ try{
    await p.reload()
    await p.waitForSelector('#ro-viewport canvas')
    await done(1)
-   assert.match(await p.innerText('#lab-after'),/Зачёт сохранён/)
+   assert.match(await p.innerText('#lab-after'),/Учебный опыт пройден/)
    await p.click('#lab-results')
    assert.match(await p.innerText('#lab-content'),/Повторная попытка/)
    await p.keyboard.press('Escape')
    await p.selectOption('#lab-select','total')
   }
  }
- assert.equal(await p.getAttribute('#lab-after > a','href'),'#/symmetry')
+ assert.equal(await p.getAttribute('#course-independent','href'),'#/total/check')
  await p.selectOption('#lab-select','flatness')
  for(const flat of [true,false]){
   await p.waitForSelector('[data-lesson="'+(flat?'flatness':'parallelism')+'"] .pl-viewport canvas')
@@ -95,7 +102,7 @@ try{
    assert.match(await p.innerText('.pl-result'),/0,150/)
    await p.click('#lab-study')
    await p.waitForSelector('.pl-success')
-   await pl('other').first().click()
+   await p.selectOption('#lab-select','parallelism')
   }
  }
  await done(4)
@@ -119,10 +126,11 @@ try{
  const [download]=await Promise.all([p.waitForEvent('download'),p.click('#export')])
  await download.saveAs(dir+'log.json')
  const log=JSON.parse(await readFile(dir+'log.json','utf8'))
- assert.equal(log.records.length,18)
+ assert.equal(log.records.length,29)
+ assert.equal(log.records.filter(r=>r.percent===100).length,18)
  assert.equal(log.records.find(d=>d.id==='runout').retry.percent,0)
- for(const r of log.records){
-  assert.equal(r.percent,100);assert(r.events.length>=2)
+ for(const r of log.records.filter(r=>r.percent===100)){
+  assert.equal(r.percent,100);assert(r.events.length>=2);assert(!r.mastery)
   assert(!('snapshot' in r||'sandbox' in r))
  }
  await p.pdf({path:dir+'journal.pdf',format:'A4',margin:{top:'16mm',left:'16mm',right:'16mm',bottom:'16mm'}})
@@ -131,7 +139,7 @@ try{
  await p.waitForSelector('#lab-show')
  await p.setViewportSize({width:390,height:844})
  await shot('home390')
- assert.equal(await p.locator('.lab-direct').count(),18)
+ assert.equal(await p.locator('.lab-direct').count(),22)
  await p.click('[data-group="2"]')
  assert.equal(await p.locator('.lab-direct:visible').count(),3)
  await p.click('[data-group="-1"]')

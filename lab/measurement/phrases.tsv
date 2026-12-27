@@ -1,0 +1,132 @@
+unitTitle	Размер и единицы	Dimensions and units	מידות ויחידות
+unitLead	Измерьте крышку посадочного места и решите, соответствует ли её длина чертежу.	Measure the cover for its seat and decide if its length conforms to the drawing.	מדדו את המכסה המיועד למושב והחליטו אם אורכו מתאים לשרטוט.
+unitExplain	Номинальная длина — заданный размер. Нижний предел — номинал плюс нижнее отклонение; верхний — номинал плюс верхнее отклонение. Один миллиметр равен 1000 микрометрам.	The nominal length is the specified dimension. The lower and upper limits are the nominal length plus the corresponding deviations. One millimetre equals 1000 micrometres.	האורך הנומינלי הוא המידה הנקובה. הגבול התחתון והעליון מתקבלים מהוספת הסטיות המתאימות לאורך הנומינלי. מילימטר אחד שווה ל־1000 מיקרומטר.
+unitPlan	Что следует сравнивать с измеренной длиной?	What should the measured length be compared with?	למה צריך להשוות את האורך שנמדד?
+unitRight	Оба предельных размера	Both size limits	שני גבולות המידה
+unitWrong	Только номинальный размер	Only the nominal dimension	רק המידה הנומינלית
+unitHint	Деталь не обязана иметь ровно номинальный размер: допустим весь интервал между пределами.	The part does not have to be exactly nominal: the entire interval between the limits is permitted.	מידת החלק לא חייבת להיות שווה בדיוק למידה הנומינלית, כל התחום בין הגבולות מותר.
+unitModel	Учебная модель: измерение считается идеальным; влияние неопределённости будет изучено в четвёртой лаборатории.	Teaching model: measurement is assumed ideal; the effect of measurement uncertainty is covered in the fourth laboratory.	מודל לימודי: המדידה נחשבת אידאלית, והשפעת אי־הוודאות תילמד במעבדה הרביעית.
+instTitle	Прибор и отсчёт	Instrument and reading	מכשיר מדידה וקריאה
+instLead	Выберите подходящий прибор для контроля наружного диаметра и считайте показание микрометра.	Select a suitable instrument for checking the external diameter and read the micrometer indication.	בחרו מכשיר מתאים לבדיקת הקוטר החיצוני וקראו את הוריית המיקרומטר.
+instExplain	Диапазон должен охватывать ожидаемый размер. Разрешение не должно быть грубее заданного. Перед измерением проверьте диапазон по маркировке, прибор по эталону и способ отсчёта по инструкции. Деление шкалы — не гарантия точности.	The range must cover the expected dimension. The resolution must be no coarser than specified. Before measuring, check the marked range, verify the instrument against a reference and check its reading convention in the instructions. Scale division alone does not guarantee accuracy.	תחום המדידה חייב לכלול את המידה הצפויה. הרזולוציה אינה יכולה להיות גסה מהנדרש. לפני המדידה בדקו את התחום המסומן, את המכשיר מול ייחוס ואת שיטת הקריאה לפי ההוראות. מרווח השנתות כשלעצמו אינו מבטיח דיוק.
+instPlan	Какой прибор удовлетворяет обоим заданным условиям?	Which instrument meets both specified conditions?	איזה מכשיר עומד בשני התנאים הנתונים?
+instHint	Проверьте диапазон для всего ожидаемого интервала и допустимое разрешение. Малое деление вне диапазона бесполезно.	Check the range over the entire expected interval and the permitted resolution. A small scale division outside the range is of no use.	בדקו את תחום המדידה לכל התחום הצפוי ואת הרזולוציה המותרת. שנתות קטנות אינן מועילות אם המידה מחוץ לתחום המדידה.
+instReadHint	На относительной шкале стебля считайте последнее полностью открытое целое или половинное деление. На барабане — номер деления напротив осевой риски. К сумме этих отсчётов прибавьте базовый размер по маркировке.	On the relative sleeve scale, read the last fully exposed whole or half-millimetre mark. On the thimble, read the division aligned with the reference line. Add these readings to the marked base dimension.	בסולם היחסי של השרוול קראו את השנתה השלמה או חצי המילימטר האחרונה הגלויה במלואה. בתוף קראו את מספר השנתה מול קו הייחוס. הוסיפו את שתי הקריאות למידת הבסיס המסומנת.
+instModel	Показана развёрнутая схема с относительной шкалой стебля, не конструкция конкретного прибора. У реальных микрометров возможны другие маркировки и способы отсчёта. Диапазоны и разрешения — условные учебные характеристики. Контактное усилие и температурные эффекты не моделируются.	The scale shown unfolded uses a relative sleeve scale; it is not a particular instrument design. Real micrometers may use other markings and reading conventions. Ranges and resolutions are hypothetical teaching specifications. Contact force and thermal effects are not modelled.	השנתות מוצגות בתרשים פרוש בעל סולם יחסי בשרוול, ולא במבנה של מכשיר מסוים. במיקרומטרים ממשיים ייתכנו סימונים ושיטות קריאה אחרים. תחומי המדידה והרזולוציות הם נתונים לימודיים מדומים. כוח המגע והשפעות טמפרטורה אינם ממודלים.
+ruler	Линейка	Ruler	סרגל
+caliper	Штангенциркуль	Caliper	קליבר
+mic25	Микрометр 0–25 мм	Micrometer 0–25 mm	מיקרומטר 0–25 מ״מ
+mic50	Микрометр 25–50 мм	Micrometer 25–50 mm	מיקרומטר 25–50 מ״מ
+range	Диапазон	Range	תחום מדידה
+resolution	Разрешение	Resolution	רזולוציה
+expected	Ожидаемый размер	Expected dimension	מידה צפויה
+requiredResolution	Требуемое разрешение не грубее	Required resolution no coarser than	רזולוציה נדרשת שאינה גסה מ־
+checkRef	Проверить по эталону	Check against reference	בדיקה מול ייחוס
+refResult	При проверке по мере относительная шкала показала ноль. Размер меры и базовый размер совпали:	The relative scale indicated zero in the reference check. The reference dimension and the base dimension match:	בבדיקה מול מידת הייחוס הסולם היחסי הראה אפס. מידת הייחוס ומידת הבסיס תואמות:
+closeJaws	Подвести шпиндель к детали	Bring spindle into contact	הצמדת כוש המדידה לחלק
+sleeve	Относительный отсчёт стебля, мм	Relative sleeve reading, mm	קריאה יחסית בשרוול, מ״מ
+thimble	Номер деления барабана	Thimble division number	מספר שנתה בתוף
+total	Показание, мм	Indication, mm	הוריה, מ״מ
+instrumentFormula	Показание = базовый размер + относительный отсчёт стебля + номер деления × 0,01 мм.	Indication = base dimension + relative sleeve reading + division number × 0.01 mm.	ההוריה = מידת הבסיס + הקריאה היחסית בשרוול + מספר השנתה × 0.01 מ״מ.
+repeatTitle	Повторные измерения	Repeated measurements	מדידות חוזרות
+repeatLead	Снимите серию отсчётов одной детали и оцените разброс. Проверьте смещение прибора по известной мере.	Take a series of readings of one part and assess their spread. Check instrument bias against a known reference.	בצעו סדרת קריאות לאותו חלק והעריכו את פיזורן. בדקו את היסט המכשיר מול מידה ידועה.
+repeatExplain	Среднее — сумма отсчётов, делённая на их число. Разброс здесь означает максимум минус минимум. Если известна постоянная ошибка показания, из среднего вычитают эту ошибку с её знаком.	The mean is the sum of the readings divided by their count. Here, spread means maximum minus minimum. If a constant indication error is known, subtract its signed value from the mean.	הממוצע הוא סכום הקריאות חלקי מספרן. כאן הפיזור הוא ההפרש בין הקריאה המרבית למזערית. אם שגיאת הוריה קבועה ידועה, מחסרים אותה מהממוצע תוך התחשבות בסימן שלה.
+repeatPlan	Малый разброс показаний доказывает отсутствие постоянной ошибки?	Does a small spread prove the absence of a constant error?	האם פיזור קטן של הקריאות מוכיח שאין שגיאה קבועה?
+repeatRight	Нет, нужен контроль по эталону	No, a reference check is needed	לא, נדרשת בדיקה מול ייחוס
+repeatWrong	Да, показания близки	Yes, the readings are close	כן, הקריאות קרובות
+repeatHint	Постоянное смещение может одинаково изменить все показания и оставить разброс прежним.	A constant bias may shift every reading equally without changing the spread.	היסט קבוע עשוי לשנות את כל הקריאות באותה מידה ולהשאיר את הפיזור ללא שינוי.
+repeatModel	Модель предполагает постоянную ошибку в этом диапазоне и точное значение меры. В реальности её неопределённость учитывается, а исправленный результат сам по себе не определяет полную неопределённость.	The model assumes a constant error in this range and an exact reference value. In practice, reference uncertainty is included, and the corrected result alone does not establish total uncertainty.	המודל מניח שגיאה קבועה בתחום זה וערך ייחוס מדויק. במציאות מביאים בחשבון את אי־ודאות הייחוס, ותוצאה מתוקנת לבדה אינה קובעת את אי־הוודאות הכוללת.
+refSize	Заданный размер меры	Specified reference dimension	מידת הייחוס הנתונה
+refReading	Показание по мере	Instrument indication on reference	הוריית המכשיר מול הייחוס
+mean	Среднее, мм	Mean, mm	ממוצע, מ״מ
+spread	Разброс, мкм	Spread, µm	פיזור, מיקרומטר
+bias	Ошибка показания, мкм	Indication error, µm	שגיאת הוריה, מיקרומטר
+corrected	Исправленное среднее, мм	Corrected mean, mm	ממוצע מתוקן, מ״מ
+repeatedFormula	Ошибка = показание по мере минус размер меры. Исправленное среднее = среднее минус ошибка.	Error = reference indication minus reference dimension. Corrected mean = mean minus error.	השגיאה היא ההוריה מול הייחוס פחות מידת הייחוס. הממוצע המתוקן הוא הממוצע פחות השגיאה.
+conTitle	Неопределённость и решение	Uncertainty and decision	אי־ודאות והחלטה
+conLead	Сравните не только показание, но и заданный интервал с пределами допуска.	Compare both the indication and its specified interval with the tolerance limits.	השוו לא רק את ההוריה אלא גם את התחום הנתון לגבולות הסבולת.
+conExplain	В этой задаче расширенная неопределённость U задана отдельно. Принято учебное правило: весь интервал внутри допуска — соответствие доказано, весь интервал строго вне — доказано несоответствие, иначе решение требует уточнения.	In this task, expanded uncertainty U is specified separately. We use a teaching rule: entirely within tolerance confirms conformity; entirely and strictly outside confirms nonconformity; otherwise further review is needed.	במשימה זו אי־הוודאות המורחבת U נתונה בנפרד. נשתמש בכלל לימודי: תחום הכלול כולו בסבולת מוכיח התאמה, תחום המצוי כולו ובאופן מובהק מחוץ לסבולת מוכיח אי־התאמה, אחרת נדרשת בדיקה נוספת.
+conPlan	Можно ли не учитывать U, если показание почти равно пределу?	May U be ignored when the indication is very close to a limit?	האם אפשר להתעלם מ־U כאשר ההוריה קרובה מאוד לגבול?
+conRight	Нет, интервал может пересечь предел	No, the interval may cross the limit	לא, התחום עלול לחצות את הגבול
+conWrong	Да, достаточно одного показания	Yes, a single indication is sufficient	כן, ההוריה לבדה מספיקה
+conHint	При выбранном правиле одного показания недостаточно. Сначала вычислите обе границы интервала.	Under the chosen rule, a single indication is insufficient. First calculate both interval bounds.	לפי הכלל שנבחר, ההוריה לבדה אינה מספיקה. חשבו תחילה את שני גבולות התחום.
+conModel	U задана условием, а не получена из цены деления. Это один явный способ принятия решения, не универсальное правило и не сертификат реального изделия. В работе учитывают согласованное правило и условия измерения.	U is given by the task, not inferred from scale division. This is one explicit decision approach, not a universal rule or certification of a real item. In practice, consider the agreed rule and measurement conditions.	ערך U נתון במשימה ולא נגזר ממרווח השנתות. זהו כלל החלטה מפורש אחד, לא כלל אוניברסלי ולא תעודה למוצר ממשי. בעבודה מתחשבים בכלל המוסכם ובתנאי המדידה.
+conRef	Руководство JCGM 106:2012	JCGM 106:2012 guidance	מדריך JCGM 106:2012
+nplRef	Руководство NPL GPG80	NPL GPG80 guidance	מדריך NPL GPG80
+conTolerance	Пределы допуска	Tolerance limits	גבולות סבולת
+conU	Расширенная неопределённость U	Expanded uncertainty U	אי־ודאות מורחבת U
+conPoint	Измеренное значение y	Measured value y	ערך נמדד y
+conPlot	Нанести показание на ось	Plot the indication on the axis	סימון ההוריה על הציר
+conLow	Нижняя граница интервала, мм	Lower interval bound, mm	הגבול התחתון של התחום, מ״מ
+conHigh	Верхняя граница интервала, мм	Upper interval bound, mm	הגבול העליון של התחום, מ״מ
+conFormula	Интервал = от y − U до y + U.	Interval = from y − U to y + U.	התחום הוא מ־y − U עד y + U.
+conAccept	Соответствие доказано	Conformity demonstrated	התאמה הוכחה
+conReject	Несоответствие доказано	Nonconformity demonstrated	אי־התאמה הוכחה
+conReview	Требуется уточнение	Further review required	נדרשת בדיקה נוספת
+conAcceptWhy	Оба конца интервала внутри допустимых пределов или на них. При этом правиле соответствие доказано.	Both interval endpoints are within or on the tolerance limits. Under this rule, conformity is demonstrated.	שני קצות התחום נמצאים בתוך גבולות הסבולת או עליהם. לפי הכלל הזה ההתאמה הוכחה.
+conRejectWhy	Ни одна часть интервала не пересекает допуск и не касается его. При этом правиле несоответствие доказано.	No part of the interval overlaps or touches the tolerance. Under this rule, nonconformity is demonstrated.	שום חלק מהתחום אינו חופף לסבולת ואינו נוגע בה. לפי הכלל הזה אי־ההתאמה הוכחה.
+conReviewWhy	Интервал содержит как допустимые, так и недопустимые значения либо касается предела извне. Утверждать годность или брак по этому правилу нельзя.	The interval contains both permitted and non-permitted values or touches a limit from outside. Under this rule neither conformity nor nonconformity can be declared.	התחום כולל ערכים מותרים ובלתי מותרים או נוגע בגבול מבחוץ. לפי הכלל הזה אי אפשר לקבוע התאמה או אי־התאמה.
+guided	Опыт с объяснением	Guided experiment	ניסוי מודרך
+independent	Самостоятельная задача	Independent task	משימה עצמאית
+explore	Свободное исследование	Free exploration	חקירה חופשית
+case	Вариант	Case	גרסה
+lessonStage	Ход работы	Workflow	שלבי עבודה
+plan	Прогноз и план	Prediction and plan	תחזית ותכנון
+collect	Измерение и показания	Measurement and readings	מדידה וקריאות
+solve	Расчёт и решение	Calculation and decision	חישוב והחלטה
+complete	Разбор результата	Result review	ניתוח התוצאה
+start	Приступить к измерению	Start measuring	התחלת מדידה
+measure	Снять показание	Take a reading	ביצוע קריאה
+measureNext	Повторить измерение	Repeat measurement	חזרה על המדידה
+point	Отсчёт	Reading	קריאה
+nominal	Номинальный размер	Nominal dimension	מידה נומינלית
+upper	Верхнее отклонение	Upper deviation	סטייה עליונה
+lower	Нижнее отклонение	Lower deviation	סטייה תחתונה
+actual	Измеренная длина	Measured length	אורך נמדד
+lowerLimit	Нижний предел, мм	Lower limit, mm	גבול תחתון, מ״מ
+upperLimit	Верхний предел, мм	Upper limit, mm	גבול עליון, מ״מ
+deviation	Отклонение от номинала, мкм	Deviation from nominal, µm	סטייה מהנומינלי, מיקרומטר
+accept	В допуске	Within tolerance	בתחום הסבולת
+reject	Вне допуска	Out of tolerance	מחוץ לתחום הסבולת
+verdict	Вывод по модели	Model decision	החלטה לפי המודל
+choose	Выберите решение	Choose a decision	בחרו החלטה
+check	Проверить решение	Check solution	בדיקת פתרון
+next	Следующий вариант	Next case	לגרסה הבאה
+review	Вернуться к этому варианту	Review this case	חזרה לגרסה זו
+restart	Повторить практикум	Repeat laboratory	חזרה על המעבדה
+tryAgain	Проверьте каждый отмеченный расчёт и повторите ответ.	Check each marked calculation and try again.	בדקו כל חישוב שסומן ונסו שוב.
+wrongNumber	Проверьте число и единицы.	Check the value and units.	בדקו את הערך ואת היחידות.
+wrongDecision	Пересмотрите вывод по заданному правилу.	Reconsider the conclusion using the specified rule.	בדקו מחדש את המסקנה לפי הכלל הנתון.
+correct	Верно. Объяснение приведено в разборе.	Correct. See the explanation in the review.	נכון. ההסבר מופיע בניתוח התוצאה.
+correctPlan	План верен. Теперь выполните действия на модели.	The plan is correct. Now perform the actions on the model.	התכנון נכון. כעת בצעו את הפעולות במודל.
+done	Практикум завершён: все варианты решены.	Laboratory complete: all cases solved.	המעבדה הושלמה: כל הגרסאות נפתרו.
+scope	Условия учебной модели	Teaching model conditions	תנאי המודל הלימודי
+hint	Подсказка	Hint	רמז
+hintUsed	Использована подсказка	Hint used	נעשה שימוש ברמז
+calc	Расчёт	Calculation	חישוב
+planCorrect	План проверен	Plan checked	התכנון נבדק
+solved	Задача решена	Task solved	המשימה נפתרה
+pending	Показания ещё не сняты	Readings not yet taken	טרם בוצעו הקריאות
+unitMm	мм	mm	מ״מ
+unitUm	мкм	µm	מיקרומטר
+sample	Образец	Sample	דוגמה
+scale	Схема шкалы	Scale diagram	תרשים שנתות
+conChart	Допустимый интервал выделен. Сначала видна точка измерения; интервал результата появится после проверки.	The permissible interval is highlighted. The measurement point appears first; its result interval appears after checking.	תחום הסבולת מודגש. בתחילה מוצגת נקודת המדידה, ותחום התוצאה יוצג לאחר הבדיקה.
+refChart	Показания до исправления ошибки	Indications before error correction	הוריות לפני תיקון השגיאה
+partChart	Масштаб отклонений увеличен для наглядности.	The deviation scale is enlarged for clarity.	סטיות מוגדלות בתרשים לצורך המחשה.
+unitsFormula	Предельные размеры = номинал плюс соответствующие отклонения. Разность действительного и номинального размеров переводится в микрометры.	Size limits = nominal size plus the respective deviations. Convert the difference between the actual and nominal sizes to micrometres.	גבולות המידה הם המידה הנומינלית ועוד הסטיות המתאימות. המירו את הפרש המידה בפועל והמידה הנומינלית למיקרומטר.
+unitsAcceptWhy	Измеренная длина находится между пределами, включая границу.	The measured length is between the limits, including the boundary.	האורך שנמדד נמצא בין הגבולות, כולל הגבולות עצמם.
+unitsRejectWhy	Измеренная длина выходит за один из пределов.	The measured length is outside one of the limits.	האורך שנמדד חורג מאחד הגבולות.
+noHints	В самостоятельном варианте сначала решите задачу без подсказки.	In an independent case, first try to solve the task without a hint.	בגרסה העצמאית נסו תחילה לפתור את המשימה ללא רמז.
+caseSolved	Завершено вариантов	Solved cases	גרסאות שהושלמו
+showHint	Показать подсказку	Show hint	הצגת רמז
+hideHint	Скрыть подсказку	Hide hint	הסתרת רמז
+source	Справочная литература	Reference literature	ספרות עזר
+repeatRecorded	Снята серия показаний	A series of readings was taken	בוצעה סדרת קריאות
+checkReading	Сверьте с осевой риской и последней открытой отметкой.	Check against the reference line and the last exposed graduation.	בדקו מול קו הייחוס והשנתה הגלויה האחרונה.
+chooseInstrument	Выбор прибора	Instrument choice	בחירת מכשיר
+trainingOnly	Допущения действуют только в учебном опыте.	The assumptions apply only to the teaching experiment.	ההנחות תקפות לניסוי הלימודי בלבד.
+baseSize	Базовый размер по маркировке	Base dimension from marking	מידת בסיס לפי הסימון
+relativeScale	В этой модели шкала стебля относительная, поэтому к отсчёту прибавляют базовый размер. На реальном приборе проверьте маркировку и инструкцию.	In this model the sleeve scale is relative, so add the base dimension to the reading. On a real instrument, check the marking and the instructions.	במודל זה הסולם בשרוול יחסי, ולכן מוסיפים לקריאה את מידת הבסיס. במכשיר ממשי בדקו את הסימון ואת ההוראות.
+checkZero	Проверить ноль при сомкнутых поверхностях	Check zero with measuring faces closed	בדיקת האפס כשמשטחי המדידה צמודים
+refZeroResult	При сомкнутых измерительных поверхностях относительная шкала показала ноль. Базовый размер — 0 мм.	With the measuring faces closed, the relative scale indicated zero. The base dimension is 0 mm.	כאשר משטחי המדידה צמודים, הסולם היחסי מראה אפס. מידת הבסיס היא 0 מ״מ.

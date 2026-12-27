@@ -36,6 +36,29 @@ const moves=['Три сдвига и три поворота','Вдоль Y и Z
 const remain=[6,3,1,0]
 const steps=['Представьте книгу в руках. Её можно сдвинуть в трёх направлениях и повернуть вокруг каждого из них. Всего шесть независимых движений.','Три точки на левой грани задают плоскость A. Теперь пластина не сдвинется вдоль X и не повернётся вокруг Y или Z.','Две опоры снизу задают B. Они убирают сдвиг вдоль Y и поворот вокруг X. Осталось движение в глубину.','Последняя опора задаёт C. Пластина закреплена. Теперь все измерения начинаются от одних и тех же плоскостей.']
 
+const inRange=(v:unknown,min:number,max:number):v is number=>typeof v==='number'&&Number.isInteger(v)&&v>=min&&v<=max
+const finite=(v:unknown,min:number,max:number):v is number=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max
+const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype
+const strings=(v:unknown):v is string=>typeof v==='string'&&v.length<=16384
+const intList=(v:unknown,max:number,test:(n:unknown)=>boolean):v is number[]=>Array.isArray(v)&&v.length<=max&&v.every(test)&&new Set(v).size===v.length
+/** Reject malformed imported/tab state before touching current lesson variables. */
+export function validCourseSnapshot(v:unknown):v is Record<string,any>{
+ if(!object(v))return false
+ const allowed=['section','free','extension','models','bases','offset','hole','z','examStep','lesson','reading','understood','assemblyReason','gaugeCheck','solvedGauge','pin','shift','side','zero','mounted','gaugeAnswers','forecasts','answers','obs','attempts']
+ if(!Object.keys(v).every(k=>allowed.includes(k)))return false
+ if(!inRange(v.section,0,9)||!inRange(v.lesson,0,lessons.length-1)||!inRange(v.bases,0,3)||!inRange(v.hole,0,3)||!inRange(v.examStep,0,5)||!inRange(v.reading,0,2)||
+    !inRange(v.side,0,1)||!([40,60] as unknown[]).includes(v.offset)||!([9980,10000,10020] as unknown[]).includes(v.pin)||!([-100,0,100] as unknown[]).includes(v.shift)||
+    !depths.includes(v.z as number))return false
+ for(const k of ['free','understood','assemblyReason','gaugeCheck','solvedGauge','zero','mounted'])if(typeof v[k]!=='boolean')return false
+ if(!intList(v.forecasts,2,n=>n===40||n===60)||!intList(v.answers,lessons.length,n=>inRange(n,0,lessons.length-1)))return false
+ if(!Array.isArray(v.gaugeAnswers)||v.gaugeAnswers.length>2||!v.gaugeAnswers.every(n=>finite(n,-5,100)))return false
+ if(!Array.isArray(v.obs)||v.obs.length!==4||!v.obs.every(rows=>Array.isArray(rows)&&rows.length<=depths.length&&rows.every(row=>Array.isArray(row)&&row.length===2&&depths.includes(row[0])&&Array.isArray(row[1])&&row[1].length<=4&&row[1].every((n:unknown)=>finite(n,-5,100)))))return false
+ if(!Array.isArray(v.attempts)||v.attempts.length>2500||!v.attempts.every(r=>object(r)&&Object.keys(r).every(k=>['method','source','response','feedback','kind','stepIndex','outcome'].includes(k))&&
+  ['method','source','response','feedback'].every(k=>strings(r[k]))&&(r.kind===undefined||r.kind==='assessment'||r.kind==='tolerance')&&(r.stepIndex===undefined||inRange(r.stepIndex,0,30))&&(r.outcome===undefined||r.outcome==='pass'||r.outcome==='retry'||r.outcome==='info')))return false
+ if(v.models!==undefined&&(!Array.isArray(v.models)||v.models.length>lessons.length||!v.models.every(m=>Array.isArray(m)&&m.length===2&&inRange(m[0],0,lessons.length-1)&&isExploration(m[1]))))return false
+ return true
+}
+
 export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(title:string,text:string)=>void,leave:()=>void,capture:()=>Exploration|undefined,resume:(step?:number,saved?:Exploration)=>void){
  const menu=el('chapter') as HTMLSelectElement,work=el('work'),art=el('lessonFigure')
  const attempts:Attempt[]=[]
@@ -54,21 +77,43 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
  const params=new URLSearchParams(location.search)
  const directKey=key+'.model'+location.search
  const saveThisTab=!params.has('part')&&!params.has('ends')&&!params.has('study')
+ // A same-origin parent can checkpoint the exact tab draft before its journal seals.
+ // Use a relative millisecond clock (bounded by journal snapshot validation).
+ const clockBase=1577836800000
+ const embeddedFrame=parent!==window&&params.has('lab')
+ let snapshotEpoch='initial'
+ try{snapshotEpoch=localStorage.getItem('metrology.v2.epoch')??'initial'}catch{}
+ function storeSnapshot(storageKey:string,state:unknown,channel:'study'|'model'){
+  const raw=JSON.stringify(state)
+  if(raw===undefined)return
+  let at=Math.max(0,Date.now()-clockBase)
+  try{
+   const previous=JSON.parse(sessionStorage.getItem(storageKey+'.meta')??'null')
+   if(previous?.epoch===snapshotEpoch&&Number.isSafeInteger(previous.at)&&previous.at>=0&&previous.at<1e12)at=Math.max(at,previous.at+1)
+   sessionStorage.setItem(storageKey,raw)
+   if(embeddedFrame)sessionStorage.setItem(storageKey+'.meta',JSON.stringify({epoch:snapshotEpoch,at}))
+  }catch{}
+  if(embeddedFrame)parent.postMessage({kind:'position-snapshot',channel,state:JSON.parse(raw),epoch:snapshotEpoch,at},location.origin)
+ }
  function save(){
   if(!saveThisTab||section<0)return
   try{
-   sessionStorage.setItem(key,JSON.stringify({section,free,extension,models:[...models],bases,offset,hole,z,examStep,lesson,reading,understood,assemblyReason,
+   const state={section,free,extension,models:[...models],bases,offset,hole,z,examStep,lesson,reading,understood,assemblyReason,
     gaugeCheck,solvedGauge,pin,shift,side,zero,mounted,gaugeAnswers,forecasts:[...forecasts],answers:[...answers],
-    obs:obs.map(o=>[...o]),attempts}))
+    obs:obs.map(o=>[...o]),attempts}
+   storeSnapshot(key,state,'study')
   }catch{ /* A blocked browser store must not interrupt the lesson. */ }
  }
  function restore(){
   if(!saveThisTab)return false
   try{
    const data=JSON.parse(sessionStorage.getItem(key)??'null')
-   if(!data||!parts[data.section]||!lessons[data.lesson]||data.obs?.length!==4)return false
+   if(!validCourseSnapshot(data))return false
    ;({section,bases,offset,hole,z,examStep,lesson,reading,understood,assemblyReason,gaugeCheck,solvedGauge,pin,shift,side,zero,mounted,gaugeAnswers}=data)
-   extension=loadExperiments(data.extension)
+   const previous=loadExperiments(data.extension)
+   extension={holes:previous.holes.map(h=>({x:h.x,y:h.y,d:h.d})),id:previous.id,
+    profile:{amp:previous.profile.amp,waves:previous.profile.waves,angle:previous.profile.angle},
+    answers:[...previous.answers],observed:[...previous.observed],tested:previous.tested===true,sampled:previous.sampled===true,oral:previous.oral}
    data.forecasts.forEach((n:number)=>forecasts.add(n))
    data.answers.forEach((n:number)=>answers.add(n))
    obs.forEach((_,i)=>obs[i]=new Map(data.obs[i]))
@@ -93,7 +138,9 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
   if(saveThisTab)save()
   // Direct links keep their own state on reload, separate from the course.
   else if(params.has('study')||params.has('ends')){
-   try{sessionStorage.setItem(directKey,JSON.stringify(models.get(lesson)))}catch{}
+   try{
+    storeSnapshot(directKey,models.get(lesson),'model')
+   }catch{}
   }
  }
  window.addEventListener('pagehide',checkpointModel)
@@ -734,7 +781,7 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
   work.innerHTML=stage(done?'Урок пройден':'Что осталось?')+
    (done?'<p>Теперь ответим на первый вопрос. У отверстия правильного размера ось может оказаться не там, где её ждёт штифт. Для сборки важен зазор, для проверки по чертежу — вся ось внутри цилиндра допуска.</p>':'<p>Первый незавершённый раздел — '+parts[missed]+'. Вернитесь к нему кнопкой внизу. Результаты остальных разделов сохранятся.</p>')+
    row('Подсказок в зачёте',String(retry))+row('Проверено осей',complete+' из 4')+row('Зачёт',(examStep+extension.oral)+' из 8')+
-   '<p>'+(saveThisTab?'Результаты сохраняются в этой вкладке.':'Вы открыли отдельное упражнение. Сохраните отчёт перед перезагрузкой.')+' В окне печати выберите сохранение в PDF.</p>'+btn('print','Распечатать отчёт',true)
+   '<p>'+(saveThisTab?(params.has('lab')?'Результаты сохраняются в журнале курса.':'Результаты сохраняются в этой вкладке.'):'Вы открыли отдельное упражнение. Сохраните отчёт перед перезагрузкой.')+' В окне печати выберите сохранение в PDF.</p>'+btn('print','Распечатать отчёт',true)
   task(done?'Сохраните отчёт или повторите нужный раздел.':'Переход по меню не заменяет выполнение задания.',done?'К началу':parts[missed]+' ›',()=>nav(done?0:missed))
   if(reviewTopics.size){
    const list=document.createElement('div')

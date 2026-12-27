@@ -23,7 +23,7 @@ try{
   assert.equal(await page.getAttribute('html','dir'),lang==='he'?'rtl':'ltr')
   await checkText(page.locator('body'))
   const ids=await page.locator('#lab-select option').evaluateAll(nodes=>nodes.map(n=>n.value))
-  assert.equal(ids.length,18)
+  assert.equal(ids.length,29)
   for(const id of ids){
    await page.goto(base+'#/'+id)
    const lesson=page.locator('[data-lesson="'+id+'"]')

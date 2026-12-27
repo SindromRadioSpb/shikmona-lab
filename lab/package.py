@@ -27,7 +27,7 @@ def package(source):
     tmp=out/(zipname+'.partial')
     if source:
         files={n:root/n for n in ('package.json','package-lock.json','index.html','tsconfig.json','lesson/plate.json','Запустить лабораторию.cmd')}
-        add_tree(files,'lab',{'.ts','.mjs','.md','.cmd','.json','.html','.css','.txt','.glb','.blend','.hdr','.jpg','.png','.mp3','.mp4','.py'})
+        add_tree(files,'lab',{'.ts','.mjs','.md','.cmd','.json','.html','.css','.txt','.glb','.blend','.hdr','.jpg','.png','.mp3','.mp4','.py','.tsv'})
         for script in ['harbor_materials.py','harbor_scans.py','harbor_satellite.py','harbor_geography.py','harbor_foliage.py','coastal_export.py','facade_occlusion.py','reef_mask.py','daylight_sky.py','shore_shelf.py','landscape_survey.py','landscape_tree.py','landscape_photos.py','landscape_brush.py','landscape_strand.py','photo_geometry.py','worn_stones.py','field_undercroft.py','selected_clouds.py','selected_refs.py','shore_selection.py','yard_selection.py','yard_coast.py']:
             path='concepts/environment/pilot/'+script
             files[path]=root/path
@@ -35,6 +35,9 @@ def package(source):
             path='concepts/environment/sea/references/'+ref
             files[path]=root/path
         add_tree(files,'app',{'.ts','.css'})
+        add_tree(files,'scripts',{'.mjs','.py'})
+        for name in ['CURRICULUM-AUDIT-RU.md','TEACHER-RUBRIC.md']:
+            files['docs/'+name]=root/'docs'/name
         for f in (root/'tests').glob('*.test.ts'):
             files['tests/'+f.name]=f
     else:
@@ -43,6 +46,11 @@ def package(source):
                'Начните здесь.txt':lab/'start.txt','Преподавателю.pdf':root/'build/lab-teacher.pdf','Ракурсы.html':root/'build/cinema/Ракурсы.html',
                'Обход института.mp4':root/'concepts/environment/pilot/Обход института.mp4',
                'Демонстрация.mp4':root/'build/lab-preview.mp4','Демонстрация.ru.vtt':root/'build/lab-preview.ru.vtt'}
+        for kind in ('guide','worksheet'):
+            for lang in ('ru','en','he'):
+                if kind=='guide' and lang=='ru':
+                    continue # Russian guide retains the legacy root filename.
+                files[f'teacher-{kind}-{lang}.pdf']=root/'build'/'teacher'/f'{kind}.{lang}.pdf'
         add_tree(files,'build/lab',{'.html','.js','.css','.jpg','.png','.mp3','.mp4','.glb','.hdr','.woff','.woff2','.ttf','.svg'})
         assert len(list(p for p in (root/'build/lab').rglob('*') if p.is_file()))==len([k for k in files if k.startswith('build/lab/')])
         for key in ['three','katex','@fontsource-variable/manrope','@fontsource/ibm-plex-mono']:

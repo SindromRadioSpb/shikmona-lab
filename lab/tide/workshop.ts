@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {filmWorkshop} from './filmWorkshop'
+import {worldEnabled,watchWorld} from './worldPreference'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import roomUrl from './world/room.glb?url'
@@ -12,6 +13,19 @@ export function lessonRoom(container:HTMLElement){
 type Options={renderer:T.WebGLRenderer;subject:(camera:T.Camera)=>T.Vector3;zUp:boolean,table:number|(()=>number),cameras:T.Camera[],draw:()=>void}
 export function installWorkshop(scene:T.Scene,container:HTMLElement,options:Options){
  if(!lessonRoom(container))return ()=>{}
+ let leave:(()=>void)|undefined
+ let active:boolean|undefined
+ function switchWorld(enabled:boolean,redraw:boolean){
+  if(active===enabled)return
+  active=enabled
+  if(enabled){container.dataset.workshop='loading';leave=attachWorkshop(scene,container,options)}
+  else{leave?.();leave=undefined;container.dataset.workshop='off';if(redraw)options.draw()}
+ }
+ const unsubscribe=watchWorld(enabled=>switchWorld(enabled,true))
+ switchWorld(worldEnabled(),false)
+ return ()=>{unsubscribe();leave?.();leave=undefined;delete container.dataset.workshop}
+}
+function attachWorkshop(scene:T.Scene,container:HTMLElement,options:Options){
  const group=new T.Group()
  group.name='Shikmona workshop'
  group.scale.setScalar(1000)
@@ -22,9 +36,11 @@ export function installWorkshop(scene:T.Scene,container:HTMLElement,options:Opti
  }
  const set=new T.Scene();place();set.add(group)
  let stopFilm:(()=>void)|undefined
+ const originalEnvironment=scene.environment,originalIntensity=scene.environmentIntensity,originalRotation=scene.environmentRotation.clone()
+ const farPlanes=new Map<T.PerspectiveCamera|T.OrthographicCamera,number>()
  for(const camera of options.cameras){
   if(camera instanceof T.PerspectiveCamera||camera instanceof T.OrthographicCamera){
-   camera.far=Math.max(camera.far,32000);camera.updateProjectionMatrix()
+   farPlanes.set(camera,camera.far);camera.far=Math.max(camera.far,32000);camera.updateProjectionMatrix()
   }
  }
  let disposed=false,env:T.Texture|undefined,sky:T.Texture|undefined
@@ -88,15 +104,17 @@ export function installWorkshop(scene:T.Scene,container:HTMLElement,options:Opti
   stopFilm=filmWorkshop(scene,set,options,listener,()=>options.zUp?group.position.z:group.position.y)
   container.dataset.workshop='ready'
   options.draw()
- }).catch(e=>{if(!disposed)console.warn('Workshop materials unavailable',e)})
+ }).catch(e=>{if(!disposed){container.dataset.workshop='unavailable';console.warn('Workshop materials unavailable',e)}})
  function release(){
   for(const a of geo)a.dispose();for(const m of materials)m.dispose();for(const tx of textures)tx.dispose()
   env?.dispose();sky?.dispose()
  }
  return ()=>{
+  if(disposed)return
   disposed=true;stopFilm?.();set.remove(group)
   if(group.userData.lamp)scene.remove(group.userData.lamp,group.userData.bounce)
-  if(scene.environment===env)scene.environment=null
+  if(env&&scene.environment===env){scene.environment=originalEnvironment;scene.environmentIntensity=originalIntensity;scene.environmentRotation.copy(originalRotation)}
+  for(const [camera,far] of farPlanes){camera.far=far;camera.updateProjectionMatrix()}
   release()
  }
 }
