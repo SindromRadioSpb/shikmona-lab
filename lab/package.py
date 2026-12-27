@@ -2,10 +2,10 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 from tempfile import TemporaryDirectory
-import shutil, json, subprocess, hashlib
+import shutil, json, subprocess, hashlib, sys
 root=Path(__file__).resolve().parents[1]
 lab=root/'lab'
-version='0.7.0'
+version='0.8.0'
 out=root/'release'/version
 out.mkdir(parents=True,exist_ok=True)
 node=Path(shutil.which('node.exe'))
@@ -38,7 +38,7 @@ def package(source):
         for f in (root/'tests').glob('*.test.ts'):
             files['tests/'+f.name]=f
     else:
-        files={'lab/server.mjs':lab/'server.mjs','Запустить лабораторию.cmd':root/'Запустить лабораторию.cmd',
+        files={'lab/server.mjs':lab/'server.mjs','Запустить лабораторию.cmd':root/'Запустить лабораторию.cmd','Start.cmd':root/'Запустить лабораторию.cmd',
                'runtime/node.exe':node,'runtime/LICENSE':node.with_name('LICENSE'),
                'Начните здесь.txt':lab/'start.txt','Преподавателю.pdf':root/'build/lab-teacher.pdf','Ракурсы.html':root/'build/cinema/Ракурсы.html',
                'Обход института.mp4':root/'concepts/environment/pilot/Обход института.mp4',
@@ -73,7 +73,9 @@ def package(source):
     return out/zipname
 
 if __name__=='__main__':
-    archives=[package(False),package(True)]
+    archives=[package(False)]
+    if '--windows-only' not in sys.argv:
+        archives.append(package(True))
     gallery=out/f'Metrology-Lab-{version}-Gallery.zip'
     if gallery.exists():
         archives.append(gallery)

@@ -11,7 +11,7 @@ export const mount:Mount=(root,ctx)=>{
  const frame=document.createElement('iframe')
  frame.title='Позиционный допуск · практикум из десяти разделов'
  frame.className='position-frame'
- const query=new URLSearchParams({lab:'1'})
+ const query=new URLSearchParams({lab:'1',lang:document.documentElement.lang})
  if(ctx.mode==='explore'){
   query.set('study','')
   try{

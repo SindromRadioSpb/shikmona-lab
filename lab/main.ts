@@ -4,6 +4,7 @@ import {catalog,references} from './catalog'
 import {Journal} from './journal'
 import type {LessonContext,LessonDefinition,Dispose,LessonId} from './core'
 import {initRoomSound,workshopSound} from './tide/roomSound'
+import {lessonText} from './language'
 import topics from './topics.json'
 import hero from './images/dial.jpg'
 import {groups,bridges} from './groups'
@@ -194,7 +195,7 @@ async function open(){
 function showPlan(){
  const rows=topics.map(([page,name])=>{
   const def=catalog.find(d=>d.page===page)
-  return `<tr><td>${page}</td><td>${name}</td><td>${def?'<a href="'+path(def)+'">Открыть ›</a>':page===498?'—':page===508?'<a href="#/position/mmc">Перейти к Ⓜ</a>':'В плане'}</td></tr>`
+  return `<tr><td>${page}</td><td>${lessonText(String(name))}</td><td>${def?'<a href="'+path(def)+'">Открыть ›</a>':page===498?'—':page===508?'<a href="#/position/mmc">Перейти к Ⓜ</a>':'В плане'}</td></tr>`
  }).join('')
  modal('Карта курса','<p>Страницы 491–510 используются как указатель тем. Задания и размеры заданы отдельно. Доступные практикумы отмечены ссылками.</p><table><thead><tr><th>Стр.</th><th>Тема</th><th>Доступ</th></tr></thead><tbody>'+rows+'</tbody></table>')
 }

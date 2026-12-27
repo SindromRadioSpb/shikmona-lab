@@ -1,3 +1,4 @@
+import localization from './localize.mjs'
 import {build} from 'vite'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -75,5 +76,5 @@ const hooks={
   return code
  }
 }
-await build({configFile:false,root,base:'./',publicDir:false,plugins:[hooks,finish],build:{outDir,emptyOutDir:true,chunkSizeWarningLimit:1100}})
+await build({configFile:false,root,base:'./',publicDir:false,plugins:[hooks,finish,localization()],build:{outDir,emptyOutDir:true,chunkSizeWarningLimit:1100}})
 if(!process.argv.includes('--position-only'))await build({configFile:resolve(lab,'vite.config.mjs')})
