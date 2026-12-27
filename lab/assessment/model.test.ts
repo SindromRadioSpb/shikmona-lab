@@ -66,9 +66,9 @@ describe('assessment restoration',()=>{
   const a=fresh('capstone',1);solved(a,0);a.entries[1].method=true;a.entries[1].mask=1;a.entries[1].answer='10,090';a.entries[1].hints=2;a.entries[1].attempts=1;a.step=1
   expect(restore('capstone',JSON.parse(JSON.stringify(a)))).toEqual(a)
  })
- it('prevents a skipped or forged wrong solution from unlocking later steps',()=>{
+ it('allows navigation without credit while still rejecting forged wrong solutions',()=>{
   const a=fresh('checkpoint1');solved(a,0);solved(a,1);a.entries[0].answer='999';a.step=2;a.verdict='pass'
-  const b=restore(a.id,a);expect(b.step).toBe(0);expect(b.entries[0].passed).toBe(false);expect(b.entries[1]).toEqual(fresh(a.id).entries[1]);expect(b.verdict).toBeUndefined()
+  const b=restore(a.id,a);expect(b.step).toBe(2);expect(b.entries[0].passed).toBe(false);expect(b.entries[1].passed).toBe(true);expect(b.verdict).toBeUndefined()
  })
  it('rejects missing measurements, method, decision, attempt, illegal state version/id/variant',()=>{
   for(const mutation of ['mask','method','decision','attempts']){

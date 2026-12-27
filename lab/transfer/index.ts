@@ -109,7 +109,7 @@ export const mountTransfer=(root:HTMLElement,ctx:TransferContext):Dispose=>{
   const labels=[ui.method,ui.measure,ui.calc,ui.explain]
   labels.forEach((label,i)=>{
    const li=el('li',label)
-   const track= i===s.stage?'active':i<s.stage?'done':'pending'
+   const track= i===s.stage?'active':i<s.stage?(s.skipped.includes(i)?'pending':'done'):'pending'
    li.classList.add('tr-'+track)
    if(i===s.stage)li.setAttribute('aria-current','step')
    steplist.append(li)
@@ -133,7 +133,7 @@ export const mountTransfer=(root:HTMLElement,ctx:TransferContext):Dispose=>{
    hint(workspace,0,L.methodHint)
    status(workspace)
   }else{
-   const methodDone=el('p',L.methods[0],'tr-plan-done');methodDone.setAttribute('aria-label',t(ui.method));workspace.append(methodDone)
+   const methodDone=el('p',s.skipped.includes(0)?'Не зачтено · '+t(L.methods[0]):L.methods[0],s.skipped.includes(0)?'tr-caption':'tr-plan-done');methodDone.setAttribute('aria-label',t(ui.method));workspace.append(methodDone)
    workspace.append(heading(ui.measure,s.stage===1))
    if(s.stage===1)workspace.append(el('p',ui.measureHelp))
    const table=el('table',undefined,'tr-readings')
@@ -148,7 +148,7 @@ export const mountTransfer=(root:HTMLElement,ctx:TransferContext):Dispose=>{
     const done=s.recorded.includes(i)
     for(const v of r){
      const td=el('td')
-     td.append(done?inlineNumber(v,id==='datums'?'count':'mm'):document.createTextNode('—'))
+     td.append(done||s.skipped.includes(1)?inlineNumber(v,id==='datums'?'count':'mm'):document.createTextNode('—'))
      row.append(td)
     }
     if(s.stage===1){
@@ -171,6 +171,7 @@ export const mountTransfer=(root:HTMLElement,ctx:TransferContext):Dispose=>{
     tb.append(row)
    })
    table.append(tb); workspace.append(append(el('div',undefined,'tr-table-wrap'),table))
+   if(s.skipped.includes(1))workspace.append(el('p','Показаны исходные данные модели, а не ваши измерения.','tr-caption'))
    if(s.stage===1)status(workspace)
    if(s.stage>=2){
     workspace.append(heading(ui.calc,s.stage===2))
@@ -231,6 +232,7 @@ export const mountTransfer=(root:HTMLElement,ctx:TransferContext):Dispose=>{
      })
     }
     workspace.append(form)
+    if(s.skipped.includes(2))workspace.append(el('p','Показан пример расчёта. Ответ не зачтён.','tr-caption'))
     if(s.stage===2){hint(workspace,2,L.calcHint);status(workspace)}
    }
    if(s.stage>=3){
@@ -245,14 +247,17 @@ export const mountTransfer=(root:HTMLElement,ctx:TransferContext):Dispose=>{
       }
       s.stage=4;log(ui.reasonLog,L.reasons[0],'pass')
       const detail=t(ui.summary)+' · '+t(ui.attempts)+' '+s.attempts+' · '+t(ui.hints)+' '+s.hints
-      log(ui.completedLog,detail,'pass');setFeedback(ui.summary,'ok')
+      if(!s.skipped.length){log(ui.completedLog,detail,'pass');setFeedback(ui.summary,'ok')}
       save();focusTarget='complete';render()
-      if(safe())ctx.complete(detail)
+      if(safe()&&!s.skipped.length)ctx.complete(detail)
      }))
      hint(workspace,3,L.reasonHint);status(workspace)
     }else{
-     const complete=el('section',undefined,'tr-finish');const title=el('h3',ui.complete);title.tabIndex=-1;title.dataset.trComplete='true'
-     complete.append(title,el('p',ui.summary),el('h4',ui.solved),el('p',L.calcHint),el('p',L.reasons[0]),el('p',ui.retryHelp))
+     const complete=el('section',undefined,'tr-finish');const title=el('h3',s.skipped.length?'Задание не зачтено':ui.complete);title.tabIndex=-1;title.dataset.trComplete='true'
+     complete.append(title,el('p',s.skipped.length?'Есть незавершённые этапы. Вернитесь к ним для зачёта.':ui.summary),el('h4',ui.solved),el('p',L.calcHint),el('p',L.reasons[0]),el('p',ui.retryHelp))
+     if(s.skipped.length)complete.append(button('Повторить этот вариант',()=>{
+      s=fresh(id,s.variant);wrong.clear();wrongDecision=false;feedback='';feedbackStyle='';save();focusTarget='heading';render()
+     }))
      complete.append(button(ui.retry,()=>{
       const variant=(1-s.variant) as 0|1
       s=fresh(id,variant);wrong.clear();wrongDecision=false;feedback='';feedbackStyle=''
@@ -262,6 +267,16 @@ export const mountTransfer=(root:HTMLElement,ctx:TransferContext):Dispose=>{
      workspace.append(complete)
     }
    }
+  }
+  if(s.stage<4){
+   workspace.append(button('Далее без зачёта',()=>{
+    const skipped=s.stage
+    if(skipped>=4)return
+    s.skipped.push(skipped)
+    log('Переход без зачёта',labels[skipped],'info')
+    s.stage=(skipped+1) as typeof s.stage;feedback='';feedbackStyle='';wrong.clear();wrongDecision=false
+    save();focusTarget=s.stage===4?'complete':'heading';render()
+   },'tr-secondary'))
   }
   body.append(workspace);article.append(body)
   if(focusTarget){
@@ -275,7 +290,7 @@ export const mountTransfer=(root:HTMLElement,ctx:TransferContext):Dispose=>{
  if(s.stage===1&&s.recorded.length===L.scenarios[s.variant].rows.length){s.stage=2;save()}
  render()
  // An interrupted save between verification and shell completion can be recovered.
- if(s.stage===4)queueMicrotask(()=>{if(s.stage===4&&safe())ctx.complete(t(ui.summary)+' · '+t(ui.attempts)+' '+s.attempts+' · '+t(ui.hints)+' '+s.hints)})
+ if(s.stage===4&&!s.skipped.length)queueMicrotask(()=>{if(s.stage===4&&!s.skipped.length&&safe())ctx.complete(t(ui.summary)+' · '+t(ui.attempts)+' '+s.attempts+' · '+t(ui.hints)+' '+s.hints)})
  const dispose=()=>{if(article.parentElement===root)article.remove()}
  ctx.signal.addEventListener('abort',dispose,{once:true})
  return dispose

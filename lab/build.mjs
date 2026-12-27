@@ -25,7 +25,7 @@ const hooks={
  const key='position-lesson-26.12.steps.1'+(embedded?'.lab':'')
  const tell=(data:object)=>parent.postMessage(data,location.origin)`)
   replace(save,save+`
-  if(embedded)tell({kind:'position-outcome',flags:progress(),grade:examStep+extension.oral,attempts})`)
+  if(embedded)tell({kind:'position-outcome',flags:progress(),grade:examPassed(),attempts})`)
   replace(nav,nav+`
   if(embedded&&explore!==params.has('study')){
    if(explore)save()

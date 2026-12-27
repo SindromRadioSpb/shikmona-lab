@@ -2901,5 +2901,20 @@
  "Отключить мир и его звуки": "Turn off the world and ambient sound",
  "Включить мир и его звуки": "Turn on the world and ambient sound",
  "Мир.": "World.",
- "Переключатель в верхней панели лаборатории отключает декоративную мастерскую и звуки окружения. Измерения и прогресс не меняются. Отдельная прогулка по институту остаётся доступной.": "The switch in the laboratory toolbar turns off the decorative workshop and ambient sound. Measurements and progress are unchanged. The separate institute tour is still accessible."
+ "Переключатель в верхней панели лаборатории отключает декоративную мастерскую и звуки окружения. Измерения и прогресс не меняются. Отдельная прогулка по институту остаётся доступной.": "The switch in the laboratory toolbar turns off the decorative workshop and ambient sound. Measurements and progress are unchanged. The separate institute tour is still accessible.",
+ "Далее без зачёта": "Next without credit",
+ "Далее без зачёта ·": "Next without credit ·",
+ "Переход без зачёта": "Continued without credit",
+ "Задание осталось незавершённым.": "The task remains incomplete.",
+ "Не зачтено": "Not credited",
+ "Не зачтено ·": "Not credited ·",
+ "Есть незавершённые этапы. Вернитесь к ним для зачёта.": "Some stages are incomplete. Return to them to receive credit.",
+ "К незавершённому этапу": "Return to an incomplete stage",
+ "Варианты задания": "Task variants",
+ "Показаны исходные данные модели, а не ваши измерения.": "The model’s supplied data are shown, not your measurements.",
+ "Показан пример расчёта. Ответ не зачтён.": "A worked example is shown. The answer has not been credited.",
+ "Задание не зачтено": "Task not credited",
+ "Повторить этот вариант": "Retry this variant",
+ "Все восемь действий выполнены.": "All eight steps have been completed.",
+ "В первом примере E =": "In the first example E ="
 }
