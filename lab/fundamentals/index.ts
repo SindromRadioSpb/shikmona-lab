@@ -16,7 +16,7 @@ export const mount:Mount=(root,ctx)=>{
  if(!ids.includes(k))throw Error('Unknown controls')
  const free=ctx.mode==='explore',datum=k==='datums',config=lessons[k],N=config.actions.length
  function fresh(i=0):Data{
-  return {v:{...choices[k][i]},preset:i,step:free?(datum?i:N):0,first:free,answer:'',verdict:'',solved:false,good:false,diagram:false,sketch:false}
+  return {v:{...choices[k][i]},preset:i,step:free?(datum?i:N):0,first:free,answer:'',verdict:'',solved:false,good:false,diagram:false,sketch:k==='intro'}
  }
  const validAnswer=(s:Data)=>{
   const a=calculate(k,s.v)
@@ -32,7 +32,7 @@ export const mount:Mount=(root,ctx)=>{
   return {...a,first,solved,good:solved&&a.good===true,step:first?a.step:0,diagram:a.diagram===true,sketch:a.sketch===true}
  }
  let s=recover(ctx.saved)
- if(ctx.enteredFromCatalog){s.sketch=false;s.diagram=false;s.framing='stand'}
+ if(ctx.enteredFromCatalog){s.sketch=k==='intro';s.diagram=false;s.framing='stand'}
  let hint='',style='',motion='',busy=false
  let scene:ReturnType<typeof buildStage>|undefined
  root.innerHTML=`<article class="fu">

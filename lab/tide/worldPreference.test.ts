@@ -12,10 +12,10 @@ beforeEach(()=>{
 })
 afterEach(()=>vi.unstubAllGlobals())
 describe('immersive world preference',()=>{
- it('defaults on and remembers explicit off',async()=>{
-  const first=await import('./worldPreference');expect(first.worldEnabled()).toBe(true)
-  first.setWorldEnabled(false);expect(storage.get(key)).toBe('off')
-  vi.resetModules();expect((await import('./worldPreference')).worldEnabled()).toBe(false)
+ it('defaults off and remembers explicit on',async()=>{
+  const first=await import('./worldPreference');expect(first.worldEnabled()).toBe(false)
+  first.setWorldEnabled(true);expect(storage.get(key)).toBe('on')
+  vi.resetModules();expect((await import('./worldPreference')).worldEnabled()).toBe(true)
  })
  it('notifies listeners synchronously and tears them down',async()=>{
   const m=await import('./worldPreference'),listener=vi.fn(),stop=m.watchWorld(listener)

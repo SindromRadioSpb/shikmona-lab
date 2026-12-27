@@ -11,13 +11,12 @@ import bore from './studio/thumbs/bore.jpg'
 type Group={name:string,photo:string,lessons:LessonId[]}
 export const groups:Group[]=[
  {name:'Основы измерений',photo:gauge,lessons:['measureUnits','readInstrument','repeatMeasure','conformity']},
- {name:'Чертёж и установка',photo:setup,lessons:['intro','datums','straightness','checkpoint1']},
- {name:'Плоские грани',photo:probe,lessons:['flatness','parallelism','perpendicularity','checkpoint2']},
- {name:'Угол и профиль',photo:profile,lessons:['angularity','profileLine','profileSurface','checkpoint3']},
- {name:'Тела вращения',photo:rotation,lessons:['roundness','cylindricity','concentricity','checkpoint4']},
- {name:'Вал и паз',photo:mandrel,lessons:['runout','total','symmetry','checkpoint5']},
- {name:'Сборка и материал',photo:position,lessons:['position','shaftMMC','lmc','checkpoint6']},
- {name:'Итоговый практикум',photo:bore,lessons:['capstone']}
+ {name:'Чертёж и установка',photo:setup,lessons:['intro','datums','straightness']},
+ {name:'Плоские грани',photo:probe,lessons:['flatness','parallelism','perpendicularity']},
+ {name:'Угол и профиль',photo:profile,lessons:['angularity','profileLine','profileSurface']},
+ {name:'Тела вращения',photo:rotation,lessons:['roundness','cylindricity','concentricity']},
+ {name:'Вал и паз',photo:mandrel,lessons:['runout','total','symmetry']},
+ {name:'Сборка и материал',photo:position,lessons:['position','shaftMMC','lmc']},
 ]
 export const bridges:Record<LessonId,string>={
  measureUnits:'Теперь прочитаем шкалу и выберем подходящий прибор.',
@@ -33,20 +32,20 @@ export const bridges:Record<LessonId,string>={
  capstone:'Курс завершён. Сохраните отчёт и при необходимости повторите сложные темы.',
  intro:'Размер и форма проверяются отдельно. Теперь разберёмся, как поставить деталь, чтобы повторить измерение.',
  datums:'Установка задаёт систему отсчёта. Нужно ли сохранять её наклон при проверке формы одной линии?',
- straightness:'Проверим, как вместе работают чтение чертежа, установка и контроль линии.',
+ straightness:'Проверяем плоские грани в установленной системе отсчёта.',
  flatness:'Когда наклон границ свободен, оцениваем форму. Посмотрим, что изменится при привязке к базе.',
  parallelism:'Теперь вместо верхней грани возьмём боковую. Куда направить границы зоны?',
- perpendicularity:'Сравним результаты трёх проверок плоских граней.',
+ perpendicularity:'Переходим к заданным углам и поверхностям сложной формы.',
  angularity:'Для плоскости направление нормали постоянно. У дуги оно меняется от точки к точке.',
  profileLine:'Одна дуга проверена. Сохраняет ли деталь тот же профиль по всей длине?',
- profileSurface:'Проверим, как выбрать метод контроля угла и профиля.',
+ profileSurface:'Применим тот же принцип к круглым деталям.',
  roundness:'Мы оценили один контур между двумя окружностями. Как выбрать общую ось для всех сечений?',
  cylindricity:'До этого положение оси можно было выбирать. Теперь центр задан другой окружностью.',
- concentricity:'Сравним форму тел вращения и положение их центров.',
+ concentricity:'Теперь сравним форму с биением при вращении.',
  runout:'Проверили одно сечение. Сохраним ноль и перейдём к другим сечениям.',
  total:'Сравнивали крайние показания. Для паза важнее середины между противоположными стенками.',
- symmetry:'Проверим биение и положение срединной плоскости в новой задаче.',
+ symmetry:'Проверим положение оси и условия сборки.',
  position:'Вы проверили отверстие. Теперь рассмотрим ответный палец и подумаем, когда в нём больше металла.',
  shaftMMC:'При сборке важен самый толстый палец. Когда отверстие близко к краю, важна толщина оставшейся стенки.',
- lmc:'Проверим, как размер и положение влияют на собираемость и толщину стенки.'
+ lmc:'Курс завершён. Сохраните отчёт и при необходимости повторите сложные темы.'
 }

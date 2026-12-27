@@ -59,3 +59,10 @@
 .ms-case-nav{display:flex;flex-wrap:wrap;gap:.3rem;margin:.35rem 0 .8rem}
 .ms-case-nav [aria-current=step]{border:2px solid currentColor;font-weight:750}
 .ms-work [data-ms=skip]{margin-block:.5rem}
+.ms-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.ms-tabs button[aria-pressed=true]{background:#00695f;color:white;border-color:#00695f}
+.ms-detail dl{display:grid;gap:6px}
+.ms-detail h2{color:#00695f}
+.ms-board input[type=range]{display:block;width:100%;accent-color:#00695f;min-height:44px}
+.ms-board label{display:block;margin-top:14px}
+.ms-svg text{font-family:Manrope,Arial,sans-serif;font-weight:600;font-variant-numeric:tabular-nums}

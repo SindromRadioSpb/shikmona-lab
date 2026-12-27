@@ -43,7 +43,7 @@ def package(source):
     else:
         files={'lab/server.mjs':lab/'server.mjs','Запустить лабораторию.cmd':root/'Запустить лабораторию.cmd','Start.cmd':root/'Запустить лабораторию.cmd',
                'runtime/node.exe':node,'runtime/LICENSE':node.with_name('LICENSE'),
-               'Начните здесь.txt':lab/'start.txt','Преподавателю.pdf':root/'build/lab-teacher.pdf','Ракурсы.html':root/'build/cinema/Ракурсы.html',
+               'Начните здесь.txt':lab/'start.txt','Преподавателю.pdf':root/'build/teacher/guide.ru.pdf','Ракурсы.html':root/'build/cinema/Ракурсы.html',
                'Обход института.mp4':root/'concepts/environment/pilot/Обход института.mp4',
                'Демонстрация.mp4':root/'build/lab-preview.mp4','Демонстрация.ru.vtt':root/'build/lab-preview.ru.vtt'}
         for kind in ('guide','worksheet'):

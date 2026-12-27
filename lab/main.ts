@@ -1,6 +1,6 @@
 import '@fontsource-variable/manrope'
 import './shell.css'
-import {catalog,references} from './catalog'
+import {archiveCatalog,catalog,references} from './catalog'
 import {Journal,maxArchiveBytes,validateArchive,clearCourseSession} from './journal'
 import type {LessonContext,LessonDefinition,Dispose,LessonId,OriginalLessonId,LabEvent} from './core'
 import {initRoomSound,workshopSound} from './tide/roomSound'
@@ -19,7 +19,8 @@ const motion=matchMedia('(prefers-reduced-motion: reduce)')
 const esc=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const journal=new Journal(s=>{el('lab-note').hidden=false;el('lab-note').innerText=s})
 const idFor=(id:LessonId)=>catalog.find(d=>d.id===id)!
-const path=(d:LessonDefinition,explore=false)=>'#/'+d.id+(explore?'/explore':'')
+const exploreFirst=(d:LessonDefinition)=>d.page>0
+const path=(d:LessonDefinition,explore=false)=>'#/'+d.id+(explore?'/explore':exploreFirst(d)?'/study':'')
 let active:LessonDefinition|undefined
 let cleanup:Dispose|undefined
 let current:AbortController|undefined
@@ -29,17 +30,17 @@ let reduced=motion.matches
 try{const v=sessionStorage.getItem('lab.motion');if(v)reduced=v==='yes'}catch{}
 const tip='Учебная модель. Размеры и допущения разбираются в каждом опыте. Для производственной приёмки требуется отдельная проверка.'
 const titles={pass:'Верно',retry:'Повторить',info:'Наблюдение'}
-const isOriginal=(d:LessonDefinition)=>d.page>0
+const requiresCheck=(d:LessonDefinition)=>d.page>0&&!['flatness','runout','total'].includes(d.id)
 const allowExplore=(d:LessonDefinition)=>!/^checkpoint[1-6]$/.test(d.id)&&d.id!=='capstone'
-const complete=(d:LessonDefinition)=>{const r=journal.get(d);return r.percent===100&&(!isOriginal(d)||!!r.mastery)}
-const verificationPath=(d:LessonDefinition)=>path(d)+'/check'
-const recommendedPath=(d:LessonDefinition)=>isOriginal(d)&&journal.get(d).percent===100&&!journal.get(d).mastery?verificationPath(d):path(d)
+const complete=(d:LessonDefinition)=>{const r=journal.get(d);return r.percent===100&&(!requiresCheck(d)||!!r.mastery)}
+const verificationPath=(d:LessonDefinition)=>'#/'+d.id+'/check'
+const recommendedPath=(d:LessonDefinition)=>path(d,exploreFirst(d))
 function state(d:LessonDefinition){
  const r=journal.get(d)
- return complete(d)?'Освоено':r.percent===100?'К самостоятельной проверке':r.percent?r.percent+'%':r.events.length?'Начато':'Начать'
+ return complete(d)?(d.page?'Освоено':'Пройдено'):r.percent===100?'К самостоятельной проверке':r.percent?r.percent+'%':r.events.length?'Начато':'Начать'
 }
 function progress(){
- const n=journal.getMany(catalog).filter((r,i)=>r.percent===100&&(!isOriginal(catalog[i])||!!r.mastery)).length
+ const n=journal.getMany(catalog).filter((r,i)=>r.percent===100&&(!requiresCheck(catalog[i])||!!r.mastery)).length
  el('lab-count').innerText=n+'/'+catalog.length
  return n
 }
@@ -62,18 +63,18 @@ function after(d:LessonDefinition){
  all.hidden=false
  const badges='<b class="course-step">'+(checking?'Самостоятельная проверка':'Практикум')+' · <bdi dir="ltr">'+(n+1)+' / '+catalog.length+'</bdi></b>'
  const next=mastered?(to?'<a class="course-primary" href="'+recommendedPath(to)+'">Далее · '+to.title+' ›</a>':'<button class="course-primary" id="course-results">Итоговый отчёт ›</button>'):
-   !checking&&guided&&isOriginal(d)?'<a class="course-primary" id="course-independent" href="'+verificationPath(d)+'">Самостоятельная проверка ›</a>':''
+   !checking&&guided&&requiresCheck(d)?'<a class="course-primary" id="course-independent" href="'+verificationPath(d)+'">Самостоятельная проверка ›</a>':''
  const skip=!mastered&&!explore?(to?'<a class="'+(next?'course-secondary':'course-primary')+'" id="course-skip" href="'+recommendedPath(to)+'">Далее без зачёта · '+to.title+' ›</a>':'<button class="course-primary" id="course-results">Итоговый отчёт ›</button>'):''
  const back='<a class="course-secondary" href="#/">К карте курса</a>'
  const desc=explore?'Свободный опыт. Учебный результат сохранён отдельно.':
    checking?mastered?'Самостоятельная проверка пройдена. '+esc(r.mastery?.summary??''):'Решите задачу на новом объекте.':
-   mastered?'<b>Урок освоен.</b> '+esc(r.mastery?.summary??r.summary):
+   mastered&&!d.page?esc(r.summary):mastered?'<b>Урок освоен.</b> '+esc(r.mastery?.summary??r.summary):
    guided?'<b>Учебный опыт пройден.</b> '+esc(r.summary)+'<br>Проверьте навык без готового решения.':
    r.percent?'Выполняйте действия в текущем практикуме.':'Начните с условий задачи.'
  const bridge=mastered&&!explore?'<br>'+(d.id==='capstone'&&catalog.some(x=>!complete(x))?'Итоговая работа выполнена. В курсе есть незавершённые темы.':bridges[d.id])+(['roundness','runout','total'].includes(d.id)?' <a class="relatedLab" href="#/compare">Сравнить круглость и биение</a>':''):''
  all.innerHTML='<span>'+badges+'<br>'+desc+bridge+'</span><div class="course-actions">'+
-  (explore?'<a class="course-primary" href="'+recommendedPath(d)+'">Вернуться к заданию</a>':next)+skip+
-  (checking?'<a class="course-secondary" href="'+path(d)+'">К учебному опыту</a>':mastered&&isOriginal(d)&&!explore?'<a class="course-secondary" href="'+verificationPath(d)+'">Повторить самостоятельную проверку</a>':'')+back+'</div>'
+  (explore?'<a class="course-primary" href="'+path(d)+'">Занятие</a>':next)+skip+
+  (checking?'<a class="course-secondary" href="'+path(d)+'">К учебному опыту</a>':mastered&&requiresCheck(d)&&!explore?'<a class="course-secondary" href="'+verificationPath(d)+'">Повторить самостоятельную проверку</a>':'')+back+'</div>'
  const result=el('course-results')
  if(result)result.onclick=showLog
  const skipLink=el('course-skip')
@@ -92,7 +93,7 @@ function home(){
  <div class="stationPhoto"><img src="${img}" alt=""></div>
  <div class="stationBody"><h2>${name}</h2>${ids.map(id=>{
  const d=idFor(id)
- return `<div class="lab-item"><a class="lessonRow" href="${recommendedPath(d)}"><div><b>${d.title}</b><p>${d.objective}</p></div><span>${state(d)} ›</span></a>${allowExplore(d)?'<a class="lab-direct" href="'+path(d,true)+'" aria-label="Исследовать модель · '+d.title+'">Исследовать модель ↗</a>':''}</div>`
+ return `<div class="lab-item"><a class="lessonRow" href="${recommendedPath(d)}"><div><b>${d.title}</b><p>${d.objective}</p></div><span>${state(d)} ›</span></a>${exploreFirst(d)?'<a class="lab-direct" href="'+path(d)+'" aria-label="Занятие'+' · '+d.title+'">Занятие</a>':allowExplore(d)?'<a class="lab-direct" href="'+path(d,true)+'" aria-label="Исследовать модель · '+d.title+'">Исследовать модель ↗</a>':''}</div>`
  }).join('')}</div></section>`
  host.innerHTML=`<div class="lab-catalog">
   <section class="lab-hero">
@@ -106,7 +107,7 @@ function home(){
      <a href="#/runout/explore">Исследовать стенд</a><a href="#/tide">Приливная станция →</a></div>
     </div>
   </section>
-  <div class="lab-h2"><h2>Практикумы <span>· ${done} из ${catalog.length} освоено</span></h2>
+  <div class="lab-h2"><h2>Практикумы <span>· ${done} из ${catalog.length} пройдено</span></h2>
   <a href="#/compare" id="lab-compare"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="13" r="8"/><circle cx="16" cy="13" r="8" stroke-dasharray="4 2"/></svg>Опыт для класса · Круглость и биение →</a></div>
   <nav class="lab-groups" aria-label="Разделы курса">${['Все занятия',...groups.map(e=>e.name)].map((name,i)=>'<button data-group="'+(i-1)+'">'+name+'</button>').join('')}</nav>
   <div class="lab-stations">
@@ -143,9 +144,10 @@ async function open(){
  const homeLabel=active||id==='tide'||id==='compare'||id==='show'||id==='studio'?'Выбор практикума':'Метрология'
  el('lab-home').querySelector('span')!.textContent=homeLabel
  el('lab-home').setAttribute('aria-label',homeLabel)
- explore=mode==='explore'&&!!active&&allowExplore(active)
- checking=mode==='check'&&!!active&&isOriginal(active)
- if(active&&mode==='explore'&&!explore)history.replaceState(history.state,'',path(active))
+ explore=!!active&&allowExplore(active)&&(mode==='explore'||(exploreFirst(active)&&!mode))
+ if(active&&exploreFirst(active)&&!mode)history.replaceState(history.state,'',path(active,true))
+ checking=mode==='check'&&!!active&&requiresCheck(active)
+ if(active&&((mode==='explore'&&!explore)||(mode==='check'&&!checking)))history.replaceState(history.state,'',path(active))
  if(active)try{sessionStorage.setItem('shikmona.visitor.lesson',location.hash)}catch{}
  el('lab-location').hidden=!active
  el('lab-index').hidden=!!active
@@ -180,6 +182,9 @@ async function open(){
  }
  const def=active,record=journal.get(def)
  const isDemo=explore
+ const study=el('lab-study'),research=el('lab-explore')
+ if(exploreFirst(def))study.before(research)
+ else research.before(study)
  const engine=new AbortController(),signal=engine.signal
  current=engine
  menu.value=def.id
@@ -228,10 +233,10 @@ async function open(){
    log:event=>{if(!signal.aborted&&!isDemo)journal.log(def,event)},
    navigate:(key,m)=>{
     if(signal.aborted)return
-    if(!isDemo&&m!=='explore'&&key!==def.id&&isOriginal(def)&&journal.get(def).percent===100&&!complete(def)){
+    if(!isDemo&&m!=='explore'&&key!==def.id&&requiresCheck(def)&&journal.get(def).percent===100&&!complete(def)){
      location.hash=verificationPath(def);return
     }
-    route(key,m)
+    route(key,key!==def.id&&exploreFirst(idFor(key))?'explore':m)
    }
   }
   const release=await module.mount(mountRoot,ctx)
@@ -245,7 +250,7 @@ async function open(){
  }
 }
 function secondaryActions(def:LessonDefinition,root:HTMLElement){
- if(explore||!isOriginal(def)||journal.get(def).percent!==100)return
+ if(explore||!def.page||journal.get(def).percent!==100)return
  for(const selector of ['#ro-next','[data-pl="other"]']){
   const node=root.querySelector<HTMLButtonElement>(selector)
   if(!node)continue
@@ -266,7 +271,7 @@ function showPlan(){
  }).join('')+'</ol></section>').join('')
  const rows=topics.map(([page,name])=>{
   const def=catalog.find(d=>d.page===page)
-  return '<tr><td>'+page+'</td><td>'+lessonText(String(name))+'</td><td>'+(def?'<a href="'+path(def)+'">Открыть ›</a>':page===498?'—':page===508?'<a href="#/position/mmc">Перейти к Ⓜ</a>':'В плане')+'</td></tr>'
+  return '<tr><td>'+page+'</td><td>'+lessonText(String(name))+'</td><td>'+(def?'<a href="'+recommendedPath(def)+'">Открыть ›</a>':page===498?'—':page===508?'<a href="#/position/mmc">Перейти к Ⓜ</a>':'В плане')+'</td></tr>'
  }).join('')
  modal('Карта курса','<p>Свободно выбирайте тему; переход не засчитывает незавершённую работу.</p>'+ordered+
   '<details><summary>Указатель геометрических допусков</summary><p>Страницы 491–510 используются как указатель тем. Задания и размеры заданы отдельно.</p><table><thead><tr><th>Стр.</th><th>Тема</th><th>Доступ</th></tr></thead><tbody>'+rows+'</tbody></table></details>')
@@ -290,21 +295,21 @@ function showLog(){
    (r.retry?'<p><b>Повторная попытка · '+r.retry.percent+'%</b> <bdi>'+esc(r.retry.summary)+'</bdi></p>':'')+
    (r.events.length?'<details><summary>Записи · '+r.events.length+'</summary>'+r.events.map(e=>'<div class="lab-event"><b><bdi>'+esc(e.step)+'</bdi> · '+(titles[e.outcome]??'')+(e.stage==='independent'?' · Самостоятельно':'')+'</b><p dir="auto">'+esc(e.detail)+'</p></div>').join('')+'</details>':'')+'</section>'
  }).join('')
- modal('Журнал занятий','<p>Освоено '+progress()+' из '+catalog.length+'. Учебный зачёт и самостоятельная проверка учитываются отдельно. Свободные опыты не влияют на зачёт.</p>'+
+ modal('Журнал занятий','<p>Пройдено '+progress()+' из '+catalog.length+'. Учебный зачёт и самостоятельная проверка учитываются отдельно. Свободные опыты не влияют на зачёт.</p>'+
   '<p>Работа сохраняется только в браузере этого устройства. Файл состояния содержит результаты и незавершённые действия; отчёт содержит только учебные записи.</p>'+
   '<div class="lab-save"><button id="export">Скачать отчёт JSON</button><button id="printLab">Печать / PDF</button></div>'+
   '<details class="course-state"><summary>Перенос и сброс состояния</summary><p>На общем компьютере сохраните файл состояния перед удалением результатов.</p><div class="lab-save"><button id="state-export">Скачать файл состояния</button><button id="state-import">Загрузить файл состояния</button><input id="state-file" type="file" accept=".json,application/json" hidden><button id="state-compact">Сжать сохранения</button><button id="state-reset">Сбросить курс</button></div><p id="state-size"></p><div id="state-message" role="status"></div></details>'+list+'<p>'+tip+'</p>','lab-journal')
  const message=(s:string)=>{const n=el('state-message');if(n)n.textContent=s}
  el('export').onclick=()=>download(record,'metrology-results.json')
  el('printLab').onclick=()=>window.print()
- el('state-export').onclick=()=>download(journal.archive(catalog),'shikmona-course-state.json')
+ el('state-export').onclick=()=>download(journal.archive(archiveCatalog),'shikmona-course-state.json')
  const size=()=>{
   const label=el('state-size'),bytes=journal.sizeEstimate()
   if(label)label.textContent='Объём локальных сохранений: '+Math.round(bytes/1024)+' KiB.'+(bytes>2_500_000?' Данные занимают много места. Сохраните резервную копию.':'')
  }
  size()
  el('state-compact').onclick=()=>{
-  const result=journal.compactAll(catalog)
+  const result=journal.compactAll(archiveCatalog)
   size();message(result.removed?'Закрытые сеансы объединены без удаления результатов.':'Нет закрытых сеансов для объединения.')
  }
  const file=el('state-file') as HTMLInputElement
@@ -315,17 +320,17 @@ function showLog(){
   if(f.size>maxArchiveBytes){message('Файл состояния слишком большой.');return}
   let raw:unknown
   try{raw=JSON.parse(await f.text())}catch{message('Файл не удалось прочитать.');return}
-  const verified=validateArchive(raw,catalog)
+  const verified=validateArchive(raw,archiveCatalog)
   if(!verified){message('Файл состояния несовместим или повреждён. Текущая работа сохранена.');return}
   if(!confirm('Заменить текущее состояние курса загруженным файлом? Сначала можно скачать резервную копию.'))return
   closeActive()
-  const ok=await withStateLock(()=>journal.replace(verified,catalog))
+  const ok=await withStateLock(()=>journal.replace(verified,archiveCatalog))
   if(ok){location.hash='#/';location.reload()}else{await open();showLog();message('Не удалось загрузить состояние. Текущая работа сохранена.')}
  }
  el('state-reset').onclick=async()=>{
   if(!confirm('Удалить локальные результаты, незавершённые действия и самостоятельные проверки курса? Другие настройки браузера останутся.'))return
   closeActive()
-  const ok=await withStateLock(()=>journal.reset(catalog))
+  const ok=await withStateLock(()=>journal.reset(archiveCatalog))
   if(ok){location.hash='#/';location.reload()}else{await open();showLog();message('Сброс не выполнен. Текущая работа сохранена.')}
  }
 }
@@ -349,7 +354,7 @@ function help(){
 }
 initRoomSound(el('lab-audio') as HTMLButtonElement,el('lab-world') as HTMLButtonElement)
 menu.innerHTML=groups.map(({name,lessons})=>'<optgroup label="'+name+'">'+lessons.map(idFor).map(d=>'<option value="'+d.id+'">'+d.title+'</option>').join('')+'</optgroup>').join('')
-menu.onchange=()=>route(menu.value as LessonId,explore?'explore':'study')
+menu.onchange=()=>route(menu.value as LessonId,exploreFirst(idFor(menu.value as LessonId))||explore?'explore':'study')
 el('lab-study').onclick=()=>active&&route(active.id)
 el('lab-explore').onclick=()=>active&&route(active.id,'explore')
 el('lab-index').onclick=showPlan
@@ -367,7 +372,7 @@ window.addEventListener('beforeprint',()=>{
  document.body.append(report)
 })
 window.addEventListener('afterprint',()=>document.getElementById('paper-log')?.remove())
-window.addEventListener('pagehide',e=>{window.dispatchEvent(new Event('shikmona-course-flush'));if(!e.persisted)journal.seal(catalog)})
+window.addEventListener('pagehide',e=>{window.dispatchEvent(new Event('shikmona-course-flush'));if(!e.persisted)journal.seal(archiveCatalog)})
 window.addEventListener('hashchange',open)
 window.addEventListener('storage',e=>{
  if(e.key==='metrology.v2.epoch'){clearCourseSession();location.reload();return}

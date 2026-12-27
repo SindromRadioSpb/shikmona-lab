@@ -7,7 +7,8 @@ const between=['mahr','mitutoyo','mandrel','runout','gps']
 const plate=['prismo','stylus','gps','datums','flat','parallel','sampling']
 const measurement=()=>import('./measurement')
 const assessment=()=>import('./assessment')
-const modules:LessonDefinition[]=[
+// Keep retired units available only for journal backup and restore.
+export const archiveCatalog:LessonDefinition[]=[
  {id:'measureUnits',page:0,revision:1,title:'Размер и единицы',objective:'Читать размеры, переводить единицы и находить пределы допуска.',station:'Чертёж и размер',methods:['Миллиметры и микрометры'],sources:['npl'],load:measurement},
  {id:'readInstrument',page:0,revision:1,title:'Как читать прибор',objective:'Выбирать инструмент и понимать его показание и разрешение.',station:'Измерительные приборы',methods:['Шкала и отсчёт'],sources:['npl'],load:measurement},
  {id:'repeatMeasure',page:0,revision:1,title:'Повторные измерения',objective:'Различать среднее, разброс и постоянное смещение показаний.',station:'Серия измерений',methods:['Повторяемость'],sources:['npl'],load:measurement},
@@ -39,11 +40,11 @@ const modules:LessonDefinition[]=[
  {id:'lmc',page:510,revision:1,title:'Минимум материала',objective:'Узнать, сколько материала осталось между отверстием и краем.',station:'Отверстие',methods:['Требование Ⓛ'],sources:["mmr","gps","mmrExamples"],load:()=>import('./fundamentals')}
 ]
 export const catalog=groups.flatMap(g=>g.lessons.map(id=>{
- const lesson=modules.find(d=>d.id===id)
+ const lesson=archiveCatalog.find(d=>d.id===id)
  if(!lesson)throw Error('Missing lesson '+id)
  return lesson
 }))
-if(new Set(catalog).size!==catalog.length||catalog.length!==modules.length)throw Error('Check lesson groups')
+if(new Set(catalog).size!==catalog.length||catalog.length!==22)throw Error('Check lesson groups')
 export const references:Record<string,[string,string]>={
  npl:['NPL · размерные измерения','https://www.npl.co.uk/resources/gpgs/dimensional-metrology-guide'],
  jcgm:['JCGM 106 · решение о соответствии','https://www.bipm.org/en/doi/10.59161/JCGM106-2012'],

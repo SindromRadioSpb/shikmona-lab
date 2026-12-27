@@ -2,8 +2,8 @@
 // The same-origin embedded Position laboratory listens on the enclosing window.
 export const worldKey='marine.world'
 const changeEvent='shikmona-world-preference'
-let preference=true
-try{preference=localStorage.getItem(worldKey)!=='off'}catch{}
+let preference=false
+try{preference=localStorage.getItem(worldKey)==='on'}catch{}
 function bus():Window{
  try{if(window.parent!==window&&window.parent.location.origin===location.origin)return window.parent}catch{}
  return window
@@ -24,7 +24,7 @@ export function watchWorld(update:(enabled:boolean)=>void){
  }
  const storage=(event:StorageEvent)=>{
   if(event.key!==worldKey)return
-  preference=event.newValue!=='off'
+  preference=event.newValue==='on'
   update(preference)
  }
  target.addEventListener(changeEvent,change)

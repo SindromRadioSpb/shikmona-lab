@@ -15,7 +15,7 @@ with TemporaryDirectory() as temp:
     site = Path(temp) / 'site'
     copytree(root / 'build/lab', site)
     (site / 'media').mkdir()
-    for name in ('reef.jpg','bench.jpg','passage.jpg','tour.mp4','guide.pdf'):
+    for name in ('reef.jpg','bench.jpg','passage.jpg','tour.mp4','guide.pdf','teacher-worksheet-ru.pdf','teacher-guide-en.pdf','teacher-worksheet-en.pdf','teacher-guide-he.pdf','teacher-worksheet-he.pdf'):
         copy2(args.media / name, site / 'media' / name)
     credits = site / 'credits'
     credits.mkdir()
