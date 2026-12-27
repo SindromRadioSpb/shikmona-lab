@@ -56,7 +56,9 @@ export async function approach(){
  }
  for(const [a,b,y] of [[-73,start,base],[start+count*run,-23.9,top]]){
   const n=Math.ceil((b-a)/1.46),length=(b-a)/n
-  box(seam,(a+b)/2,y-.068,z,b-a,.129,2.87)
+  // The inlay carries the surface through the 9 mm bevel. Otherwise
+  // a small stride can land in the seam on the upper landing.
+  box(seam,(a+b)/2,y-.068,z,b-a+.046,.129,2.91)
   for(let j=0;j<n;j++){
    for(const side of [-1,1])box(slab,a+(j+.5)*length,(y+1.34)/2,z+side*.748,length-.057,y-1.34,1.404,.008)
   }

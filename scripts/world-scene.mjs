@@ -22,22 +22,28 @@ try{
  const surveyResult=await page.evaluate(()=>{
   const {nav}=window.survey
   const result=[]
-  for(const z of [-8.96,-8.46,-7.96]){
+  for(const z of [-8.96,-8.46,-7.96])for(const stride of [.1,.0275,.055,.021]){
    let p=nav.spawn(-52,z,1.73)
    const steps=[]
-   for(let i=0;i<255;i++){
-    const q=nav.move(p,.10,0)
+   for(let i=0;i<1350;i++){
+    const q=nav.move(p,stride,0)
     if(Math.abs(q.y-p.y)>.01)steps.push(q.toArray().map(n=>+n.toFixed(2)))
     if(q.distanceTo(p)<.001)break
     p=q
    }
-   result.push([z,p.x,steps])
+   const far=p.x
+   for(let i=0;i<1350&&p.x> -45;i++){
+    const q=nav.move(p,-stride,0)
+    if(q.distanceTo(p)<.001)break
+    p=q
+   }
+   result.push([z,far,steps,p.x,stride])
   }
   return result
  })
- console.log('stairs',JSON.stringify(surveyResult))
- for(const [,x,steps] of surveyResult){
-  if(x< -29||x> -28||steps.filter(([,y])=>y>3.5&&y<=4.34).length<6)
+ console.log('stairs',JSON.stringify(surveyResult.map(([z,x,,back,d])=>[z,x,back,d])))
+ for(const [,x,steps,back] of surveyResult){
+  if(back> -45||x< -29||x> -28||steps.filter(([,y])=>y>3.5&&y<=4.35).length<6)
    throw Error('Access to the entrance or the closed door changed')
  }
  const rays=await page.evaluate(()=>{

@@ -54,6 +54,7 @@ if((mode==='full'||mode==='mobile')&&await page.locator('#visitor-places option[
  if(+report.stairs.position.split(',')[1]<4.30)throw Error('Visitor did not reach the upper landing')
  await page.keyboard.down('s');await page.waitForTimeout(3800);await page.keyboard.up('s')
  const back=await page.locator('#harbor-live').getAttribute('data-visitor-position')
+ console.log('back',back)
  if(+back.split(',')[1]>3.55)throw Error('Visitor did not descend')
  await page.click('#harbor-day')
 }

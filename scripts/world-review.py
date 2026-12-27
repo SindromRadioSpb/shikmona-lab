@@ -21,6 +21,11 @@ page=['''<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewpo
 <p>Подборка проекта используется для локальной сверки. Авторские отметки сохранены. Риф — Ор Бялик, CC0. Кровли — Элдар Эльдади, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Виды приведены из материалов лаборатории, включая перспективные проекции панорам. Составные изображения с материалами CC BY-SA сохраняют эту лицензию в части соответствующих производных. См. также licenses в комплекте Windows.</p><nav>''']
 page.extend(f'<a href="#{k}">{n}</a>' for k,n in zip(data['refs'],names))
 page.append('</nav>')
+if 'stairs' in data:
+    page.append('<h2>Новый подход к институту</h2><p>Кадры самой прогулки в дождь. Сопоставьте ступени, парапет и изгородь с <a href="https://www.google.com/maps/@?api=1&amp;map_action=pano&amp;pano=CIHM0ogKEICAgIDqvfvQ1QE&amp;heading=315&amp;pitch=3&amp;fov=80">панорамой Antonin Sulc, июнь 2020</a>. Высота, ось входа и расположение навеса приблизительны.</p><section>')
+    for key,title in [('entrance-rain','От парковки'),('stairs','На лестнице'),('landing','Верхняя площадка')]:
+        page.append(img(build/f'rc/{key}.jpg',title))
+    page.append('</section>')
 for i,(key,(file,credit,url)) in enumerate(data['refs'].items()):
     paths=[build/'lab/assets'/file,build/f'base/fixed-{key}.jpg',build/f'rc/fixed-{key}.jpg']
     labels=[credit,'0.9.2','0.9.4']
