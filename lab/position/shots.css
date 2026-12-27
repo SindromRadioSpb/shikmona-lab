@@ -1,0 +1,6 @@
+#space .position-shots{position:absolute;bottom:6px;left:7px;z-index:3;display:flex;gap:2px;background:#fffffff0;border:1px solid #c1cbd0;border-radius:7px;padding:3px}
+#space .position-shots[hidden]{display:none}
+#space .position-shots button{font:650 13px/1.25 'Segoe UI',sans-serif;color:#183b45;padding:5px 9px;border:0;background:transparent;border-radius:4px}
+#space .position-shots button[aria-pressed=true]{color:white;background:#17535a}
+body:has(.position-shots:not([hidden])) #bridgeView{display:none}
+@media(max-width:600px){#space .position-shots button{font-size:11px;padding:4px 6px}}

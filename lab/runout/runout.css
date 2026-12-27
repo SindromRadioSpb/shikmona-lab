@@ -1,0 +1,139 @@
+.ro{
+ --ro-muted:var(--muted,#526970);
+ --ro-line:var(--line,#ced9db);
+ --ro-ink:var(--ink,#142c34);
+ --ro-action:var(--accent,#00695f);
+ --ro-paper:var(--paper,#fff);
+ color:var(--ro-ink);
+ max-width:1720px;
+ min-height:calc(100dvh - 64px);
+ margin-inline:auto;
+ padding:22px clamp(18px,3.5vw,64px) 36px;
+ font:500 15px/1.48 'Manrope Variable','Segoe UI',sans-serif;
+ font-variant-numeric:tabular-nums;
+}
+.ro *, .ro {box-sizing:border-box}
+.ro [hidden]{display:none!important}
+.ro :is(h1,h2,h3,p){margin:0}
+.ro h1{font-size:clamp(23px,2.1vw,36px);letter-spacing:-.035em;line-height:1.2}
+.ro h2{font-size:clamp(17px,1.27vw,22px);font-weight:780;line-height:1.25;letter-spacing:-.024em}
+.ro h3,.ro label{font-size:15px;font-weight:730}
+.ro small{font-size:13px;color:var(--ro-muted);font-weight:600}
+.ro button,.ro input{font-family:inherit;color:inherit}
+.ro button,.ro input[type=text]{border:1px solid var(--ro-line);border-radius:7px;padding:10px 13px;font-size:14px;font-weight:730;background:var(--ro-paper)}
+.ro button{cursor:pointer;line-height:1.3;min-height:41px}
+.ro button:not(:disabled):hover{background:#e0f1ef;color:#104644;border-color:#96c4bc}
+.ro button[aria-pressed=true]{background:#1e3e47;border-color:#1e3e47;color:#fff}
+.ro button.ro-primary{background:var(--ro-action);color:#fff;border-color:var(--ro-action)}
+.ro button.ro-primary:not(:disabled):hover{background:#004a41;color:#fff}
+.ro button:disabled,.ro input:disabled{opacity:.58;cursor:default}
+.ro :focus-visible{outline:3px solid #da7023;outline-offset:3px}
+.ro input[type=range]{min-width:0;accent-color:var(--ro-action);cursor:pointer}
+.ro-head,.ro-line,.ro-choices,.ro-commands,.ro-toolbar,.ro-row,.ro-decide,.ro-readings,.ro-variants,#ro-legend,#ro-compare>div{display:flex;align-items:center;gap:10px}
+.ro-head,.ro-line,.ro-row,.ro-toolbar,#ro-compare>div{justify-content:space-between}
+.ro-head{margin-bottom:18px}
+.ro-cap{color:#005d50;background:#d8eee9;border:1px solid #a8d7c9;padding:6px 11px;font-size:14px;font-weight:730;white-space:nowrap;border-radius:7px}
+.ro-layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(360px,1fr);gap:16px}
+.ro-equip,.ro-controls,.ro-verdict,.ro-graph{background:var(--ro-paper);border:1px solid var(--ro-line);border-radius:14px;min-width:0}
+.ro-equip{display:grid;grid-template-rows:minmax(300px,1fr) auto;overflow:hidden}
+.ro-stage{position:relative;overflow:hidden;background:radial-gradient(ellipse at 42% 32%,#f7faf9,#bacacb)}
+#ro-viewport,#ro-screen{position:absolute;inset:0}
+#ro-viewport canvas{display:block;width:100%;height:100%}
+#ro-viewport canvas:focus-visible{outline-offset:-4px}
+#ro-screen{display:grid;place-items:center;background:linear-gradient(165deg,#f6fafb,#d3e4e6)}
+.ro-section{width:100%;height:100%;position:absolute;inset:0}
+.ro-section text{font:650 14px 'Manrope Variable','Segoe UI',sans-serif;fill:#22454e}
+.ro-toolbar{padding:9px 12px;background:#f9fbfb;gap:12px}
+.ro-toolbar .ro-choices{gap:5px}
+.ro-toolbar button{border-color:transparent;background:transparent;padding:7px 11px;min-height:36px}
+.ro-toolbar small{white-space:nowrap;margin-right:4px}
+#ro-reading{position:absolute;top:13px;right:15px;display:grid;line-height:1.3;text-align:right;color:#123942;padding:7px 11px;border-radius:6px;background:#f8fbfae6;pointer-events:none}
+#ro-reading b{font:600 clamp(22px,2vw,32px)/1.15 Consolas,monospace}
+.ro-loading,.ro-crossing{text-align:center;text-wrap:balance;font-size:16px;font-weight:650}
+.ro-loading{position:absolute;top:50%;width:100%}
+.ro-controls,.ro-verdict,.ro-graph{padding:clamp(16px,1.45vw,25px)}
+.ro-prompt p,#ro-tip,#ro-transfer p,#ro-finish p,.ro-notes p,#ro-help p{margin:8px 0;color:#385156}
+#ro-help,.ro-notes{font-size:14px}
+.ro summary{cursor:pointer;color:#006456;font-weight:730}
+#ro-help{margin-bottom:15px}
+.ro-positions{margin:7px 0 13px;gap:7px}
+.ro-positions button,.ro-decide button{flex:1;white-space:nowrap}
+.ro-positions button{padding-inline:7px}
+#ro-turn{display:block;width:100%;margin:4px 0 10px;height:24px}
+#ro-angle{font-weight:760}
+.ro-local{display:none}
+.ro-commands .ro-primary{flex:1}
+#ro-action{font-size:14px;margin-top:10px;line-height:1.4;color:#315c60}
+.ro-config{margin-block:12px;padding-block:12px;border-block:1px solid var(--ro-line)}
+.ro-config label{display:grid;grid-template-columns:minmax(0,145px) minmax(62px,1fr) 78px;gap:6px;align-items:center;margin:7px 0;font-size:13px}
+.ro-config label span{text-align:right;white-space:nowrap}
+.ro-variants{gap:5px}
+.ro-variants button{padding:6px 8px;min-height:35px;flex:auto;font-size:13px}
+.ro-graph{display:flex;flex-direction:column;align-self:start}
+.ro-plot{width:100%;margin:7px auto;display:block;max-height:198px}
+.ro-plot text{fill:#51686e;font:600 14px 'Manrope Variable',sans-serif}
+.ro-wave{stroke-width:2.7;fill:none;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#ro-legend{gap:6px 16px;flex-wrap:wrap;font-size:13px;color:#345257}
+#ro-legend i{display:inline-block;margin:0 7px 3px 0;width:15px;border-width:3px 0 0}
+.ro-readings{margin-top:11px;padding-top:9px;border-top:1px solid var(--ro-line)}
+.ro-readings>div{flex:1}
+.ro-readings b{display:block;font-size:clamp(18px,1.55vw,26px);font-weight:740;letter-spacing:-.024em}
+#ro-delta{color:#006258}
+.ro-row{margin-block:12px 8px}
+.ro input[type=text]{text-align:right;width:min(160px,48%);font:500 16px Consolas,monospace}
+.ro-decide{margin-block:9px}
+#ro-grade,#ro-next{width:100%}
+#ro-feedback:not(:empty){margin-top:12px;padding:11px 14px;font-weight:650;font-size:14px;border-left:3px solid}
+.ro-success{background:#e5f5ef;color:#065c4e}
+.ro-retry,#ro-hint:not(:empty){background:#fff1dc;color:#7e400c;padding:10px}
+#ro-transfer,#ro-finish{margin-top:12px}
+#ro-transfer button{width:100%;margin-top:7px;text-align:left}
+#ro-compare>div{border-bottom:1px solid var(--ro-line);padding:7px 0;font-size:14px}
+.ro-notes{padding:12px 0;max-width:950px}
+@media(min-width:1200px) and (min-height:850px){
+ .ro-equip{grid-template-rows:minmax(405px,1fr) auto}
+}
+@media(max-width:1090px){
+ .ro{padding-inline:2.2vw}
+ .ro-toolbar{flex-wrap:wrap;padding:8px;gap:6px}
+ .ro-toolbar button{font-size:13px;padding:5px 8px}
+ .ro-toolbar small{font-size:12px}
+ #ro-reading{top:9px;right:10px;padding:6px 8px}
+ #ro-reading small{font-size:11px}
+}
+@media(max-width:870px){
+ .ro-local{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding:6px 10px;background:#edf6f4;border-radius:7px}
+ #ro-local-value{font:600 19px/1.25 Consolas,monospace;color:#123942}
+ .ro-layout{grid-template-columns:minmax(0,1fr);gap:11px}
+ .ro-equip{grid-template-rows:clamp(258px,52vw,406px) auto}
+ .ro{padding:14px max(12px,3vw) 28px}
+ .ro-head{flex-wrap:wrap;gap:8px;margin-bottom:12px}
+ .ro-cap{font-size:13px;padding-block:4px}
+ .ro-toolbar{justify-content:center}
+ .ro-graph,.ro-verdict,.ro-controls{padding:16px}
+ .ro-plot{overflow:visible}
+ .ro-plot text{font-size:16px}
+}
+@media(max-width:550px){
+ .ro-head h1{font-size:22px}
+ .ro-section text{font-size:17px}
+ .ro-toolbar .ro-choices{gap:2px;width:100%}
+ .ro-toolbar button{font-size:12px;flex:auto;padding:6px 3px}
+ .ro-stage:has(#ro-screen:not([hidden])) #ro-reading{top:4px;right:4px;line-height:1.1;padding:4px}
+ .ro-stage:has(#ro-screen:not([hidden])) #ro-reading b{font-size:18px}
+ .ro-stage:has(#ro-screen:not([hidden])) #ro-reading small{display:none}
+ #ro-reading{right:6px;top:6px}
+ #ro-reading b{font-size:20px}
+ .ro-positions button{font-size:13px;padding-inline:4px}
+ .ro-commands,.ro-decide{gap:7px}
+ .ro-commands button,.ro-decide button{padding:9px 7px}
+ .ro-readings{gap:5px}
+ .ro-readings small{font-size:12px}
+ .ro-plot text{font-size:19px}
+ .ro-plot{margin-top:10px}
+ .ro-wave{stroke-width:1.9}
+ .ro-variants button{font-size:12px}
+ .ro-config label{grid-template-columns:1fr 72px;gap:4px;margin-block:7px}
+ .ro-config label span{grid-column:2;grid-row:1}
+ .ro-config label input{grid-row:2;grid-column:1/-1;width:100%;margin:0}
+}

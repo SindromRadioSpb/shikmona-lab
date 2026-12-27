@@ -1,0 +1,6 @@
+node_modules/
+build/
+.tools/
+*.blend1
+*.log
+release/*/*.zip

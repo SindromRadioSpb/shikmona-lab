@@ -1,0 +1,26 @@
+{
+  "name": "shikmona-lab",
+  "version": "0.7.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit -p lab && node lab/build.mjs && node scripts/prepare-web.mjs",
+    "preview": "node lab/server.mjs",
+    "test": "vitest run",
+    "test:course": "node lab/tests/course.mjs chrome"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource/ibm-plex-mono": "^6.0.0",
+    "katex": "^0.19.2",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/katex": "^0.16.8",
+    "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vitest": "^4.1.12"
+  }
+}

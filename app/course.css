@@ -1,0 +1,158 @@
+.film #chapter,.film #toCmm,.activity footer,.activity #lab,.activity #reset,.activity .tools,.activity #labels,.showReport .message{display:none}
+body:not(.film) .course{display:none}
+#chapter{background:#ecf3ff;border-color:#c8dbfa;color:#15488c;font-size:15px;margin-left:auto;padding:10px 14px}
+#chapter+#reset{margin-left:0}
+.activity .stage{min-width:0}
+#rigViews{position:absolute;inset:12px auto auto 16px;display:flex;align-items:center;gap:6px;z-index:3}
+#rigViews button{font-size:13px;padding:7px 12px}
+#rigHome{line-height:1;font-size:20px!important}
+#rigViews nav{box-shadow:0 2px 5px #14293f0a}
+.dualView #space:after{position:absolute;content:'';top:5%;bottom:5%;left:46%;width:1px;background:#9aafc87a;pointer-events:none}
+.realGauge #lessonFigure{pointer-events:none;position:absolute;inset:auto 0 0 0;height:auto;z-index:2;display:block;padding:0 2% 1%}
+.realGauge #lessonFigure svg{display:none}
+.realGauge #space{bottom:55px;top:40px}
+.heightLab:not(.realGauge) #lessonFigure{padding-top:54px}
+.measuring #space{top:33px}
+.measuring.expandedMachine #cmmSketch{display:none}
+.measuring.expandedMachine section{grid-template-rows:minmax(0,1fr) auto}
+@media(max-width:900px),(max-height:600px){
+ .activity.measuring.expandedMachine .stage{height:clamp(330px,80vw,580px)}
+}
+@media(max-width:560px){
+ #rigViews{inset:6px auto auto 8px}
+ #rigViews button{padding:6px 9px;font-size:12px}
+ .realGauge #space{bottom:73px}
+ .dualView #space:after{left:48%}
+}
+.activity section{grid-template-rows:minmax(0,1fr) auto}
+#lessonFigure{height:100%;padding:2%;overflow:auto}
+#lessonFigure svg{height:100%;width:100%}
+#lessonFigure text{font-size:17px}
+#work{font-variant-numeric:tabular-nums;line-height:1.55;padding:12px 0}
+#work h2,article h2{margin-bottom:18px}
+#work p{margin:12px 0 18px;color:#435b74}
+#work h3,article h3{font-size:16px;margin:20px 0 8px}
+#work button{line-height:1.35}
+#work label{justify-content:space-between}
+#work label input{width:130px}
+.fact,.choices,#journey{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.fact{padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.fact span{color:#40566f}
+.choices{flex-wrap:wrap;margin:10px 0}
+.choices button{flex:auto}
+.mathLine{font:500 17px var(--mono);color:#174481;background:#edf4fd;padding:12px;border-radius:6px;text-align:center}
+.contacts{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.contacts b{font-family:var(--mono);font-weight:500}
+#journey{padding:12px 3vw;border-top:1px solid var(--line)}
+#response:not(:empty){color:#184782;background:#edf5ff;margin:16px 0;padding:12px;border-left:3px solid #2866ce}
+.verdict{padding:4px 7px;border-radius:5px}
+.showReport article{padding:3%;background:white;overflow:auto}
+.showReport th:first-child{min-width:100px}
+.showReport table+table{margin-top:14px}
+.measuring section{grid-template-rows:minmax(0,1fr) auto auto}
+.measuring .message h2,.reviewAxis .message h2{font-size:18px}
+.measuring #description,.reviewAxis #description{font-size:14px;min-height:auto}
+.measuring .message,.reviewAxis .message{padding-bottom:9px}
+.measuring #work,.reviewAxis #work,.heightLab #work{padding-top:0}
+.measuring #work p,.reviewAxis #work p,.heightLab #work p{font-size:14px;margin:8px 0 13px}
+.measuring #work h3,.reviewAxis #work h3,.heightLab #work h3{margin-top:12px}
+.measuring #work .fact,.reviewAxis #work .fact{padding:6px 0}
+#showCalc{margin-top:12px}
+#cmmSketch{background:#f7fbff;border-block:1px solid #d1deec;margin-bottom:8px}
+.axisPicture{max-width:780px;margin:auto;padding:6px 12px 8px}
+.axisTitle,.key,.gaugeCaption{display:flex;align-items:center;gap:6px 18px;justify-content:center;flex-wrap:wrap;font-size:14px}
+.axisTitle{font-weight:750}
+.axisTitle span{font-size:13px;font-weight:500}
+.axisPicture svg,#lessonFigure .axisPicture svg{display:block;width:100%;height:auto;max-height:26vh}
+.axisPicture svg text,#lessonFigure .axisPicture text{font-size:16px}
+.axisPicture .observed,.key span:first-child{fill:#a64606;color:#a64606}
+.axisPicture .estimated,.axisPicture .selected,.key span:last-child{fill:#174f9c;color:#174f9c}
+.axisPicture .selected{font-weight:bold}
+.working{max-width:860px;margin:auto;background:#fff;padding:18px 26px 28px;border-radius:10px;line-height:1.55}
+.working .axisPicture{background:#f5f9fe;margin-top:12px}
+.working .axisPicture svg{max-height:none!important}
+.working h4{color:#23559a;margin-bottom:5px}
+.working h3{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.working .row h2{margin:0}
+.working p{margin:9px 0}
+.working .katex{font-size:1.06em}
+.working>div:not(.row,.axisPicture){padding-block:4px;overflow-x:auto}
+.heightLab #lessonFigure{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:10px}
+#lessonFigure .instrument text{font-size:18px}
+.gaugeCaption{background:#f9fcff;border:1px solid #ceddeb;border-radius:9px;padding:9px 13px}
+.gaugeCaption b{color:#134e95;font-size:17px}
+.successNote{background:#e1f6ef;color:#075b46;border-left:3px solid #008466;padding:10px;font-size:15px}
+.substitute{color:#144889;font:500 16px var(--mono);padding:12px 0}
+#restartGauge{margin-top:14px}
+#work .hint{color:#435775}
+@media(max-height:820px) and (min-width:901px){
+ .measuring #work button,.heightLab #work button,.reviewAxis #work button{padding:7px 10px}
+ .measuring #work h2,.heightLab #work h2,.reviewAxis #work h2{margin-bottom:10px}
+ .measuring #work .choices,.reviewAxis #work .choices{margin:6px 0}
+ .measuring #work .fact,.reviewAxis #work .fact{padding:4px 0}
+}
+@media(max-width:900px),(max-height:600px){
+ .activity.reviewAxis .stage{height:auto}
+ .heightLab.activity .stage{height:clamp(340px,72vw,500px)}
+ .measuring.activity .stage{height:clamp(200px,43vw,380px)}
+ .axisPicture svg,#lessonFigure .axisPicture svg{max-height:none}
+ .working{padding:12px}
+ .working .katex{font-size:.92em}
+ .working h3{font-size:17px}
+ .gaugeCaption{display:grid;grid-template-columns:auto 1fr;gap:4px 10px}
+}
+@media(max-width:560px){
+ .axisPicture{padding:6px 2px}
+ .axisPicture svg text,#lessonFigure .axisPicture text{font-size:20px}
+ .axisTitle,.key{font-size:12px;gap:5px 8px}
+ .axisTitle span{font-size:11px}
+ .heightLab #lessonFigure{padding:0 4px 8px}
+ #lessonFigure .instrument text{font-size:21px}
+ .gaugeCaption,.gaugeCaption b{font-size:13px}
+ .working .katex{font-size:.86em}
+}
+#work .fitDetail{width:100%;margin:10px auto 0}
+#work .fitDetail text{font-size:12px}
+.baseDots{padding:10px 0;display:flex;justify-content:space-between;gap:5px}
+.baseDots b{padding:6px 10px;border-radius:5px;font-size:14px;background:#f0f4f8}
+.baseDots b[data-set="yes"]{color:white;background:#145ec1}
+.baseDots b:nth-child(2)[data-set="yes"]{background:#00755b}
+.baseDots b:nth-child(3)[data-set="yes"]{background:#985410}
+@media(max-width:540px){#chapter{width:35%}#reset{margin-left:0!important}header #lab{margin-left:0!important}}
+.showReport table{border-collapse:collapse;width:100%;font-size:14px;overflow-wrap:anywhere}
+.showReport th,.showReport td{padding:10px 7px;text-align:left;vertical-align:top;border-bottom:1px solid #ccdae6}
+.showReport th{background:#eaf1fa}
+@media(max-width:900px),(max-height:600px){
+ .activity section{min-height:0}
+ .activity .stage{height:clamp(270px,59vw,480px)}
+ .activity main{flex:1}
+ .activity aside{padding-top:0}
+ .activity .message{padding:6px 20px 16px}
+ .showReport .stage{height:auto}
+ .showReport table{min-width:530px}
+ .showReport section,.showReport main,.showReport .stage,.showReport #lessonFigure{min-width:0;max-width:100%;width:100%}
+ .showReport article{overflow-x:auto;max-width:100%}
+ #journey small{display:none}
+ #journey button{padding-inline:9px}
+ #chapter{padding:7px;font-size:14px}
+}
+@media(max-width:540px){
+ #chapter{margin-left:0;max-width:42vw}
+ header #reset{padding:6px;font-size:12px}
+ header #lab{font-size:12px;padding:6px}
+ .activity header{justify-content:center}
+ .activity #chapter{max-width:none;width:100%}
+ #toCmm{font-size:13px;white-space:nowrap;padding:6px}
+ .mathLine{font-size:14px}
+ .contacts .fact{font-size:13px}
+}
+@media print{
+ .showReport header,.showReport aside,.showReport #journey{display:none}
+ .showReport,.showReport main,.showReport section,.showReport .stage,.showReport #lessonFigure,.showReport article{display:block;height:auto;overflow:visible;padding:0;background:white}
+ .showReport table{font-size:10pt;min-width:0}
+ .showReport tr{break-inside:avoid}
+ .showReport h3{break-after:avoid}
+ .showReport table{width:100%}
+ .showReport th:first-child{min-width:24mm}
+ .showReport td,.showReport th{padding:6px 4px}
+}

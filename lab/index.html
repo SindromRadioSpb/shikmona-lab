@@ -1,0 +1,21 @@
+<!doctype html><html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Метрология · Инженерная лаборатория</title>
+</head><body>
+<header class="lab-top">
+<a id="lab-home" href="#/" aria-label="Лаборатория · к каталогу"><svg viewBox="0 0 40 40" width="36" height="36" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><circle cx="20" cy="20" r="15"/><path d="M2 20h9M29 20h9M20 2v9M20 29v9M10 10l4 4m12 12 4 4M10 30l4-4"/><path d="M20 20 31 9" stroke-width="3"/><circle cx="20" cy="20" r="3"/></svg><span>Метрология</span></a>
+<div id="lab-location">
+<select id="lab-select" aria-label="Перейти в другой урок"></select>
+<div class="lab-mode"><button id="lab-study">Занятие</button><button id="lab-explore">Исследование</button></div>
+</div>
+<button id="lab-audio" hidden>Включить звук</button><button id="lab-index">Карта курса</button><button id="lab-settings" aria-label="Помощь и настройки" title="Помощь и настройки">?</button>
+<button id="lab-results">Журнал <span id="lab-count">0/18</span></button>
+</header>
+<div id="lab-note" role="status" hidden></div>
+<main id="laboratory"></main>
+<div id="lab-after" hidden></div>
+<dialog id="lab-panel" aria-labelledby="panel-title">
+<div class="lab-panel-top"><h2 id="panel-title"></h2><form method="dialog"><button aria-label="Закрыть">Закрыть</button></form></div>
+<div id="lab-content"></div>
+</dialog>
+<script type="module" src="/main.ts"></script></body></html>

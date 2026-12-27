@@ -1,0 +1,68 @@
+import * as T from 'three'
+
+/** Open the light court between the two independently surveyed roofs, in metres. */
+export function cutRegisteredAtrium(object:T.Object3D){
+ clipOpening(object,new T.Box3(new T.Vector3(-65,10.40,-10.38),new T.Vector3(-5.25,23.0,-4.0)),'atriumCut')
+}
+/** The lower entrance gallery is also open between the two landward returns in 026/031.
+ * Its cut starts above the independent single-storey service roof, which remains physically intact. */
+export function cutLandwardGallery(object:T.Object3D){
+ clipOpening(object,new T.Box3(new T.Vector3(-32,5.12,-8.56),new T.Vector3(-21.52,15.42,.20)),'entranceCut')
+}
+function clipOpening(object:T.Object3D,bounds:T.Box3,mark:string){
+ const planes=[[-1,0,0,bounds.max.x],[1,0,0,-bounds.min.x],[0,-1,0,bounds.max.y],[0,1,0,-bounds.min.y],[0,0,-1,bounds.max.z],[0,0,1,-bounds.min.z]]
+ cutSiteVolume(object,bounds,planes,mark)
+}
+
+export function cutSiteVolume(object:T.Object3D,bounds:T.Box3,planes:number[][],mark:string){
+ object.updateWorldMatrix(true,true)
+ object.traverse(mesh=>{
+  if(!(mesh instanceof T.Mesh)||mesh instanceof T.InstancedMesh||mesh.userData[mark]||
+    /palm|littoral/i.test(mesh.name))return
+  const g=mesh.geometry
+  if(!g.boundingBox)g.computeBoundingBox()
+  if(!g.boundingBox.clone().applyMatrix4(mesh.matrixWorld).intersectsBox(bounds))return
+  mesh.userData[mark]=true
+  const keys=Object.keys(g.attributes),attrs=keys.map(k=>g.getAttribute(k)),step=attrs.reduce((v,a)=>v+a.itemSize,0)
+  const vertex=(i:number)=>{
+   const world=new T.Vector3().fromBufferAttribute(g.attributes.position,i).applyMatrix4(mesh.matrixWorld)
+   return [world.x,world.y,world.z,...attrs.flatMap(a=>Array.from({length:a.itemSize},(_,j)=>a.getComponent(i,j)))]
+  }
+  const values:number[]=[]
+  const result=new T.BufferGeometry()
+  const push=(polygon:number[][])=>{
+   for(let i=1;i<polygon.length-1;i++)for(const v of [polygon[0],polygon[i],polygon[i+1]])values.push(...v.slice(3))
+  }
+  const idx=g.index,groups=g.groups.length?g.groups:[{start:0,count:idx?.count??g.attributes.position.count,materialIndex:0}]
+  for(const group of groups){
+   const offset=values.length/step
+   for(let i=group.start;i<group.start+group.count;i+=3){
+    let poly=[0,1,2].map(j=>vertex(idx?.getX(i+j)??i+j))
+    for(const p of planes){
+     const d=poly.map(v=>v[0]*p[0]+v[1]*p[1]+v[2]*p[2]+p[3])
+     if(d.every(n=>n<0)){push(poly);break}
+     if(d.every(n=>n>=0))continue
+     const inside:number[][]=[],outside:number[][]=[]
+     for(let j=0;j<poly.length;j++){
+      const k=(j+1)%poly.length,a=poly[j],b=poly[k],first=d[j]>=0,second=d[k]>=0
+      ;(first?inside:outside).push(a)
+      if(first===second)continue
+      const t=d[j]/(d[j]-d[k]),split=a.map((v,l)=>v+(b[l]-v)*t)
+      inside.push(split);outside.push(split)
+     }
+     push(outside);poly=inside
+    }
+   }
+   if(Array.isArray(mesh.material))result.addGroup(offset,values.length/step-offset,group.materialIndex)
+  }
+  let cursor=0
+  const count=values.length/step
+  for(let a=0;a<attrs.length;a++){
+   const size=attrs[a].itemSize,out=new Float32Array(count*size)
+   for(let i=0;i<count;i++)for(let j=0;j<size;j++)out[i*size+j]=values[i*step+cursor+j]
+   result.setAttribute(keys[a],new T.BufferAttribute(out,size));cursor+=size
+  }
+  if(!count){mesh.visible=false;return}
+  result.computeBoundingBox();result.computeBoundingSphere();mesh.geometry=result;g.dispose()
+ })
+}

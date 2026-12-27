@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Метрология · Сравнение моделей</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#11191e;color:#f5faf9;font:16px/1.45 "Segoe UI",Arial,sans-serif}
+main{max-width:1740px;margin:auto;min-height:100dvh;padding:22px clamp(14px,4vw,74px);display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:14px}
+header,footer,nav,.flip{display:flex;align-items:center;gap:12px}header,footer{justify-content:space-between;flex-wrap:wrap}
+h1{font-size:clamp(23px,2vw,38px);line-height:1.15;letter-spacing:-.03em;margin:2px 0}
+p{margin:0;color:#b4c7ce;max-width:73ch}small{font-size:14px;color:#9eb9be}
+button,select{background:#1c2a32;border:1px solid #43545e;border-radius:6px;padding:9px 14px;color:#f5faf9;font:inherit;cursor:pointer;min-width:0}
+button:hover,select:hover{background:#354d59}
+button[aria-pressed=true]{background:#bbefe0;color:#003d38;border-color:transparent}
+:focus-visible{outline:3px solid #eca15b;outline-offset:3px}
+nav{max-width:100%}
+#field{display:flex;align-items:center;justify-content:center;min-height:45vh}
+#photo{position:relative;overflow:hidden;max-width:100%;width:min(100%,var(--aspect,1.65) * 69vh);aspect-ratio:var(--aspect,1.65);background:#e5eeef;--v:50%;border-radius:8px}
+img,#slider,#right{position:absolute;inset:0;width:100%;height:100%;display:block}
+img{object-fit:contain}
+#right{clip-path:inset(0 0 0 var(--v));background:#e5eeef}
+#divider{position:absolute;left:var(--v);height:100%;width:2px;background:white;box-shadow:0 0 3px #213442b0}
+#divider:before{content:'‹ ›';position:absolute;top:83%;left:50%;transform:translate(-50%,-50%);line-height:42px;border-radius:50%;text-align:center;width:42px;background:#0c3b3b;color:white;font-size:22px;border:2px solid white}
+#slider{margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#photo:focus-within{box-shadow:0 0 0 3px #7bdac7}
+.version{position:absolute;top:14px;display:block;border-radius:4px;background:#12242de0;color:#fff;font-weight:650;padding:5px 12px;font-size:14px}
+.left{left:14px}.right{right:14px}
+[hidden]{display:none!important}.flip{gap:5px;flex-shrink:0}
+footer{justify-content:space-between}footer p{font-size:15px}
+@media(max-width:800px){main{padding:14px;display:block}nav{width:100%;gap:6px}select{flex:1}footer{gap:12px}#field{min-height:0;margin:20px 0}#photo{width:100%}.version{font-size:12px;padding:2px 7px;top:8px}.flip button{font-size:14px;padding:9px}.flip{width:100%;justify-content:center}header{gap:14px}footer p{order:2}}
+</style></head>
+<body><main>
+<header><div><small>Метрология　/　Сравнение моделей</small><h1 id="name"></h1></div>
+<nav><button id="back" aria-label="Назад">←</button><select id="pick" aria-label="Кадр"></select><button id="next" aria-label="Вперёд">→</button></nav></header>
+<div id="field"><div id="photo"><img id="old" alt="Ранее"><div id="right"><img id="new" alt="Текущий вид"></div>
+<span class="version left">0.3.0</span><span class="version right">0.4.0</span><div id="divider"></div>
+<input id="slider" aria-label="Граница сравнения" type="range" min="0" max="100" value="50" step=".2"></div></div>
+<footer><div><p id="comment"></p><small>Сдвигайте разделитель мышью или пальцем. Для точной настройки используйте стрелки.</small></div><div class="flip"><button data-pos="100">Ранее</button><button data-pos="50">Сравнить</button><button data-pos="0">Сейчас</button></div></footer>
+</main><script>
+const shots=/*DATA*/[]
+const by=id=>document.getElementById(id),slider=by('slider')
+let index=0
+function slide(n){
+ slider.value=n
+ by('photo').style.setProperty('--v',n+'%')
+ document.querySelector('.left').hidden=n<21
+ document.querySelector('.right').hidden=n>79
+ by('divider').hidden=n===0||n===100
+ for(const b of document.querySelectorAll('.flip button'))b.setAttribute('aria-pressed',String(n===0||n===100?+b.dataset.pos===n:+b.dataset.pos===50))
+}
+function show(i){
+ index=(i+shots.length)%shots.length
+ const [name,comment,old,current]=shots[index]
+ by('pick').value=index;by('name').textContent=name;by('comment').textContent=comment
+ by('old').src=old;by('new').src=current
+ by('new').onload=()=>by('photo').style.setProperty('--aspect',by('new').naturalWidth/by('new').naturalHeight)
+ document.title=name+' · Сравнение'
+ slide(50)
+}
+slider.oninput=()=>slide(+slider.value)
+for(const b of document.querySelectorAll('.flip button'))b.onclick=()=>slide(+b.dataset.pos)
+shots.forEach(([name],i)=>by('pick').add(new Option((i+1)+' / '+shots.length+' · '+name,i)))
+by('pick').onchange=e=>show(+e.target.value)
+by('back').onclick=()=>show(index-1)
+by('next').onclick=()=>show(index+1)
+document.addEventListener('keydown',e=>{if(['PageDown','PageUp'].includes(e.key)){e.preventDefault();show(index+(e.key==='PageUp'?-1:1))}})
+if(shots.length)show(Math.max(0,Math.min(shots.length-1,(Number(location.hash.slice(1))||1)-1)))
+</script></body></html>

@@ -1,0 +1,80 @@
+"""Make a portable classroom kit and verify its contents using the bundled runtime."""
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+from tempfile import TemporaryDirectory
+import shutil, json, subprocess, hashlib
+root=Path(__file__).resolve().parents[1]
+lab=root/'lab'
+version='0.7.0'
+out=root/'release'/version
+out.mkdir(parents=True,exist_ok=True)
+node=Path(shutil.which('node.exe'))
+assert subprocess.check_output([node,'-p','process.arch'],text=True).strip()=='x64'
+runtime=subprocess.check_output([node,'--version'],text=True).strip()
+
+def sha(f):
+    with f.open('rb') as s:
+        return hashlib.file_digest(s,'sha256').hexdigest()
+
+def add_tree(files,folder,endings):
+    for file in sorted((root/folder).rglob('*')):
+        if file.is_file() and file.suffix.lower() in endings:
+            files[file.relative_to(root).as_posix()]=file
+
+def package(source):
+    kind='Source' if source else 'Windows-x64'
+    zipname=f'Metrology-Lab-{version}-{kind}.zip'
+    tmp=out/(zipname+'.partial')
+    if source:
+        files={n:root/n for n in ('package.json','package-lock.json','index.html','tsconfig.json','lesson/plate.json','Запустить лабораторию.cmd')}
+        add_tree(files,'lab',{'.ts','.mjs','.md','.cmd','.json','.html','.css','.txt','.glb','.blend','.hdr','.jpg','.png','.mp3','.mp4','.py'})
+        for script in ['harbor_materials.py','harbor_scans.py','harbor_satellite.py','harbor_geography.py','harbor_foliage.py','coastal_export.py','facade_occlusion.py','reef_mask.py','daylight_sky.py','shore_shelf.py','landscape_survey.py','landscape_tree.py','landscape_photos.py','landscape_brush.py','landscape_strand.py','photo_geometry.py','worn_stones.py','field_undercroft.py','selected_clouds.py','selected_refs.py','shore_selection.py','yard_selection.py','yard_coast.py']:
+            path='concepts/environment/pilot/'+script
+            files[path]=root/path
+        for ref in ['Or-Bialik-2025.jpg','Eldar-Eldadi-2021.jpg','index.html']:
+            path='concepts/environment/sea/references/'+ref
+            files[path]=root/path
+        add_tree(files,'app',{'.ts','.css'})
+        for f in (root/'tests').glob('*.test.ts'):
+            files['tests/'+f.name]=f
+    else:
+        files={'lab/server.mjs':lab/'server.mjs','Запустить лабораторию.cmd':root/'Запустить лабораторию.cmd',
+               'runtime/node.exe':node,'runtime/LICENSE':node.with_name('LICENSE'),
+               'Начните здесь.txt':lab/'start.txt','Преподавателю.pdf':root/'build/lab-teacher.pdf','Ракурсы.html':root/'build/cinema/Ракурсы.html',
+               'Обход института.mp4':root/'concepts/environment/pilot/Обход института.mp4',
+               'Демонстрация.mp4':root/'build/lab-preview.mp4','Демонстрация.ru.vtt':root/'build/lab-preview.ru.vtt'}
+        add_tree(files,'build/lab',{'.html','.js','.css','.jpg','.png','.mp3','.mp4','.glb','.hdr','.woff','.woff2','.ttf','.svg'})
+        assert len(list(p for p in (root/'build/lab').rglob('*') if p.is_file()))==len([k for k in files if k.startswith('build/lab/')])
+        for key in ['three','katex','@fontsource-variable/manrope','@fontsource/ibm-plex-mono']:
+            files['licenses/'+key+'/LICENSE']=root/'node_modules'/key/'LICENSE'
+    for name in ['campus-source.md','landscapeSources.md','shore-credits.md','facadeStudySources.md','yardSurveySources.md','field-sources.md']:
+        files['licenses/'+name]=lab/'tide/harbor'/name
+    for name in ['landscapeCity.json','landscapePlants.json','yardSurveyTransit.json']:
+        files['licenses/OSM/'+name]=lab/'tide/harbor'/name
+    files['Фотосверка.html']=out/'Фотосверка.html'
+    files['licenses/Harbor-3D.md']=lab/'tide/harbor/CREDITS.md'
+    files['licenses/OSM/shikmona-geography.json']=lab/'tide/harbor/geography.json'
+    files['licenses/Studio-Small-08.txt']=lab/'credits.txt'
+    info=dict(version=version,kit=kind,runtime=runtime,files={k:sha(p) for k,p in files.items()})
+    with ZipFile(tmp,'w',ZIP_DEFLATED,compresslevel=4) as z:
+        for path,f in files.items():
+            z.write(f,path)
+        z.writestr('manifest.json',json.dumps(info,ensure_ascii=False,indent=2))
+    with TemporaryDirectory(prefix='Проверка комплекта ',dir=root/'build') as dest:
+        temp=Path(dest)
+        with ZipFile(tmp) as z:
+            z.extractall(temp)
+        for name,h in info['files'].items():
+            assert sha(temp/name)==h,name
+        if not source:
+            subprocess.run([temp/'runtime/node.exe','lab/server.mjs','--verify'],check=True,cwd=temp,timeout=15)
+    tmp.replace(out/zipname)
+    print(zipname,len(files),'files',(out/zipname).stat().st_size,'bytes')
+    return out/zipname
+
+if __name__=='__main__':
+    archives=[package(False),package(True)]
+    gallery=out/f'Metrology-Lab-{version}-Gallery.zip'
+    if gallery.exists():
+        archives.append(gallery)
+    (out/'SHA256.txt').write_text(''.join(sha(z)+'  '+z.name+'\n' for z in archives),encoding='ascii')

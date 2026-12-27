@@ -1,0 +1,265 @@
+import * as T from 'three'
+import {impactSpray} from './shore-spray'
+import {boulderRegion, selectedCoastMaps} from './shore-selection'
+import reliefUrl from './shore-relief.png'
+import poolShapeUrl from './shore-pool-shape.png'
+import poolUrl from './shore-pool.jpg'
+import kurkarUrl from './shore-kurkar.jpg'
+import foamUrl from './shore-foam.png'
+import observationUrl from './shore-observation.png'
+import outcropUrl from './shore-outcrop.png'
+import grassUrl from './foliage.png'
+
+export const tidalRegion = {x:-80,z:-150,width:300,depth:300}
+export const poolRegion = {x:67,z:-129,width:24,depth:24}
+// Camera match to Or Bialik's 4:3 frame, with a 496:1140 crop of the 1200px image.
+export const projectPool=`
+ vec2 poolPhotoUV(vec3 point){
+   vec3 d=point-vec3(81.,2.,-119.);
+   vec2 f=normalize(vec2(-.49,.872));
+   float ahead=dot(d.xz,f),side=dot(d.xz,vec2(-f.y,f.x));
+   float along=max(.05,ahead*.9921-d.y*.1254);
+   vec2 pixel=vec2(480.,360.)+720.*vec2(side,-(ahead*.1254+d.y*.9921))/along;
+   return vec2(pixel.x/960.,(pixel.y-297.6)/386.4);
+ }
+`
+
+export async function shelfMaps(){
+ const loader=new T.TextureLoader()
+ const [relief,poolShape,pool,kurkar,foam,observation,outcrop]=await Promise.all(
+  [reliefUrl,poolShapeUrl,poolUrl,kurkarUrl,foamUrl,observationUrl,outcropUrl].map(url=>loader.loadAsync(url)))
+ for(const tex of [relief,poolShape,pool,observation,outcrop])tex.flipY=false
+ for(const tex of [pool,kurkar]){tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8}
+ for(const tex of [kurkar,foam]){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8}
+ const selected=await selectedCoastMaps(loader)
+ return {relief,poolShape,pool,kurkar,foam,observation,outcrop,shoreTime:{value:0},shoreDay:{value:0},...selected}
+}
+type ShelfMaps=Awaited<ReturnType<typeof shelfMaps>>
+
+// The water and terrain use the same metre-to-texel registration. This keeps the
+// optical depth and foam edge fixed to the actual ledge when either camera moves.
+export const shelfCoordinates=`
+ vec2 reliefUV(vec2 p){return (p-vec2(-80.,-150.))/300.;}
+ vec2 poolUV(vec2 p){return (p-vec2(67.,-129.))/24.;}
+ float validUV(vec2 uv){vec2 m=min(uv,1.-uv);return step(0.,min(m.x,m.y));}
+ vec3 readShelf(vec2 p){
+  vec2 uv=reliefUV(p),local=poolUV(p);
+  vec3 world=texture2D(reefMask,uv).rgb*validUV(uv);
+  vec3 basin=texture2D(poolShape,local).rgb;
+  float blend=basin.b*validUV(local);
+  vec3 shelf=mix(world,vec3(basin.r,1.,max(.94,basin.g)),blend);
+  vec2 activeBank=(p-vec2(25.,-79.))/vec2(30.,29.);
+  vec3 boulder=texture2D(selectedBank,activeBank).rgb;
+  float coverage=boulder.g*validUV(activeBank);
+  shelf.r=max(shelf.r,boulder.r*coverage);
+  shelf.g=max(shelf.g,coverage);
+  float channel=1.-smoothstep(.35,1.22,length((p-vec2(39.4,-65.4))/vec2(4.6,5.4)));
+  shelf.b=max(shelf.b,max(channel*.88,coverage*(.26+.38*smoothstep(.54,.69,boulder.r))));
+  return shelf;
+ }`
+
+function sampler(texture:T.Texture,rect:typeof tidalRegion){
+ const image=texture.source.data as HTMLImageElement
+ const canvas=document.createElement('canvas')
+ canvas.width=image.naturalWidth;canvas.height=image.naturalHeight
+ const ctx=canvas.getContext('2d',{willReadFrequently:true})!
+ ctx.drawImage(image,0,0)
+ const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data
+ const w=canvas.width,h=canvas.height
+ return (x:number,z:number,channel:number)=>{
+  const u=(x-rect.x)/rect.width*(w-1),v=(z-rect.z)/rect.depth*(h-1)
+  if(u<0||v<0||u>w-1||v>h-1)return 0
+  const i=Math.floor(u),j=Math.floor(v),du=u-i,dv=v-j
+  const k=(i+j*w)*4+channel,dx=i<w-1?4:0,dz=j<h-1?w*4:0
+  return ((pixels[k]*(1-du)+pixels[k+dx]*du)*(1-dv)+(pixels[k+dz]*(1-du)+pixels[k+dx+dz]*du)*dv)/255
+ }
+}
+export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
+ const regional=sampler(maps.relief,tidalRegion),local=sampler(maps.poolShape,poolRegion)
+ const mid=sampler(maps.outcrop,{x:51,z:-114,width:37,depth:27})
+ const getHeight=(x:number,z:number)=>{
+  const blend=local(x,z,2)
+  const broad=regional(x,z,0)*2.4-1.6
+  const detail=T.MathUtils.lerp(broad,mid(x,z,0)*.69-.36,mid(x,z,2))
+  return T.MathUtils.lerp(detail,local(x,z,0)*2.4-1.6,blend)
+ }
+ const chosen=sampler(maps.rockBank,boulderRegion)
+ const mat=new T.MeshStandardMaterial({map:maps.kurkar,normalMap:normal,roughness:.76,metalness:.025,side:T.DoubleSide})
+ mat.normalScale.set(.46,.46)
+ Object.assign(mat.userData,maps)
+ mat.onBeforeCompile=s=>{
+  s.uniforms.poolShape={value:maps.poolShape};s.uniforms.poolColor={value:maps.pool};s.uniforms.outcrop={value:maps.outcrop}
+  s.uniforms.face022={value:maps.face022};s.uniforms.selectedRock={value:maps.rockSurface};s.uniforms.selectedPores={value:maps.rockNormal};s.uniforms.selectedBank={value:maps.rockBank};s.uniforms.shoreTime=maps.shoreTime
+  s.vertexShader='varying vec3 ledge;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nledge=position;')
+  s.fragmentShader='varying vec3 ledge;uniform sampler2D poolShape,poolColor,outcrop,selectedRock,selectedPores,selectedBank,face022;uniform float shoreTime;\n'+projectPool+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   vec2 p=ledge.xz;
+   vec2 uv=(p-vec2(67.,-129.))/24.;
+   float blend=texture2D(poolShape,uv).g*step(0.,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
+   vec2 shot=poolPhotoUV(ledge);
+   blend*=smoothstep(.0,.03,min(min(shot.x,shot.y),min(1.-shot.x,1.-shot.y)));
+   vec3 photograph=texture2D(poolColor,shot).rgb;
+   vec3 sample2=texture2D(map,p*.39+vec2(.26,.17)).rgb;
+   vec3 rock=mix(diffuseColor.rgb,sample2,.34);
+   float broad=sin(p.x*.57+sin(p.y*.65))*cos(p.y*.39+p.x*.18);
+   float pores=clamp(dot(rock,vec3(.32,.54,.14))*3.,0.,1.);
+   float wet=1.-smoothstep(-.09,.28,ledge.y+.045*broad);
+   float seam=smoothstep(.63,.94,cos(p.x*2.7+p.y*.77+sample2.r*4.2));
+   float alveoli=clamp((sample2.g-rock.r)*4.7+.41,0.,1.);
+   rock*=.82+.13*broad+.11*pores-.12*seam;
+   rock*=mix(vec3(.28,.33,.27),vec3(.63,.58,.49),1.-wet);
+   rock=mix(rock,rock*vec3(.43,.50,.42),wet*alveoli*.54);
+   vec3 surfaceN=normalize(cross(dFdx(ledge),dFdy(ledge)));
+   float cut=1.-smoothstep(.18,.78,abs(surfaceN.y));
+   rock*=1.-cut*.31;photograph*=1.-cut*.25;
+   diffuseColor.rgb=mix(rock,photograph*mix(vec3(.32,.39,.32),vec3(.62,.57,.51),1.-wet),blend*.95);
+   vec2 middle=(p-vec2(51.,-114.))/vec2(37.,27.);
+   float visibleRock=texture2D(outcrop,middle).g*step(0.,min(min(middle.x,middle.y),min(1.-middle.x,1.-middle.y)));
+   vec3 delta=vec3(ledge.x,.094,ledge.z)-vec3(81.,2.,-119.);
+   float axis=max(.05,dot(delta,vec3(-.56220184,.04164458,.82595086)));
+   vec2 px=vec2(928.83,396.03)+1179.88*vec2(dot(delta,vec3(-.826668,0.,-.56268998)),-dot(delta,vec3(.02343299,.99913249,-.03442624)))/axis;
+   vec3 algae=texture2D(poolColor,vec2(px.x/1600.,(px.y-496.)/644.)).rgb;
+   diffuseColor.rgb=mix(diffuseColor.rgb,algae*mix(vec3(.40,.50,.41),vec3(.64,.69,.55),1.-wet),visibleRock*.98);
+   vec2 bankUv=(p-vec2(25.,-79.))/vec2(30.,29.);
+   float nearStone=texture2D(selectedBank,bankUv).g*
+    step(0.,min(min(bankUv.x,bankUv.y),min(1.-bankUv.x,1.-bankUv.y)));
+   vec3 weights=pow(abs(surfaceN)+.001,vec3(4.));
+   weights/=dot(weights,vec3(1.));
+   vec3 fleck=texture2D(selectedRock,ledge.zy*1.12).rgb*weights.x+
+    texture2D(selectedRock,ledge.xz*1.12).rgb*weights.y+
+    texture2D(selectedRock,ledge.xy*1.12).rgb*weights.z;
+   float mineral=texture2D(selectedRock,p*.19+ledge.y*.21).g;
+   float lastWash=.088+.12*mineral+.042*sin(p.y*3.1+p.x*.62+sin(p.x*.78));
+   float saturated=1.-smoothstep(lastWash-.028,lastWash+.045,ledge.y);
+   float dampHalo=1.-smoothstep(lastWash+.03,lastWash+.16,ledge.y);
+   float film=1.-smoothstep(.005,.055,abs(ledge.y-lastWash-.024*sin(shoreTime*1.08+p.y*.93)));
+   vec3 nativeRock=fleck*vec3(.42,.40,.32)*(.89+.42*mineral);
+   nativeRock*=mix(vec3(1.),vec3(.73,.75,.66),dampHalo);
+   nativeRock*=mix(vec3(1.),vec3(.27,.33,.26),saturated);
+   nativeRock*=1.-.22*cut;
+   // Reproject only the photographed surfaces. Depth/normal checks hand the
+   // unseen flanks back to their independent, continuous volumetric material.
+   vec3 toPoint=ledge-vec3(41.,1.10,-69.);
+   vec2 heading=normalize(vec2(-41.,69.)),across=vec2(-heading.y,heading.x);
+   float hor=dot(toPoint.xz,heading),farAxis=hor*.984562-toPoint.y*.175033;
+   vec2 imagePixel=vec2(236.,270.)+450.*vec2(dot(toPoint.xz,across),-(hor*.175033+toPoint.y*.984562))/max(.04,farAxis);
+   vec2 imageUV=vec2(imagePixel.x/472.,(imagePixel.y-145.)/327.);
+   vec4 observedFace=texture2D(face022,imageUV);
+   float within=smoothstep(0.,.15,min(min(imageUV.x,imageUV.y),min(1.-imageUV.x,1.-imageUV.y)));
+   float viewFace=smoothstep(-.12,.27,dot(surfaceN,normalize(-toPoint)));
+   float coverage=observedFace.a*within*viewFace*(1.-smoothstep(4.6,6.8,hor))*nearStone;
+   vec3 sampleRock=observedFace.rgb*vec3(.47,.47,.43)*mix(.25,.91,1.-saturated*.77);
+   nativeRock=mix(nativeRock,sampleRock,coverage*.93);
+   diffuseColor.rgb=mix(diffuseColor.rgb,nativeRock,nearStone);
+   float reefGrain=clamp(dot(fleck,vec3(.30,.54,.16))*2.2+.49,.60,1.32);
+   diffuseColor.rgb*=mix(1.,reefGrain,(1.-nearStone)*(.21+.12*wet));
+   roughnessFactor=mix(mix(mix(.86,.35,wet),.67,visibleRock),
+    mix(.85,.34,saturated)-film*.08,nearStone);
+  `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+   vec2 pickedUv=(ledge.xz-vec2(25.,-79.))/vec2(30.,29.);
+   float mask=texture2D(selectedBank,pickedUv).g*
+    step(0.,min(min(pickedUv.x,pickedUv.y),min(1.-pickedUv.x,1.-pickedUv.y)));
+   vec3 worldN=normalize(cross(dFdx(ledge),dFdy(ledge)));
+   vec2 normalUv=abs(worldN.y)>.64?ledge.xz:(abs(worldN.x)>abs(worldN.z)?ledge.zy:ledge.xy);
+   vec2 gritTilt=texture2D(selectedPores,normalUv*1.12).rg*2.-1.;
+   vec3 dx=normalize(dFdx(vViewPosition)),dy=normalize(dFdy(vViewPosition));
+   normal=normalize(normal+mask*.42*(dx*gritTilt.x+dy*gritTilt.y));`)
+ }
+ const root=new T.Group()
+ function patch(x0:number,z0:number,x1:number,z1:number,step:number,selected=false){
+  const nx=Math.ceil((x1-x0)/step),nz=Math.ceil((z1-z0)/step),count=(nx+1)*(nz+1)
+  const heights=new Float32Array(count),indices=new Int32Array(count).fill(-1)
+  const dx=(x1-x0)/nx,dz=(z1-z0)/nz,row=nx+1
+  const pos:number[]=[],uv:number[]=[],tri:number[]=[]
+  // Omit vertices under opaque water unless a neighbouring triangle rises into view.
+  // The near bank can therefore carry centimetre-scale detail without transferring an empty grid.
+  const vertex=(k:number)=>{
+   if(indices[k]>=0)return indices[k]
+   const x=x0+(k%row)*dx,z=z0+Math.floor(k/row)*dz,y=heights[k]
+   indices[k]=pos.length/3
+   pos.push(x,y,z);uv.push((x+.24*y)*1.28,(z+.41*y)*1.28)
+   return indices[k]
+  }
+  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
+   const k=j*row+i,x=x0+i*dx,z=z0+j*dz
+   heights[k]=selected?chosen(x,z,0)*2.4-1.6:getHeight(x,z)
+   if(i===0||j===0)continue
+   const a=k-row-1,b=k-row,c=k-1
+   if(Math.max(heights[k],heights[a],heights[b],heights[c])<-.53)continue
+   const ia=vertex(a),ib=vertex(b),ic=vertex(c),id=vertex(k)
+   tri.push(ia,ic,ib,ib,ic,id)
+  }
+  if(!tri.length)return
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setIndex(tri);g.computeVertexNormals()
+  const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;root.add(mesh)
+ }
+ patch(boulderRegion.x,boulderRegion.z,boulderRegion.x+boulderRegion.width,boulderRegion.z+boulderRegion.depth,.049,true)
+ patch(-32,-128,24,130,.28)
+ patch(34,-148,110,-129,.27)
+ patch(34,-129,67,-114,.27);patch(34,-114,51,-105,.27);patch(51,-114,67,-105,.075);patch(91,-129,110,-105,.27)
+ patch(67,-129,91,-105,.075)
+ patch(34,-105,51,-87,.27);patch(51,-105,88,-87,.075);patch(88,-105,110,-87,.27)
+ patch(34,-87,110,-59,.27)
+ // Storm-deposited stones collect in fissures and on the lip of the drying bench.
+ // Sampling the same relief keeps the dark foot of each pebble on the actual ground.
+ let seed=1531
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
+ const stones:T.Matrix4[]=[],tones:T.Color[]=[]
+ for(let i=0;i<7100;i++){
+  const south=rand()<.27,z=south?-139+rand()*66:-126+rand()*249
+  const edge=south?76-(z+117)*.47+3*Math.sin((z+117)*.09):-6.4+.022*z+4.9*Math.sin((111-z)*.105+.38)+2.5*Math.sin((111-z)*.34+.15)
+  const x=edge+(rand()-.49)*20,y=getHeight(x,z)
+  if(y<-.22||y>.33||(!south&&Math.abs(z)<19)||local(x,z,1)>.05)continue
+  const length=.035+.26*rand()**3,width=length*(.42+.48*rand()),height=length*(.23+.32*rand())
+  const orientation=new T.Quaternion().setFromEuler(new T.Euler((rand()-.5)*.23,rand()*Math.PI,(rand()-.5)*.31))
+  stones.push(new T.Matrix4().compose(new T.Vector3(x,y+height*.26,z),orientation,new T.Vector3(length,height,width)))
+  const pale=rand()**1.5
+  tones.push(new T.Color().setRGB(.079+.27*pale,.074+.21*pale,.057+.13*pale).multiplyScalar(y<.08?.68:1.))
+ }
+ const chip=new T.IcosahedronGeometry(1,1),p=chip.getAttribute('position')
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i),scale=.96+.12*Math.sin(x*13+z*2+y*4)
+  p.setXYZ(i,x*scale,Math.max(-.79,y*scale),z*scale)
+ }
+ chip.computeVertexNormals()
+ const stoneMat=new T.MeshStandardMaterial({roughness:.67,metalness:.035})
+ const pebbles=new T.InstancedMesh(chip,stoneMat,stones.length)
+ stones.forEach((m,i)=>{pebbles.setMatrixAt(i,m);pebbles.setColorAt(i,tones[i])})
+ pebbles.receiveShadow=true;root.add(pebbles)
+ root.add(impactSpray((x,z)=>{
+  const bank=chosen(x,z,1)
+  const base=getHeight(x,z)
+  return bank>.01?Math.max(base,chosen(x,z,0)*2.4-1.6):base
+ },maps.shoreTime,maps.shoreDay))
+ return root
+}
+
+/** Use the positions from the Blender grass islands; replace each paper triangle with a low shrub. */
+export async function beachScrub(source:T.BufferGeometry){
+ const atlas=await new T.TextureLoader().loadAsync(grassUrl)
+ atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4
+ const plant=new T.PlaneGeometry(1,1);plant.translate(0,.5,0)
+ const material=new T.MeshBasicMaterial({map:atlas,alphaTest:.35,side:T.DoubleSide,color:0xc3c3a8})
+ const pos=source.getAttribute('position'),sites=new Map<string,T.Vector3>()
+ for(let i=0;i<pos.count;i+=21){
+  const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+  if(y<.64||y>2.48||Math.abs(z)>150)continue
+  sites.set(Math.floor(x/1.35)+','+Math.floor(z/1.35),new T.Vector3(x,y-.24,z))
+ }
+ const mesh=new T.InstancedMesh(plant,material,sites.size)
+ let i=0
+ sites.forEach(p=>{
+  const h=.38+.27*Math.abs(Math.sin(p.x*52+p.z*13)),s=.70+.36*Math.cos(p.z*17)
+  mesh.setMatrixAt(i++,new T.Matrix4().makeScale(h*(1.2+s),h,1).setPosition(p))
+ })
+ material.onBeforeCompile=s=>{
+  s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+   vMapUv=(uv+vec2(mod(float(gl_InstanceID),2.),0.))*.5;`)
+  s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`vec3 root=instanceMatrix[3].xyz;
+   vec3 eye=normalize(vec3(cameraPosition.x-root.x,0.,cameraPosition.z-root.z));
+   vec3 point=root+vec3(eye.z,0.,-eye.x)*position.x*instanceMatrix[0].x+vec3(0.,position.y*instanceMatrix[1].y,0.);
+   vec4 mvPosition=viewMatrix*vec4(point,1.);gl_Position=projectionMatrix*mvPosition;`)
+ }
+ return mesh
+}

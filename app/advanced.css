@@ -1,0 +1,58 @@
+#graphic [role=button]{cursor:pointer}
+#graphic [data-dimension]:hover rect,#graphic [role=button]:focus-visible :is(circle,rect){fill:#ffe6a3;stroke:#1251ab;stroke-width:2px}
+#book #still{width:18px;height:18px}
+@media(max-width:980px){header{flex-wrap:wrap}}
+.additional section{grid-template-rows:minmax(0,1fr) auto}
+.caliber section{grid-template-rows:minmax(0,1fr) auto auto}
+.additional #work{padding:0;font-size:15px}
+.additional #work h2{margin-bottom:10px}
+.additional #work p{margin:10px 0;line-height:1.44}
+.additional #work button{padding:8px 10px}
+.additional #work .choices{gap:6px}
+.additional #lessonFigure{display:flex;align-items:center;justify-content:center}
+.pairPlot{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#lessonFigure .pairPlot svg{width:100%;height:auto}
+.pairPlot svg+svg{border-left:1px solid #b4c5d4}
+#lessonFigure .instrumentPlot text{font-size:15px}
+#lessonFigure .instrumentPlot .title{font-size:18px;font-weight:700}
+#lessonFigure .instrumentPlot .pass{fill:#007256}
+#lessonFigure .instrumentPlot .fail{fill:#b11b34}
+.mmSheet{display:flex;font:500 18px 'Segoe UI Symbol',sans-serif}
+.mmSheet span{border:1.6px solid #243951;border-right:0;padding:3px 9px}
+.mmSheet span:last-child{border-right:1.6px solid #243951}
+.mmSheet span:nth-child(2){background:#e2f6f0}
+.quick{display:flex;gap:4px;justify-content:space-between}
+.additional #work .quick button{padding:4px;flex:1;font-size:13px}
+#work .adjust{display:flex;align-items:center;gap:8px}
+#work .adjust label{width:78px}
+#work .adjust input:not([type=range]){width:84px}
+#work .adjust input[type=range]{min-width:0}
+.flag{display:inline-block;border-radius:5px;padding:2px 5px;font-size:14px;white-space:nowrap}
+.flag.pass{color:#066249;background:#d9f6e9}
+.flag.fail{color:#a72038;background:#fce8ed}
+.rule,#mmCalc{margin:10px 0;padding:10px 12px;background:#edf4fe;color:#1d3f69;font-variant-numeric:tabular-nums;border-radius:8px}
+#mmCalc{line-height:1.65}
+.mmTable{display:block!important;min-height:0!important;background:none;margin:auto;width:min(93%,745px);padding-block:4px 12px}
+.mmTable table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;text-align:center;background:#f5faff}
+.mmTable :is(th,td){padding:5px 7px;border-bottom:1px solid #d4e0ee}
+.mmTable .chosenRow{background:#d9eaff}
+#work output{min-width:80px;text-align:right}
+@media(max-width:900px),(max-height:600px){
+ .additional.activity .stage{height:auto;min-height:230px}
+ .caliber.activity .stage{height:300px}
+ .additional #lessonFigure{height:auto;min-height:230px}
+ .additional #lessonFigure>svg{max-height:350px}
+ .additional #work{padding-bottom:20px}
+}
+@media(max-height:540px){
+ .guided #journey{position:static}
+}
+@media(max-width:540px){
+ .mmTable{width:100%}
+ .mmTable table,.mmTable .flag{font-size:12px}
+ .mmTable :is(th,td){padding:4px 1px}
+ .pairPlot{grid-template-columns:1fr;gap:4px}
+ #lessonFigure .pairPlot svg{height:250px}
+ #lessonFigure .instrumentPlot text{font-size:18px}
+ .pairPlot svg+svg{border-left:0;border-top:1px solid #c5d6e8}
+}

@@ -1,0 +1,32 @@
+"""Package the browser site with its guide, rendered examples and asset notices."""
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from shutil import copy2, copytree
+from argparse import ArgumentParser
+import tarfile
+
+parser = ArgumentParser()
+parser.add_argument('media', type=Path, help='Folder containing reef.jpg, bench.jpg, passage.jpg, tour.mp4 and guide.pdf')
+parser.add_argument('output', type=Path)
+args = parser.parse_args()
+root = Path(__file__).resolve().parents[1]
+args.output.parent.mkdir(parents=True, exist_ok=True)
+with TemporaryDirectory() as temp:
+    site = Path(temp) / 'site'
+    copytree(root / 'build/lab', site)
+    (site / 'media').mkdir()
+    for name in ('reef.jpg','bench.jpg','passage.jpg','tour.mp4','guide.pdf'):
+        copy2(args.media / name, site / 'media' / name)
+    credits = site / 'credits'
+    credits.mkdir()
+    for name in ('CREDITS.md','campus-source.md','landscapeSources.md','shore-credits.md','field-sources.md','facadeStudySources.md','yardSurveySources.md','yardSurveyTransit.json','geography.json','landscapeCity.json','landscapePlants.json'):
+        copy2(root / 'lab/tide/harbor' / name, credits / name)
+    copy2(root / 'lab/credits.txt', credits / 'Studio-Small-08.txt')
+    for name in ('three','katex','@fontsource-variable/manrope','@fontsource/ibm-plex-mono'):
+        destination = credits / name / 'LICENSE'
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        copy2(root / 'node_modules' / name / 'LICENSE', destination)
+    with tarfile.open(args.output, 'w:gz', compresslevel=6) as archive:
+        for f in sorted(site.rglob('*')):
+            if f.is_file():
+                archive.add(f, arcname=f.relative_to(site).as_posix())

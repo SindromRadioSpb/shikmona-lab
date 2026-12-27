@@ -1,0 +1,7 @@
+{
+ "unit":"mm",
+ "drawing":{"diameter":10,"sizeTolerance":0.1,"T":0.2,"far":40,"pitch":30,"datums":["A","B","C"]},
+ "assumed":{"side":50,"depth":8},
+ "examplesUm":[[0,0],[60,40],[60,80],[80,80],[-90,20],[20,10,120,30]],
+ "chapters":[0,10,22,36,50,62,75]
+}
