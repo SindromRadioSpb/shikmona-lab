@@ -1,0 +1,32 @@
+import {chromium} from 'playwright'
+import {pathToFileURL} from 'node:url'
+import assert from 'node:assert/strict'
+const browser=await chromium.launch({channel:'chrome'})
+try{
+const page=await browser.newPage({viewport:{width:360,height:740},hasTouch:true,isMobile:true})
+const external=[],errors=[]
+page.on('pageerror',e=>errors.push(String(e)))
+page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+await page.route('**/*',r=>{
+ const u=new URL(r.request().url())
+ if(u.protocol.startsWith('http')&&u.hostname!=='127.0.0.1'){external.push(u.href);return r.abort()}
+ return r.continue()
+})
+await page.goto(process.argv[2]+'?lang=en#/tide/orbit/passage/day')
+await page.waitForSelector('#harbor-live[data-ready=true]',{timeout:90000})
+for(const width of [320,360,390,768]){
+ await page.setViewportSize({width,height:740})
+ await page.waitForTimeout(250)
+ const state=await page.evaluate(()=>[innerWidth,document.documentElement.scrollWidth,document.querySelector('#visitor-places').value,document.querySelector('#harbor-live').innerText])
+ console.log(state)
+ assert.equal(state[0],width);assert.equal(state[0],state[1]);assert.equal(state[2],'walk:passage')
+ assert.doesNotMatch(await page.locator('.tide').innerText(),/[а-яё]/i)
+ if(width===320)await page.screenshot({path:'build/phone-fixed.jpg',type:'jpeg',fullPage:true})
+}
+await page.goto(pathToFileURL('release/0.9.4/Фотосверка.html').href)
+await page.waitForFunction(()=>[...document.images].slice(0,-1).every(i=>i.complete&&i.naturalWidth>0))
+await page.locator('figure a').first().click()
+await page.locator('dialog[open] img').waitFor()
+console.log('gallery',await page.locator('figure').count(),'external',external,'errors',errors)
+assert.deepEqual(errors,[]);assert.deepEqual(external,[])
+}finally{await browser.close()}
