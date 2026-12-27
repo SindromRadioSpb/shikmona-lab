@@ -1,3 +1,4 @@
+import {displayFixed} from '../decimal'
 /** Coordinates are in mm. The relative readings, settings and tolerance are in µm. */
 export const ids=['profileLine','profileSurface','perpendicularity','angularity','symmetry'] as const
 export type Id=typeof ids[number]
@@ -8,8 +9,8 @@ export type Sample={name:string,d:number,touches:Touch[]}
 export const tolerance=60
 export const isProfile=(id:Id)=>id==='profileLine'||id==='profileSurface'
 export const isOriented=(id:Id)=>id==='perpendicularity'||id==='angularity'
-export const mm=(u:number,digits=3)=>(u/1000).toFixed(digits).replace('.' ,',').replace('-','−')
-export const fmt=(x:number)=>x.toFixed(5).replace('.',',').replace('-','−')
+export const mm=(u:number,digits=3)=>displayFixed(u/1000,digits).replace('-','−')
+export const fmt=(x:number)=>displayFixed(x,5).replace('-','−')
 export const presets=(id:Id):{title:string,config:Config}[]=>[
  {title:'Задание',config:isProfile(id)?{shift:5,slope:15,bow:25}:id==='perpendicularity'?{shift:20,slope:40,bow:5}:id==='angularity'?{shift:30,slope:15,bow:25}:{shift:20,slope:15,bow:25}},
  {title:'Точно на границе',config:{shift:0,slope:30,bow:0}},

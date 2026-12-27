@@ -138,7 +138,7 @@ function calculation(M:ReturnType<typeof axis>,X:number,Y:number){
  const fractional=!Number.isInteger(dx)||!Number.isInteger(dy)
  // With 1 µm inputs and an 8 mm thickness every interpolated coordinate
  // terminates within nine places. Round the offset and origin consistently.
- const num=(n:number)=>fmt(n,9).replace(/(,\d{3}\d*?)0+$/,'$1').replace('-','−')
+ const num=(n:number)=>fmt(n,9).replace(/([.,]\d{3}\d*?)0+$/,'$1').replace('-','−')
  const squared=(n:number)=>{
  const v=num(n).replace('−','-').replace(',','{,}')
  return (n<0?'('+v+')':v)+'^2'

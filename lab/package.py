@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import shutil, json, subprocess, hashlib, sys
 root=Path(__file__).resolve().parents[1]
 lab=root/'lab'
-version='0.8.0'
+version=json.loads((root/'package.json').read_text('utf-8'))['version']
 out=root/'release'/version
 out.mkdir(parents=True,exist_ok=True)
 node=Path(shutil.which('node.exe'))

@@ -74,7 +74,7 @@ button,summary,select{cursor:pointer}
 .lab-panel-top h2{font-size:23px;letter-spacing:-.8px;margin:0}
 #lab-content{padding:12px 26px 28px;overflow-wrap:anywhere}
 #lab-panel a,.lab-loading a{color:var(--accent);font-weight:700}
-#lab-panel table{border-collapse:collapse;width:100%;text-align:left}
+#lab-panel table{border-collapse:collapse;width:100%;text-align:start}
 #lab-panel td,#lab-panel th{border-bottom:1px solid var(--line);padding:9px}
 #lab-panel .lab-record{padding:14px 0;border-bottom:1px solid var(--line)}
 #lab-panel .lab-record h3{margin:0;display:flex;gap:12px;justify-content:space-between}
@@ -155,7 +155,7 @@ button,summary,select{cursor:pointer}
  body:has(#paper-log)>:not(#paper-log),#lab-panel::backdrop{display:none!important}
  #paper-log{display:block;color:#111;font-size:11pt;overflow-wrap:anywhere}
  #paper-log h3{break-after:avoid;border-top:1pt solid #aaa;padding-top:12pt}
- #paper-log h3 span{padding-left:12pt}
+ #paper-log h3 span{padding-inline-start:12pt}
  #paper-log h3{margin-bottom:4pt}
  #paper-log h3+p,#paper-log summary{break-after:avoid}
  #paper-log a{color:inherit;text-decoration:none}

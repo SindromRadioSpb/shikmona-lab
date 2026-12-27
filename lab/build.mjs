@@ -71,8 +71,6 @@ const hooks={
  }
 `+motion)
   replace("back.innerText=free?'К вопросам'", "back.innerText=free?(embedded?'К занятию':'К вопросам')")
-  replace('feedback:ok?why:hint}',"feedback:ok?why:hint,outcome:ok?'pass':'retry'}")
-  replace('feedback:ok?q.why:q.hint}',"feedback:ok?q.why:q.hint,outcome:ok?'pass':'retry'}")
   return code
  }
 }

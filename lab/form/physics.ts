@@ -1,3 +1,4 @@
+import {displayFixed} from '../decimal'
 // All dimensions are in µm except station, drawing dimensions and display (mm).
 export type Kind='straightness'|'roundness'|'cylindricity'
 export type Params={amp:number,bias:number,limit:number}
@@ -12,7 +13,7 @@ export const levels=[10,50,90] as const
 export const radius=25000
 export const height=20000
 export const forceScale=40 // magnification of form and setup errors, solely for 3D
-export const fmt=(v:number)=> (v/1000).toFixed(3).replace('.',',').replace('-','−')
+export const fmt=(v:number)=> displayFixed(v/1000,3).replace('-','−')
 export function defaults(id:Kind):Params{
  if(id==='straightness')return {amp:40,bias:90,limit:50}
  if(id==='roundness')return {amp:35,bias:60,limit:50}

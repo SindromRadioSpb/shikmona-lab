@@ -1,3 +1,4 @@
+import {displayFixed} from './decimal'
 import {createBench} from './bench/scene'
 import {buildBench} from './planes/bench'
 import {defaults,read,reference} from './runout/physics'
@@ -7,7 +8,7 @@ import './tour.css'
 const duration=44
 const clamp=(v:number)=>Math.min(1,Math.max(0,v))
 const smooth=(v:number)=>clamp(v)**2*(3-2*clamp(v))
-const num=(n:number)=>(n/1000).toFixed(3).replace('.',',')
+const num=(n:number)=>displayFixed(n/1000,3)
 const one=reference(defaults,false,-80),all=reference(defaults,true,-80)
 const flat=evaluate('flatness',0,511)!,parallel=evaluate('parallelism',0,511)!
 export const shots=[

@@ -8,6 +8,7 @@ import {extraLab,extraReport,loadExperiments,newExperiments,sections,links} from
 import {formFigure} from './advancedFigures'
 import {isExploration,type Exploration} from './exploration'
 import {lessons,glossary} from './lesson'
+import {attemptMeta,type Attempt} from './attempts'
 import './learning.css'
 
 const el=(id:string)=>document.getElementById(id)!
@@ -34,7 +35,7 @@ const names=['X−','X+','Y−','Y+']
 const moves=['Три сдвига и три поворота','Вдоль Y и Z, поворот вокруг X','Только вдоль Z','Свободных движений нет']
 const remain=[6,3,1,0]
 const steps=['Представьте книгу в руках. Её можно сдвинуть в трёх направлениях и повернуть вокруг каждого из них. Всего шесть независимых движений.','Три точки на левой грани задают плоскость A. Теперь пластина не сдвинется вдоль X и не повернётся вокруг Y или Z.','Две опоры снизу задают B. Они убирают сдвиг вдоль Y и поворот вокруг X. Осталось движение в глубину.','Последняя опора задаёт C. Пластина закреплена. Теперь все измерения начинаются от одних и тех же плоскостей.']
-type Attempt={method:string,source:string,response:string,feedback:string}
+
 export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(title:string,text:string)=>void,leave:()=>void,capture:()=>Exploration|undefined,resume:(step?:number,saved?:Exploration)=>void){
  const menu=el('chapter') as HTMLSelectElement,work=el('work'),art=el('lessonFigure')
  const attempts:Attempt[]=[]
@@ -141,7 +142,7 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
   work.append(block)
   options.forEach((value,i)=>bind('verify'+i,()=>{
    const ok=i===right
-   attempts.push({method:parts[section],source:title,response:value,feedback:ok?why:hint})
+   attempts.push({method:parts[section],source:title,response:value,feedback:ok?why:hint,outcome:ok?'pass':'retry'})
    el('verdict').innerText=ok?why:hint
    if(ok){
     block.querySelectorAll('button').forEach(b=>b.disabled=true)
@@ -179,7 +180,7 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
    task('Выберите ответ и разберите свой вывод.','К вопросу',()=>focusAction('pick0'))
    q.answers.forEach((v,i)=>bind('pick'+i,()=>{
     const ok=i===q.right
-    attempts.push({method:'Допуск '+(lesson+1),source:q.question,response:v,feedback:ok?q.why:q.hint})
+    attempts.push({method:'Допуск '+(lesson+1),source:q.question,response:v,feedback:ok?q.why:q.hint,kind:'tolerance',stepIndex:lesson,outcome:ok?'pass':'retry'})
     if(ok){answers.add(lesson);passed()}
     else {
      el('verdict').className='retry'
@@ -194,8 +195,8 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
   work.parentElement!.scrollTop=0
   if(matchMedia('(max-width:900px)').matches)el('lessonFigure').scrollIntoView({block:'start'})
  }
- const log=(method:string,source:string,response:string,feedback:string)=>{
-  attempts.push({method,source,response,feedback})
+ const log=(method:string,source:string,response:string,feedback:string,details?:Pick<Attempt,'kind'|'stepIndex'|'outcome'>)=>{
+  attempts.push({method,source,response,feedback,...details})
   save()
   if(document.getElementById('response'))el('response').innerText=feedback
  }
@@ -666,7 +667,7 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
    work.innerHTML=stage('Шаг '+(n+6)+' из 8')+'<h3>'+q+'</h3>'+group(opts.map((s,i)=>btn('extraAnswer'+i,s)).join(''))+feedback
    task('Используйте условия этого вопроса.','К ответу',()=>focusAction('extraAnswer0'))
    opts.forEach((s,i)=>bind('extraAnswer'+i,()=>{
-    log('Зачёт '+(6+n),q,s,i===correct?'Верно':hint)
+    log('Зачёт '+(6+n),q,s,i===correct?'Верно':hint,{kind:'assessment',stepIndex:5+n,outcome:i===correct?'pass':'retry'})
     if(i===correct){extension.oral++;exam()}
    }))
    return
@@ -686,7 +687,7 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
   const check=(option:number)=>{
    const text=(id:string)=>input(id).value
    const given=option>=0?el('opt'+option).innerText:Array.from(work.querySelectorAll('input')).map(i=>i.value).join(' / ')
-   const ok=examStep===0?text('abc').toUpperCase().replace(/[ ,–-]/g,'').replaceAll('А','A').replaceAll('В','B').replaceAll('С','C')==='ABC'&&match(text('x'),40)&&match(text('y'),10):
+   const ok=examStep===0?text('abc').toUpperCase().replace(/[ ,–-]/g,'').replace(/\u0410/g,'A').replace(/\u0412/g,'B').replace(/\u0421/g,'C')==='ABC'&&match(text('x'),40)&&match(text('y'),10):
     examStep===1?match(text('x'),key.x)&&match(text('y'),key.y):
     examStep===2?match(text('e'),key.e,4):option===(examStep===3?1:2)
    let reason=hint
@@ -695,7 +696,7 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
    }
    if(!ok&&examStep===1)reason='Начните с X. Между 35,080 и 45,080 ровно 10 мм. Прибавьте к меньшему половину разности. Повторите для Y.'
    if(!ok&&examStep===2)reason=match(text('e'),key.e/2,4)?'Это радиус r. Удвойте его, чтобы сравнить результат с диаметром зоны.':'Отнимите номинал от центра. Получится 0,080 и 0,060 мм. Сумма квадратов равна 0,0100. Извлеките корень и удвойте его.'
-   log('Зачёт '+(examStep+1),q,given,ok?'Верно':reason)
+   log('Зачёт '+(examStep+1),q,given,ok?'Верно':reason,{kind:'assessment',stepIndex:examStep,outcome:ok?'pass':'retry'})
    if(ok){examStep++;exam();el('work').parentElement!.scrollTop=0}
    else el('response').scrollIntoView({block:'nearest'})
   }
@@ -719,13 +720,17 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
   const done=missed===6
   const reviewTopics=new Set<number>()
   for(const attempt of attempts){
-   if(attempt.method.startsWith('Допуск ')&&attempt.feedback===lessons[Number(attempt.method.slice(7))-1]?.hint)reviewTopics.add(Number(attempt.method.slice(7))-1)
-   if(attempt.method.startsWith('Зачёт ')&&attempt.feedback!=='Верно'){
-    const mapped=[0,2,3,4,7][Number(attempt.method.slice(-1))-1]
+   const meta=attemptMeta(attempt)
+   if(meta.kind==='tolerance'&&meta.index!==undefined){
+    const checked=attemptMeta(attempt,lessons[meta.index]?.hint)
+    if(checked.outcome==='retry'&&lessons[meta.index])reviewTopics.add(meta.index)
+   }
+   if(meta.kind==='assessment'&&meta.outcome==='retry'&&meta.index!==undefined){
+    const mapped=[0,2,3,4,7][meta.index]
     if(mapped!==undefined)reviewTopics.add(mapped)
    }
   }
-  const retry=attempts.filter(r=>r.method.startsWith('Зачёт')&&r.feedback!=='Верно').length
+  const retry=attempts.filter(r=>{const meta=attemptMeta(r);return meta.kind==='assessment'&&meta.outcome==='retry'}).length
   work.innerHTML=stage(done?'Урок пройден':'Что осталось?')+
    (done?'<p>Теперь ответим на первый вопрос. У отверстия правильного размера ось может оказаться не там, где её ждёт штифт. Для сборки важен зазор, для проверки по чертежу — вся ось внутри цилиндра допуска.</p>':'<p>Первый незавершённый раздел — '+parts[missed]+'. Вернитесь к нему кнопкой внизу. Результаты остальных разделов сохранятся.</p>')+
    row('Подсказок в зачёте',String(retry))+row('Проверено осей',complete+' из 4')+row('Зачёт',(examStep+extension.oral)+' из 8')+

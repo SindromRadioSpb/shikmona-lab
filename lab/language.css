@@ -35,3 +35,8 @@
  header.lab-top #lab-settings{width:28px;height:28px}
  .lab-top #lab-language{width:70px;min-width:68px}
 }
+
+#lab-count{direction:ltr;unicode-bidi:isolate}
+
+/* Technical frames and standalone numerical equations keep their reading order in Hebrew. */
+[dir=rtl] :is(.mmSheet,.fu-frame,.fo-frame,#frame nav,.gm-work b,.fu-radicand,.pl-result b){direction:ltr;unicode-bidi:isolate}

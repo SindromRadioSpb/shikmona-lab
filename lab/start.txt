@@ -1,4 +1,4 @@
-МЕТРОЛОГИЯ   /   Допуски формы и расположения   /   0.8.0
+МЕТРОЛОГИЯ   /   Допуски формы и расположения   /   0.8.1
 
 English · Extract the entire archive and run Start.cmd. Select English in the top bar. Progress stays in this tab. Save your results from Log before closing.
 עברית · חלצו את כל הקבצים והפעילו את Start.cmd. בחרו עברית בסרגל העליון. ההתקדמות נשמרת בלשונית זו. שמרו את התוצאות מהיומן לפני הסגירה.

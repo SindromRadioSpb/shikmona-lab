@@ -1,6 +1,7 @@
 import ts from 'typescript'
 import {fileURLToPath} from 'node:url'
 import {readFileSync} from 'node:fs'
+const decimalKeys=new Set(JSON.parse(readFileSync(new URL('decimal-text.json',import.meta.url))))
 const root=fileURLToPath(new URL('../',import.meta.url)).replaceAll('\\','/')
 
 // Instrument literal text before bundling so generated diagrams, reports,
@@ -11,7 +12,7 @@ function strings(code,id,lookup){
  let offset=0
  function visit(node){
   if(ts.isStringLiteralLike(node)||ts.isTemplateHead(node)||ts.isTemplateMiddle(node)||ts.isTemplateTail(node)){
-   if(!/[а-яё]/i.test(node.text))return
+   if(!/[а-яё]/i.test(node.text)&&!node.text.split(/[<>"'&\n]/).some(part=>decimalKeys.has(part.trim())))return
    const raw=node.getText(file)
    const start=node.getStart(file)
    const end=raw.endsWith('${')?-2:-1
