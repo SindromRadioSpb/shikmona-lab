@@ -72,18 +72,18 @@ export const mount:Mount=(root,ctx)=>{
   const done=s.entries.filter(x=>x.passed).length
   const header='<header class="as-header"><div><small>'+u(id==='capstone'?'final':'training')+' · '+u(s.variant?'variantB':'variantA')+'</small><h1>'+txt(lesson.title)+'</h1><details class="as-brief"><summary>'+txt(lesson.object)+'</summary><p>'+txt(lesson.intro)+'</p></details></div><div class="as-progress" aria-label="'+u('step')+'"><span><bdi dir="ltr">'+done+' / '+lesson.steps.length+'</bdi></span><progress value="'+done+'" max="'+lesson.steps.length+'"></progress></div></header>'
   const nav='<nav class="as-nav" aria-label="'+u('step')+'">'+lesson.steps.map((step,i)=>{
-   const allowed=i===0||s.entries.slice(0,i).every(x=>x.passed)
-   return '<button type="button" data-as="step-'+i+'" aria-label="'+txt(step.title)+'" '+(i===s.step?'aria-current="step"':'')+' '+(!allowed?'disabled':'')+'><span>'+String(i+1)+(s.entries[i].passed?' ✓':'')+'</span><span class="as-nav-label">'+txt(step.title)+'</span></button>'
-  }).join('')+'<button type="button" data-as="step-'+lesson.steps.length+'" '+(!s.entries.every(x=>x.passed)?'disabled':'')+' '+(report?'aria-current="step"':'')+' aria-label="'+u('checkTitle')+'"><span aria-hidden="true">✓</span><span class="as-nav-label">'+u('checkTitle')+'</span></button></nav>'
+   return '<button type="button" data-as="step-'+i+'" aria-label="'+txt(step.title)+'" '+(i===s.step?'aria-current="step"':'')+'><span>'+String(i+1)+(s.entries[i].passed?' ✓':'')+'</span><span class="as-nav-label">'+txt(step.title)+'</span></button>'
+  }).join('')+'<button type="button" data-as="step-'+lesson.steps.length+'" '+(report?'aria-current="step"':'')+' aria-label="'+u('checkTitle')+'"><span aria-hidden="true">'+(s.verdict?'✓':'≡')+'</span><span class="as-nav-label">'+u('checkTitle')+'</span></button></nav>'
   const scope='<details class="as-scope"><summary>'+u('scope')+'</summary><p>'+u('scopeText')+'</p><a href="https://www.bipm.org/en/doi/10.59161/JCGM106-2012" target="_blank" rel="noopener noreferrer">JCGM 106:2012</a> · <a href="https://www.npl.co.uk/resources/gpgs/dimensional-metrology-guide" target="_blank" rel="noopener noreferrer">NPL GPG80</a></details>'
   let body:string
   if(report){
    const rows=lesson.steps.map((step,i)=>{
     const v=step.variants[s.variant],r=result(step,v),entry=s.entries[i]
-    return '<tr><th scope="row">'+txt(step.title)+'</th><td>'+num(r.value,step.units)+' '+unit(step)+'</td><td data-outcome="'+r.decision+'">'+labelDecision(r.decision)+'</td><td><bdi dir="ltr">'+entry.attempts+' / '+entry.hints+'</bdi></td></tr>'
+    return '<tr><th scope="row">'+txt(step.title)+'</th><td>'+(entry.passed?num(r.value,step.units)+' '+unit(step):'—')+'</td><td data-outcome="'+(entry.passed?r.decision:'')+'">'+(entry.passed?labelDecision(r.decision):txt('Не зачтено'))+'</td><td><bdi dir="ltr">'+entry.attempts+' / '+entry.hints+'</bdi></td></tr>'
    }).join('')
    body='<section class="as-report"><h2>'+u('checkTitle')+'</h2><p>'+u('noGrade')+'</p><div class="as-table"><table><thead><tr><th>'+u('table')+'</th><th>'+u('result')+'</th><th>'+u('decide')+'</th><th>'+u('attempts')+' / '+u('hints')+'</th></tr></thead><tbody>'+rows+'</tbody></table></div><p>'+u('decisionInfo')+'</p>'+
     (s.verdict?'<div class="as-success" data-outcome="'+s.verdict+'"><h3>'+u('completed')+'</h3><p>'+u('finalDecision')+': <strong>'+labelDecision(s.verdict)+'</strong></p><p>'+u(s.entries.every(x=>x.attempts===1&&x.hints===0)?'withoutHints':'revised')+'</p></div><div class="as-actions">'+btn('new',u('new'),'as-primary')+btn('print',u('print'))+'</div>':
+    !s.entries.every(x=>x.passed)?'<p class="as-meta">'+txt('Есть незавершённые этапы. Вернитесь к ним для зачёта.')+'</p><div class="as-actions">'+btn('resume',txt('К незавершённому этапу'),'as-primary')+btn('print',u('print'))+'</div>':
     '<form class="as-final"><fieldset><legend>'+u('finalDecision')+'</legend>'+decisions.map((d,i)=>choice('overall','as-o'+i,d,pendingFinal===d)).join('')+'</fieldset><button class="as-primary" type="submit">'+u('verifyFinal')+'</button></form>')+'</section>'
   }else if(st&&en&&v){
    const measurements=st.labels.map((label,i)=>{
@@ -97,7 +97,7 @@ export const mount:Mount=(root,ctx)=>{
     '<p>'+txt(st.solution)+'</p>'+calculation(st,v)+'<p class="as-decision" data-outcome="'+en.decision+'">'+u('doneStep')+' · '+labelDecision(en.decision as Decision)+'</p><div class="as-actions">'+btn('next',u(s.step===lesson.steps.length-1?'report':'next'),'as-primary')+'</div>':
     '<form class="as-calc"><label for="as-answer">'+txt(st.question)+'</label><div class="as-entry"><input id="as-answer" name="answer" inputmode="'+(st.units==='count'?'numeric':'decimal')+'" autocomplete="off" maxlength="24" required value="'+e(en.answer)+'" dir="ltr"/><span>'+unit(st)+'</span></div><fieldset><legend>'+u('decide')+'</legend>'+decisions.map((d,i)=>choice('decision','as-d'+i,d,en.decision===d)).join('')+'</fieldset><button class="as-primary" type="submit">'+u('check')+'</button></form>'+btn('hint',u('hint'),'as-hint')+
     (en.hints?'<p class="as-reveal">'+txt(st.hint)+'</p>':'') )+'</section>':''
-   body='<div class="as-layout"><section class="as-sketch"><div class="as-panel-title"><h2>'+u('diagram')+'</h2></div>'+diagram(st.diagram,st.frame,u('diagram'))+'<p>'+txt(st.problem)+'</p><details class="as-conditions" '+(en.method?'open':'')+'><summary>'+u('criterion')+'</summary><ul class="as-criteria">'+threshold(st,v)+'</ul></details></section><section class="as-method-card"><h2>'+txt(st.title)+'</h2>'+method+'</section><section class="as-measures" '+(!en.method?'hidden':'')+'><div class="as-panel-title"><h2>'+u('measurement')+'</h2><bdi dir="ltr">'+st.labels.filter((_,i)=>en.mask&(1<<i)).length+' / '+st.labels.length+'</bdi></div>'+measurements+'</section>'+(ready?'<div class="as-calc-card">'+calc+'</div>':'')+'<p class="as-meta">'+u('attempts')+': <bdi dir="ltr">'+en.attempts+'</bdi> · '+u('hints')+': <bdi dir="ltr">'+en.hints+'</bdi></p></div>'
+   body='<div class="as-layout"><section class="as-sketch"><div class="as-panel-title"><h2>'+u('diagram')+'</h2></div>'+diagram(st.diagram,st.frame,u('diagram'))+'<p>'+txt(st.problem)+'</p><details class="as-conditions" '+(en.method?'open':'')+'><summary>'+u('criterion')+'</summary><ul class="as-criteria">'+threshold(st,v)+'</ul></details></section><section class="as-method-card"><h2>'+txt(st.title)+'</h2>'+method+'</section><section class="as-measures" '+(!en.method?'hidden':'')+'><div class="as-panel-title"><h2>'+u('measurement')+'</h2><bdi dir="ltr">'+st.labels.filter((_,i)=>en.mask&(1<<i)).length+' / '+st.labels.length+'</bdi></div>'+measurements+'</section>'+(ready?'<div class="as-calc-card">'+calc+'</div>':'')+'<p class="as-meta">'+u('attempts')+': <bdi dir="ltr">'+en.attempts+'</bdi> · '+u('hints')+': <bdi dir="ltr">'+en.hints+'</bdi></p>'+(!en.passed?'<div class="as-actions">'+btn('next',txt('Далее без зачёта'))+'</div>':'')+'</div>'
   }else body=''
   root.innerHTML='<article class="as-root">'+header+(explore?'<p class="as-explore">'+u('explore')+'</p>':'')+nav+'<div class="as-feedback" role="status" aria-live="polite" data-status="'+status+'">'+e(message)+'</div>'+body+scope+'</article>'
   if(focus){
@@ -106,7 +106,7 @@ export const mount:Mount=(root,ctx)=>{
   }
  }
  function selectStep(i:number){
-  if(i<0||i>lesson.steps.length||!s.entries.slice(0,i).every(x=>x.passed))return
+  if(!Number.isInteger(i)||i<0||i>lesson.steps.length)return
   s.step=i;message='';pendingFinal='';focus='step-'+i
  }
  function click(ev:Event){
@@ -116,7 +116,11 @@ export const mount:Mount=(root,ctx)=>{
   if(k.startsWith('step-'))selectStep(Number(k.slice(5)))
   else if(k==='print'){window.print();return}
   else if(k==='new'&&s.verdict){s=fresh(id,s.variant?0:1);message='';status='info';pendingFinal='';focus='step-0'}
-  else if(k==='next'&&entry?.passed)selectStep(s.step+1)
+  else if(k==='resume')selectStep(s.entries.findIndex(x=>!x.passed))
+  else if(k==='next'&&entry){
+   if(!entry.passed)event('Переход без зачёта',t(step.title),'info')
+   selectStep(s.step+1)
+  }
   else if(entry&&step&&v){
    if(k.startsWith('method-')&&!entry.method){
     const correct=k==='method-true'

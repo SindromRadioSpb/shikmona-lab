@@ -83,10 +83,10 @@ export function answerMatches(text:string,wanted:number,unit:Unit){
 export type State={
  version:1,id:OriginalLessonId,variant:Variant,stage:0|1|2|3|4,
  method:number|null,recorded:number[],answers:string[],decision:'pass'|'fail'|null,reason:number|null,
- attempts:number,hints:number,usedHints:number[]
+ attempts:number,hints:number,usedHints:number[],skipped:number[]
 }
 export function fresh(id:OriginalLessonId,variant:Variant=0):State{
- return {version:1,id,variant,stage:0,method:null,recorded:[],answers:lessons[id].fields.map(()=>''),decision:null,reason:null,attempts:0,hints:0,usedHints:[]}
+ return {version:1,id,variant,stage:0,method:null,recorded:[],answers:lessons[id].fields.map(()=>''),decision:null,reason:null,attempts:0,hints:0,usedHints:[],skipped:[]}
 }
 const integer=(x:unknown,lo:number,hi:number)=>typeof x==='number'&&Number.isInteger(x)&&x>=lo&&x<=hi
 const uniqueInt=(a:unknown,hi:number):a is number[]=>Array.isArray(a)&&a.every(x=>integer(x,0,hi))&&new Set(a).size===a.length
@@ -102,18 +102,20 @@ export function restore(id:OriginalLessonId,saved:unknown):State{
  if(d.version!==1||d.id!==id||!integer(d.variant,0,1)||!integer(d.stage,0,4))return blank
  const s=d as State
  const L=lessons[id],q=L.scenarios[s.variant]
+ const skipped=s.skipped??[]
+ if(!uniqueInt(skipped,3)||skipped.some(n=>n>=s.stage))return blank
  // Reject malformed or injected snapshots, including successful stages with unverified evidence.
  if(!option(s.method)||!option(s.reason)||!uniqueInt(s.recorded,q.rows.length-1)||
   !Array.isArray(s.answers)||s.answers.length!==L.fields.length||!s.answers.every(a=>typeof a==='string'&&a.length<=20)||
   ![null,'pass','fail'].includes(s.decision)||!integer(s.attempts,0,1000000)||
   !integer(s.hints,0,1000000)||!uniqueInt(s.usedHints,3)||s.hints!==s.usedHints.length)return blank
- if(s.stage>=1&&s.method!==0)return blank
+ if(s.stage>=1&&!skipped.includes(0)&&s.method!==0)return blank
  if(s.stage===0&&s.recorded.length!==0)return blank
- if(s.stage>=2&&s.recorded.length!==q.rows.length)return blank
- if(s.stage>=3&&!calculationOK(s))return blank
- if(s.stage===4&&s.reason!==0)return blank
+ if(s.stage>=2&&!skipped.includes(1)&&s.recorded.length!==q.rows.length)return blank
+ if(s.stage>=3&&!skipped.includes(2)&&!calculationOK(s))return blank
+ if(s.stage===4&&!skipped.includes(3)&&s.reason!==0)return blank
  return {...fresh(id,s.variant),stage:s.stage,method:s.method,recorded:[...s.recorded],answers:[...s.answers],
-  decision:s.decision,reason:s.reason,attempts:s.attempts,hints:s.hints,usedHints:[...s.usedHints]}
+  decision:s.decision,reason:s.reason,attempts:s.attempts,hints:s.hints,usedHints:[...s.usedHints],skipped:[...skipped]}
 }
 export function orderedOptions(id:OriginalLessonId,variant:Variant,stage:'method'|'reason'):number[]{
  // rotate correct answer through all three positions, differing by variant and stage.

@@ -106,3 +106,6 @@
  .guidedTheory #work h2{font-size:20px}
 }
 @media print{.guided #journey{display:none!important}}
+#skipStep[hidden]{display:none!important}
+#skipStep{border:1px solid var(--line);background:#f5f8fb;color:#244569;white-space:normal;font-size:.9em}
+@media(max-width:900px){#journey #skipStep{grid-column:1/-1;justify-self:end;max-width:100%}}

@@ -17,7 +17,8 @@ const configs={
 type Stage='plan'|'measure'|'solve'|'solved'
 type Solution={answers:string[],decision:string}
 type Expected={label:string,value:number,scale:number}
-type State={version:1,caseIndex:number,stage:Stage,choice:string,measured:number,answers:string[],decision:string,completed:Solution[],retries:number,hints:number}
+type Draft={stage:Stage,choice:string,measured:number,answers:string[],decision:string}
+type State=Draft&{version:1,caseIndex:number,completed:(Solution|null)[],retries:number,hints:number,drafts?:Record<number,Draft>}
 function expected(id:Id,i:number):Expected[]{
  switch(id){
   case 'measureUnits':{const a=units(unitsCases[i]);return [{label:T.lowerLimit,value:a.lo,scale:1000},{label:T.upperLimit,value:a.hi,scale:1000},{label:T.deviation,value:a.delta,scale:1}]}
@@ -53,24 +54,34 @@ function validSolution(id:Id,i:number,s:Solution){
 function correctChoice(id:Id,i:number,choice:string){
  return id==='readInstrument'?instruments.some(x=>x.id===choice&&suitable(x,instrumentCases[i])):choice==='right'
 }
-const fresh=(id:Id,i=0,completed:Solution[]=[],retries=0,hints=0):State=>({version:1,caseIndex:i,stage:'plan',choice:'',measured:0,answers:expected(id,i).map(()=>''),decision:'',completed,retries,hints})
+const fresh=(id:Id,i=0,completed:(Solution|null)[]=[],retries=0,hints=0):State=>({version:1,caseIndex:i,stage:'plan',choice:'',measured:0,answers:expected(id,i).map(()=>''),decision:'',completed,retries,hints})
 function recover(id:Id,raw:unknown,free:boolean):State{
  if(!raw||typeof raw!=='object')return fresh(id)
  const s=raw as State
  if(s.version!==1||!Number.isInteger(s.caseIndex)||s.caseIndex<0||s.caseIndex>=cases[id]||
  !['plan','measure','solve','solved'].includes(s.stage)||!Array.isArray(s.completed)||
- !s.completed.every((c,i)=>i<cases[id]&&validSolution(id,i,c))||
+ s.completed.length>cases[id]||!s.completed.every((c,i)=>c===null||validSolution(id,i,c))||
  !Array.isArray(s.answers)||s.answers.length!==expected(id,s.caseIndex).length||!s.answers.every(x=>typeof x==='string'&&x.length<=24)||
  !['','accept','reject','review'].includes(s.decision)||!Number.isInteger(s.retries)||s.retries<0||s.retries>100000||!Number.isInteger(s.hints)||s.hints<0||s.hints>100000||
  !Number.isInteger(s.measured)||s.measured<0||s.measured>required(id,s.caseIndex)||
  typeof s.choice!=='string'||s.choice.length>12)return fresh(id)
- if(free?s.completed.length!==0:s.completed.length!==s.caseIndex+(s.stage==='solved'?1:0))return fresh(id)
+ if(free&&s.completed.some(Boolean))return fresh(id)
+ if(!free&&s.stage==='solved'&&!s.completed[s.caseIndex])return fresh(id)
  if(s.stage!=='plan'&&!correctChoice(id,s.caseIndex,s.choice))return fresh(id)
  if((s.stage==='solve'||s.stage==='solved')&&s.measured!==required(id,s.caseIndex))return fresh(id)
  if(s.stage==='solved'&&!validSolution(id,s.caseIndex,s))return fresh(id)
  if(s.stage==='plan'&&(s.measured!==0||s.choice!==''))return fresh(id)
  if(s.stage==='measure'&&s.measured>=required(id,s.caseIndex))return fresh(id)
- return structuredClone(s)
+ const drafts:Record<number,Draft>={}
+ if(!free&&s.drafts&&typeof s.drafts==='object'&&!Array.isArray(s.drafts)){
+  for(const [k,d] of Object.entries(s.drafts)){
+   const i=Number(k)
+   if(!Number.isInteger(i)||i<0||i>=cases[id]||!d||typeof d!=='object')continue
+   const v=recover(id,{...fresh(id,i,s.completed,s.retries,s.hints),stage:d.stage,choice:d.choice,measured:d.measured,answers:d.answers,decision:d.decision,drafts:undefined},false)
+   drafts[i]={stage:v.stage,choice:v.choice,measured:v.measured,answers:v.answers,decision:v.decision}
+  }
+ }
+ return {...structuredClone(s),drafts}
 }
 const field=(title:string,value:string)=>'<div class="ms-fact"><dt>'+esc(title)+'</dt><dd>'+value+'</dd></div>'
 const btn=(action:string,label:string,value='',primary=false)=>'<button type="button" class="'+(primary?'ms-primary':'ms-secondary')+'" data-ms="'+esc(action)+'" data-value="'+esc(value)+'">'+esc(label)+'</button>'
@@ -175,10 +186,11 @@ export const mount:Mount=(root,ctx)=>{
  function save(){
   ctx.save(structuredClone(s))
   if(free)return
-  const complete=s.completed.length===cases[id]
+  const completed=s.completed.filter(Boolean).length
+  const complete=completed===cases[id]
   const stageFraction={plan:0,measure:.23,solve:.58,solved:0}[s.stage]
-  const score=complete?100:Math.floor((s.completed.length+stageFraction)*100/cases[id])
-  ctx.progress(score,complete?T.done:T.caseSolved+' '+s.completed.length+'/'+cases[id])
+  const score=complete?100:Math.floor((completed+(s.completed[s.caseIndex]?0:stageFraction))*100/cases[id])
+  ctx.progress(score,complete?T.done:T.caseSolved+' '+completed+'/'+cases[id])
  }
  const stageNames=[T.plan,T.collect,T.solve,T.complete]
  const stageIndex=()=>['plan','measure','solve','solved'].indexOf(s.stage)
@@ -204,19 +216,21 @@ export const mount:Mount=(root,ctx)=>{
     '<button type="submit" class="ms-primary">'+esc(T.check)+'</button></form>'
   }else{
    const end=i>=cases[id]-1
-   interaction='<h2>'+esc(end&&!free?T.done:T.complete)+'</h2><div class="ms-result">'+solutionText(id,i).map(t=>'<p>'+t+'</p>').join('')+'</div>'+
+   interaction='<h2>'+esc(end&&!free&&s.completed.filter(Boolean).length===cases[id]?T.done:T.complete)+'</h2><div class="ms-result">'+solutionText(id,i).map(t=>'<p>'+t+'</p>').join('')+'</div>'+
      (!end||free?btn('next',T.next,'',true):btn('restart',T.restart))
   }
+  const caseNav=!free?'<nav class="ms-case-nav" aria-label="'+esc('Варианты задания')+'">'+Array.from({length:cases[id]},(_,j)=>'<button type="button" class="ms-secondary" data-ms="case" data-value="'+j+'" aria-current="'+(j===i?'step':'false')+'">'+(j+1)+(s.completed[j]?' ✓':'')+'</button>').join('')+'</nav>':''
+  const skip=s.stage!=='solved'&&!free?btn('skip','Далее без зачёта'):''
   const guidedPanel=!ind||hint?'<p>'+esc(conf.explain)+'</p>'+(s.stage==='solve'?'<p class="ms-formula">'+esc(conf.formula)+'</p>'+(id==='readInstrument'?'<p>'+esc(T.instReadHint)+'</p>':''):''):''
   const helpButton=s.stage!=='solved'&&ind?btn('hint',hint?T.hideHint:T.showHint):''
   const rep=id==='repeatMeasure'&&s.measured>1?'<ol class="ms-readings">'+repeatCases[i].readings.slice(0,s.measured-1).map((v,j)=>'<li><span>'+T.point+' '+(j+1)+'</span><b>'+len(v)+'</b></li>').join('')+'</ol>':''
   const reference=id==='readInstrument'&&s.measured>0?'<p class="ms-reference" role="status">'+(instrumentCases[i].base===0?esc(T.refZeroResult):esc(T.refResult)+' '+len(instrumentCases[i].base))+'</p><p class="ms-caption">'+esc(T.relativeScale)+'</p>':''
   root.innerHTML='<article class="ms"><header class="ms-heading"><div><small>'+esc(problem)+'</small><h1>'+esc(conf.title)+'</h1></div><span class="ms-case">'+esc(T.case)+' <bdi dir="ltr">'+(i+1)+' / '+cases[id]+'</bdi></span></header>'+
    '<ol class="ms-steps" aria-label="'+esc(T.lessonStage)+'">'+stageNames.map((n,j)=>'<li aria-current="'+(j===step?'step':'false')+'" class="'+(j<=step?'ms-active':'')+'"><i>'+String(j+1)+'</i><span>'+esc(n)+'</span></li>').join('')+'</ol>'+
-   '<div class="ms-grid"><section class="ms-board"><div class="ms-figure">'+chart(id,s)+'</div><dl class="ms-facts">'+facts(id,i,s.measured)+'</dl>'+rep+reference+
+   caseNav+'<div class="ms-grid"><section class="ms-board"><div class="ms-figure">'+chart(id,s)+'</div><dl class="ms-facts">'+facts(id,i,s.measured)+'</dl>'+rep+reference+
    '<p class="ms-caption">'+esc(id==='measureUnits'?T.partChart:id==='conformity'?T.conChart:id==='repeatMeasure'?T.refChart:T.scale)+'</p></section>'+
    '<section class="ms-work"><p class="ms-lead">'+esc(conf.lead)+'</p>'+guidedPanel+(!guidedPanel&&s.stage==='plan'?'<p class="ms-caption">'+esc(T.noHints)+'</p>':'')+
-   '<div class="ms-interact">'+interaction+'</div>'+helpButton+(message?'<p class="ms-feedback '+(ok?'ms-pass':'ms-error')+'" role="status">'+esc(message)+'</p>':'')+
+   '<div class="ms-interact">'+interaction+'</div>'+skip+helpButton+(message?'<p class="ms-feedback '+(ok?'ms-pass':'ms-error')+'" role="status">'+esc(message)+'</p>':'')+
    '<details class="ms-scope"><summary>'+esc(T.scope)+'</summary><p>'+esc(conf.scope)+'</p><div class="ms-links"><a href="https://www.npl.co.uk/resources/gpgs/dimensional-metrology-guide" target="_blank" rel="noopener noreferrer">'+esc(T.nplRef)+'</a>'+(id==='conformity'?'<a href="https://www.bipm.org/en/doi/10.59161/JCGM106-2012" target="_blank" rel="noopener noreferrer">'+esc(T.conRef)+'</a>':'')+'</div></details></section></div></article>'
   root.querySelectorAll<HTMLButtonElement>('[data-ms]').forEach(b=>b.onclick=()=>act(b.dataset.ms!,b.dataset.value??''))
   const form=root.querySelector<HTMLFormElement>('.ms-form')
@@ -234,7 +248,7 @@ export const mount:Mount=(root,ctx)=>{
     if(invalid.length||decisionInvalid){s.retries++;feedback(T.tryAgain,false);log(T.calc,(i+1)+': '+loggedAnswers(id,i,s),'retry')}
     else{
      const solution={answers:[...s.answers],decision:s.decision}
-     if(!free)s.completed.push(solution)
+     if(!free)s.completed=Array.from({length:cases[id]},(_,j)=>j===i?solution:s.completed[j]??null)
      s.stage='solved';feedback(T.correct,true)
      log(T.solved,(i+1)+': '+loggedAnswers(id,i,s),'pass')
     }
@@ -242,6 +256,15 @@ export const mount:Mount=(root,ctx)=>{
     const target=invalid.length?root.querySelector<HTMLElement>('[name="n'+invalid[0]+'"]'):decisionInvalid?root.querySelector<HTMLElement>('[name="decision"]'):root.querySelector<HTMLElement>('[data-ms="next"],[data-ms="restart"]')
     target?.focus({preventScroll:true})
    }
+  }
+ }
+ function goCase(target:number){
+  const sol=s.completed[target],drafts={...s.drafts}
+  if(!free)drafts[s.caseIndex]={stage:s.stage,choice:s.choice,measured:s.measured,answers:[...s.answers],decision:s.decision}
+  s={...fresh(id,target,s.completed,s.retries,s.hints),...drafts[target],drafts}
+  if(sol){
+   s.stage='solved';s.answers=[...sol.answers];s.decision=sol.decision;s.measured=required(id,target)
+   s.choice=id==='readInstrument'?instruments.find(x=>suitable(x,instrumentCases[target]))!.id:'right'
   }
  }
  function act(action:string,value:string){
@@ -260,8 +283,14 @@ export const mount:Mount=(root,ctx)=>{
    hint=!hint
    if(hint){s.hints++;log(T.hintUsed,(i+1)+': '+stageNames[stageIndex()])}
    save();render();root.querySelector<HTMLElement>('[data-ms="hint"]')?.focus({preventScroll:true});return
+  }else if(action==='skip'&&!free&&s.stage!=='solved'){
+   log('Переход без зачёта',(i+1)+': '+loggedAnswers(id,i,s),'info')
+   clear();goCase((i+1)%cases[id])
+  }else if(action==='case'&&!free&&/^\d+$/.test(value)&&Number(value)<cases[id]){
+   if(Number(value)===i)return
+   clear();goCase(Number(value))
   }else if(action==='next'&&s.stage==='solved'){
-   clear();s=fresh(id,(i+1)%cases[id],free?[]:s.completed,s.retries,s.hints)
+   clear();goCase((i+1)%cases[id])
   }else if(action==='restart'&&s.stage==='solved'){
    clear();s=fresh(id)
   }else return

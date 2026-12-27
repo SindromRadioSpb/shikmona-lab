@@ -68,17 +68,14 @@ export function restore(id:Id,raw:unknown):State{
  const r=raw as Partial<State>
  if(r.version!==1||r.id!==id||(r.variant!==0&&r.variant!==1)||!Array.isArray(r.entries)||r.entries.length!==lessons[id].steps.length)return fresh(id)
  const f=fresh(id,r.variant)
- let unlocked=true
  f.entries=f.entries.map((blank,i)=>{
-  if(!unlocked)return blank
   const e=r.entries![i],t=lessons[id].steps[i],v=t.variants[f.variant],mask=allMask(t,v)
-  if(!e||typeof e!=='object'){unlocked=false;return blank}
+  if(!e||typeof e!=='object')return blank
   const method=e.method===true,passed=method&&e.mask===mask&&typeof e.answer==='string'&&e.answer.length<=24&&accepts(e.answer,t,v)&&e.decision===result(t,v).decision&&e.passed===true&&finiteInt(e.attempts,1,10000)
-  unlocked=passed
   return {method,mask:method&&finiteInt(e.mask,0,mask)?e.mask:0,answer:typeof e.answer==='string'?e.answer.slice(0,24):'',decision:['pass','fail','review'].includes(e.decision)?e.decision:'',passed,attempts:finiteInt(e.attempts,0,10000)?e.attempts:0,hints:finiteInt(e.hints,0,10000)?e.hints:0}
  })
  const first=f.entries.findIndex(e=>!e.passed),last=first<0?f.entries.length:first
- f.step=finiteInt(r.step,0,last)?r.step:last
+ f.step=finiteInt(r.step,0,f.entries.length)?r.step:last
  if(first<0&&r.verdict===overall(lessons[id].steps.map(t=>result(t,t.variants[f.variant]).decision)))f.verdict=r.verdict
  return f
 }

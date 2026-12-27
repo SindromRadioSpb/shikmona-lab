@@ -56,6 +56,12 @@ describe('independent transfer: 18 subjects × 2 cases',()=>{
    expect(restore(id,{...s,decision:s.decision==='pass'?'fail':'pass'}).stage).toBe(0)
   }
  })
+ it('restores skipped stages without treating them as verified answers',()=>{
+  const a=fresh('intro');a.stage=4;a.skipped=[0,1,2,3]
+  expect(restore(a.id,a)).toEqual(a)
+  expect(restore(a.id,{...a,skipped:[]}).stage).toBe(0)
+  expect(restore(a.id,{...a,stage:2,skipped:[3]}).stage).toBe(0)
+ })
  it('validates number formatting and dimensional units',()=>{
   expect(answerMatches('−0,030',-30,'mm')).toBe(true)
   expect(answerMatches('0.060',60,'mm')).toBe(true)

@@ -56,3 +56,6 @@
 .ms-readings b{color:#164e4d;font-size:14px;overflow-wrap:anywhere}
 @media(max-width:790px){.ms-grid{grid-template-columns:1fr}.ms-steps{gap:5px}.ms-steps li{align-items:flex-start;flex-direction:column;padding:7px 6px;font-size:10.5px}.ms-heading{align-items:center}.ms-heading h1{font-size:26px}.ms-board{padding:12px}.ms-work{padding:15px}}
 @media(max-width:400px){.ms{padding-inline:10px}.ms-heading{align-items:flex-start;flex-wrap:wrap;gap:8px}.ms-heading>div{flex:1 1 215px}.ms-heading h1{overflow-wrap:break-word}.ms-steps li{font-size:10px;gap:5px}.ms-steps i{width:20px;height:20px}.ms-facts{grid-template-columns:1fr 1fr}.ms-fact{padding:8px}.ms-case{padding:6px 8px;font-size:12px;flex-shrink:0;max-width:100%;white-space:normal}.ms-mic-scales{grid-template-columns:1fr}.ms-mic-scales svg:last-child{max-width:235px;margin:auto}.ms-svg-label{font-size:14px}.ms-links{flex-direction:column}}
+.ms-case-nav{display:flex;flex-wrap:wrap;gap:.3rem;margin:.35rem 0 .8rem}
+.ms-case-nav [aria-current=step]{border:2px solid currentColor;font-weight:750}
+.ms-work [data-ms=skip]{margin-block:.5rem}

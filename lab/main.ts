@@ -63,6 +63,7 @@ function after(d:LessonDefinition){
  const badges='<b class="course-step">'+(checking?'Самостоятельная проверка':'Практикум')+' · <bdi dir="ltr">'+(n+1)+' / '+catalog.length+'</bdi></b>'
  const next=mastered?(to?'<a class="course-primary" href="'+recommendedPath(to)+'">Далее · '+to.title+' ›</a>':'<button class="course-primary" id="course-results">Итоговый отчёт ›</button>'):
    !checking&&guided&&isOriginal(d)?'<a class="course-primary" id="course-independent" href="'+verificationPath(d)+'">Самостоятельная проверка ›</a>':''
+ const skip=!mastered&&!explore?(to?'<a class="'+(next?'course-secondary':'course-primary')+'" id="course-skip" href="'+recommendedPath(to)+'">Далее без зачёта · '+to.title+' ›</a>':'<button class="course-primary" id="course-results">Итоговый отчёт ›</button>'):''
  const back='<a class="course-secondary" href="#/">К карте курса</a>'
  const desc=explore?'Свободный опыт. Учебный результат сохранён отдельно.':
    checking?mastered?'Самостоятельная проверка пройдена. '+esc(r.mastery?.summary??''):'Решите задачу на новом объекте.':
@@ -71,10 +72,12 @@ function after(d:LessonDefinition){
    r.percent?'Выполняйте действия в текущем практикуме.':'Начните с условий задачи.'
  const bridge=mastered&&!explore?'<br>'+(d.id==='capstone'&&catalog.some(x=>!complete(x))?'Итоговая работа выполнена. В курсе есть незавершённые темы.':bridges[d.id])+(['roundness','runout','total'].includes(d.id)?' <a class="relatedLab" href="#/compare">Сравнить круглость и биение</a>':''):''
  all.innerHTML='<span>'+badges+'<br>'+desc+bridge+'</span><div class="course-actions">'+
-  (explore?'<a class="course-primary" href="'+recommendedPath(d)+'">Вернуться к заданию</a>':next)+
+  (explore?'<a class="course-primary" href="'+recommendedPath(d)+'">Вернуться к заданию</a>':next)+skip+
   (checking?'<a class="course-secondary" href="'+path(d)+'">К учебному опыту</a>':mastered&&isOriginal(d)&&!explore?'<a class="course-secondary" href="'+verificationPath(d)+'">Повторить самостоятельную проверку</a>':'')+back+'</div>'
  const result=el('course-results')
  if(result)result.onclick=showLog
+ const skipLink=el('course-skip')
+ if(skipLink)skipLink.onclick=()=>journal.log(d,{step:'Переход без зачёта',detail:'Задание осталось незавершённым.',outcome:'info'},checking?'independent':'guided')
 }
 function route(id:LessonId,mode:'study'|'explore'='study'){
  const d=idFor(id)

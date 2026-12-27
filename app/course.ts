@@ -44,12 +44,17 @@ const intList=(v:unknown,max:number,test:(n:unknown)=>boolean):v is number[]=>Ar
 /** Reject malformed imported/tab state before touching current lesson variables. */
 export function validCourseSnapshot(v:unknown):v is Record<string,any>{
  if(!object(v))return false
- const allowed=['section','free','extension','models','bases','offset','hole','z','examStep','lesson','reading','understood','assemblyReason','gaugeCheck','solvedGauge','pin','shift','side','zero','mounted','gaugeAnswers','forecasts','answers','obs','attempts']
+ const allowed=['section','free','extension','models','bases','offset','hole','z','examStep','lesson','reading','understood','assemblyReason','gaugeCheck','solvedGauge','pin','shift','side','zero','mounted','gaugeAnswers','forecasts','answers','obs','attempts','examSkipped','examVisited']
  if(!Object.keys(v).every(k=>allowed.includes(k)))return false
  if(!inRange(v.section,0,9)||!inRange(v.lesson,0,lessons.length-1)||!inRange(v.bases,0,3)||!inRange(v.hole,0,3)||!inRange(v.examStep,0,5)||!inRange(v.reading,0,2)||
     !inRange(v.side,0,1)||!([40,60] as unknown[]).includes(v.offset)||!([9980,10000,10020] as unknown[]).includes(v.pin)||!([-100,0,100] as unknown[]).includes(v.shift)||
     !depths.includes(v.z as number))return false
  for(const k of ['free','understood','assemblyReason','gaugeCheck','solvedGauge','zero','mounted'])if(typeof v[k]!=='boolean')return false
+ const ordinal=(v.examStep as number)+loadExperiments(v.extension as Parameters<typeof loadExperiments>[0]).oral
+ const visited=v.examVisited===undefined?ordinal:v.examVisited
+ if(!inRange(visited,ordinal,8))return false
+ if(v.examSkipped!==undefined&&!intList(v.examSkipped,8,n=>inRange(n,0,7)&&n<visited))return false
+ if(ordinal<visited&&(!Array.isArray(v.examSkipped)||!v.examSkipped.includes(ordinal)))return false
  if(!intList(v.forecasts,2,n=>n===40||n===60)||!intList(v.answers,lessons.length,n=>inRange(n,0,lessons.length-1)))return false
  if(!Array.isArray(v.gaugeAnswers)||v.gaugeAnswers.length>2||!v.gaugeAnswers.every(n=>finite(n,-5,100)))return false
  if(!Array.isArray(v.obs)||v.obs.length!==4||!v.obs.every(rows=>Array.isArray(rows)&&rows.length<=depths.length&&rows.every(row=>Array.isArray(row)&&row.length===2&&depths.includes(row[0])&&Array.isArray(row[1])&&row[1].length<=4&&row[1].every((n:unknown)=>finite(n,-5,100)))))return false
@@ -67,6 +72,19 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
  let fullMachine=false,realGauge=!!view
  let mounted=false,review=false,pin=9980,shift=0,side=0,zero=false,examStep=0
  let gaugeAnswers:number[]=[]
+ const examSkipped=new Set<number>()
+ let examVisited=0
+ const examPassed=()=>Math.max(0,examVisited-examSkipped.size)
+ function setExamQuestion(i:number){examStep=Math.min(i,5);extension.oral=Math.max(0,i-5)}
+ function advanceExam(skipped:boolean){
+  const i=examStep+extension.oral
+  if(skipped)examSkipped.add(i);else examSkipped.delete(i)
+  examVisited=Math.max(examVisited,i+1)
+  let next=i+1
+  while(next<examVisited&&!examSkipped.has(next))next++
+  setExamQuestion(next)
+  exam();work.parentElement!.scrollTop=0
+ }
  const forecasts=new Set<number>()
  const answers=new Set<number>()
  let assemblyReason=false,lesson=0,reading=0,understood=false,gaugeCheck=false,free=false,solvedGauge=false
@@ -100,7 +118,7 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
   try{
    const state={section,free,extension,models:[...models],bases,offset,hole,z,examStep,lesson,reading,understood,assemblyReason,
     gaugeCheck,solvedGauge,pin,shift,side,zero,mounted,gaugeAnswers,forecasts:[...forecasts],answers:[...answers],
-    obs:obs.map(o=>[...o]),attempts}
+    obs:obs.map(o=>[...o]),attempts,examSkipped:[...examSkipped],examVisited}
    storeSnapshot(key,state,'study')
   }catch{ /* A blocked browser store must not interrupt the lesson. */ }
  }
@@ -116,6 +134,8 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
     answers:[...previous.answers],observed:[...previous.observed],tested:previous.tested===true,sampled:previous.sampled===true,oral:previous.oral}
    data.forecasts.forEach((n:number)=>forecasts.add(n))
    data.answers.forEach((n:number)=>answers.add(n))
+   if(data.examSkipped)data.examSkipped.forEach((n:number)=>examSkipped.add(n))
+   examVisited=data.examVisited??examStep+extension.oral
    obs.forEach((_,i)=>obs[i]=new Map(data.obs[i]))
    attempts.push(...data.attempts)
    restoreFree=section===2&&data.free===true
@@ -149,7 +169,7 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
  })
  function progress(){
   return [assemblyReason&&forecasts.size===2,bases===3,answers.size===lessons.length,understood&&bases===3&&
-   obs.every((o,i)=>!!fromReadings(i,o)),gaugeCheck&&solvedGauge,examStep===5&&extension.oral===3,false,extension.answers[0],extension.answers[1]&&extension.tested,extension.answers[2]&&extension.sampled]
+   obs.every((o,i)=>!!fromReadings(i,o)),gaugeCheck&&solvedGauge,examVisited===8&&!examSkipped.size,false,extension.answers[0],extension.answers[1]&&extension.tested,extension.answers[2]&&extension.sampled]
  }
  function firstMissing(){
   const flags=progress()
@@ -176,6 +196,23 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
   el('stepText').innerText=message
   el('next').innerText=label
   bind('next',action)
+  const skip=el('skipStep')
+  const nextSection=sections[sections.indexOf(section)+1]
+  skip.hidden=free||section===6||nextSection===undefined||progress()[section]||(section===2&&answers.has(lesson))||(section===5&&examStep===5&&extension.oral===3)
+  skip.onclick=()=>{
+   if(section===2){
+    attempts.push({method:'Переход без зачёта',source:lessons[lesson].question,response:'',feedback:'Задание осталось незавершённым.',kind:'tolerance',stepIndex:lesson,outcome:'info'})
+    if(lesson<lessons.length-1){lesson++;teach()}else nav(3)
+    return
+   }
+   if(section===5){
+    const i=examStep+extension.oral
+    attempts.push({method:'Переход без зачёта',source:'Зачёт '+(i+1),response:Array.from(work.querySelectorAll('input')).map(x=>x.value).join(' / '),feedback:'Задание осталось незавершённым.',kind:'assessment',stepIndex:i,outcome:'info'})
+    advanceExam(true);return
+   }
+   attempts.push({method:'Переход без зачёта',source:parts[section],response:'',feedback:'Задание осталось незавершённым.',outcome:'info'})
+   nav(nextSection)
+  }
   menuState()
  }
  function advance(target:number){
@@ -715,14 +752,14 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
    task('Используйте условия этого вопроса.','К ответу',()=>focusAction('extraAnswer0'))
    opts.forEach((s,i)=>bind('extraAnswer'+i,()=>{
     log('Зачёт '+(6+n),q,s,i===correct?'Верно':hint,{kind:'assessment',stepIndex:5+n,outcome:i===correct?'pass':'retry'})
-    if(i===correct){extension.oral++;exam()}
+    if(i===correct)advanceExam(false)
    }))
    return
   }
   if(examStep===5){
-   work.innerHTML=stage('Зачёт получен')+'<p>Все восемь действий выполнены. В первом примере E = '+key.display+' мм. Центр сечения на границе, но без условия параллельности одного сечения недостаточно.</p>'+btn('again','Пройти заново')
-   bind('again',()=>{examStep=0;extension.oral=0;exam()})
-   task('Восемь шагов выполнены. Посмотрите, где понадобилась подсказка.','К отчёту ›',()=>nav(6))
+   work.innerHTML=stage(examSkipped.size?'Задание не зачтено':'Зачёт получен')+(examSkipped.size?'<p>Есть незавершённые этапы. Вернитесь к ним для зачёта.</p>':'<p>Все восемь действий выполнены.</p>')+'<p> В первом примере E = '+key.display+' мм. Центр сечения на границе, но без условия параллельности одного сечения недостаточно.</p>'+btn('again',examSkipped.size?'К незавершённому этапу':'Пройти заново')
+   bind('again',()=>{if(examSkipped.size)setExamQuestion(Math.min(...examSkipped));else{setExamQuestion(0);examVisited=0}exam()})
+   task(examSkipped.size?'Есть незавершённые этапы. Вернитесь к ним для зачёта.':'Восемь шагов выполнены. Посмотрите, где понадобилась подсказка.','К отчёту ›',()=>nav(6))
    return
   }
   const [q,controls,hint]=tasks[examStep]
@@ -744,7 +781,7 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
    if(!ok&&examStep===1)reason='Начните с X. Между 35,080 и 45,080 ровно 10 мм. Прибавьте к меньшему половину разности. Повторите для Y.'
    if(!ok&&examStep===2)reason=match(text('e'),key.e/2,4)?'Это радиус r. Удвойте его, чтобы сравнить результат с диаметром зоны.':'Отнимите номинал от центра. Получится 0,080 и 0,060 мм. Сумма квадратов равна 0,0100. Извлеките корень и удвойте его.'
    log('Зачёт '+(examStep+1),q,given,ok?'Верно':reason,{kind:'assessment',stepIndex:examStep,outcome:ok?'pass':'retry'})
-   if(ok){examStep++;exam();el('work').parentElement!.scrollTop=0}
+   if(ok)advanceExam(false)
    else el('response').scrollIntoView({block:'nearest'})
   }
   if(examStep<3)bind('grade',()=>check(-1))
@@ -762,7 +799,7 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
    }))+'<p>¹ Диаметр задан моделью отдельно. Вход и выход рассчитаны по центрам внутренних сечений прямого отверстия.</p><b>'+
    (invalid?'Есть выход за пределы зоны.':complete===4?'Положение всех четырёх осей в пределах допуска.':'Нет данных для вывода по всей пластине.')+
    '</b>'+extraReport(extension)+'<h3>Попытки и подсказки</h3>'+(attempts.length?table(['Операция','Условия','Ответ или отсчёты','Разбор'],attempts.map(r=>[r.method,r.source,r.response,r.feedback])):'<p>Пока нет попыток.</p>')+
-   '<p>Зачёт · '+(examStep+extension.oral)+' из 8</p></article>')
+   '<p>Зачёт · '+examPassed()+' из 8</p></article>')
   const missed=firstMissing()
   const done=missed===6
   const reviewTopics=new Set<number>()
@@ -780,7 +817,7 @@ export function startCourse(view:ReturnType<typeof viewer>|undefined,explain:(ti
   const retry=attempts.filter(r=>{const meta=attemptMeta(r);return meta.kind==='assessment'&&meta.outcome==='retry'}).length
   work.innerHTML=stage(done?'Урок пройден':'Что осталось?')+
    (done?'<p>Теперь ответим на первый вопрос. У отверстия правильного размера ось может оказаться не там, где её ждёт штифт. Для сборки важен зазор, для проверки по чертежу — вся ось внутри цилиндра допуска.</p>':'<p>Первый незавершённый раздел — '+parts[missed]+'. Вернитесь к нему кнопкой внизу. Результаты остальных разделов сохранятся.</p>')+
-   row('Подсказок в зачёте',String(retry))+row('Проверено осей',complete+' из 4')+row('Зачёт',(examStep+extension.oral)+' из 8')+
+   row('Подсказок в зачёте',String(retry))+row('Проверено осей',complete+' из 4')+row('Зачёт',examPassed()+' из 8')+
    '<p>'+(saveThisTab?(params.has('lab')?'Результаты сохраняются в журнале курса.':'Результаты сохраняются в этой вкладке.'):'Вы открыли отдельное упражнение. Сохраните отчёт перед перезагрузкой.')+' В окне печати выберите сохранение в PDF.</p>'+btn('print','Распечатать отчёт',true)
   task(done?'Сохраните отчёт или повторите нужный раздел.':'Переход по меню не заменяет выполнение задания.',done?'К началу':parts[missed]+' ›',()=>nav(done?0:missed))
   if(reviewTopics.size){
