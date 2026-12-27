@@ -1,64 +1,148 @@
 import data from './geography.json'
 import buildings from './landscapeCity.json'
+import transit from './yardSurveyTransit.json'
 import {SimplexNoise} from 'three/addons/math/SimplexNoise.js'
+import * as T from 'three'
 import type {Terrain} from './landscapeHabitat'
+import type {RidgeContact} from './ridgeContact'
+import rockUrl from './shore-kurkar.jpg'
 
-// A coarse, temporary occupancy grid keeps groves below houses and at the
-// verges of mapped roads. Four metres is smaller than one distant crown.
-function occupied(){
- const pixels=new Uint8Array(350*700)
- function rectangle(x0:number,z0:number,x1:number,z1:number){
-  const left=Math.max(0,Math.floor(-x1/4)),right=Math.min(349,Math.floor(-x0/4))
-  const top=Math.max(0,350+Math.floor(z0/4)),bottom=Math.min(699,350+Math.floor(z1/4))
-  if(right<left)return
-  for(let j=top;j<=bottom;j++)pixels.fill(1,350*j+left,350*j+right+1)
+// Dry strips beside the railway are visually important in 065/085. Keep
+// trees out of the ballast, streets and mapped houses. The result is used
+// only while instancing vegetation, not as a replacement for map geometry.
+export function exclusion(){
+ const W=1320,H=1600,grid=new Uint8Array(W*H)
+ function rectangle(x0:number,z0:number,x1:number,z1:number,value:number){
+  const l=Math.max(0,Math.floor((x0+2400)/2)),r=Math.min(W-1,Math.floor((x1+2400)/2))
+  const t=Math.max(0,Math.floor((z0+2000)/2)),b=Math.min(H-1,Math.floor((z1+2000)/2))
+  if(r<l)return
+  for(let j=t;j<=b;j++)grid.fill(value,j*W+l,j*W+r+1)
  }
  for(const row of buildings){
   const points=row[2] as number[][]
   let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity
   for(const [x,z] of points){x0=Math.min(x,x0);x1=Math.max(x,x1);z0=Math.min(z,z0);z1=Math.max(z,z1)}
-  rectangle(x0,z0,x1,z1)
+  rectangle(x0-1,z0-1,x1+1,z1+1,1)
  }
- for(const row of data.roads){
-  const pts=row[1] as number[][],width=row[0] as number
+ function trace(pts:number[][],r:number,value:number){
   for(let j=1;j<pts.length;j++){
    const [x,z]=pts[j-1],dx=pts[j][0]-x,dz=pts[j][1]-z
-   const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/4)),r=width*.43
-   for(let i=0;i<=n;i++)rectangle(x+dx*i/n-r,z+dz*i/n-r,x+dx*i/n+r,z+dz*i/n+r)
+   const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/2))
+   for(let i=0;i<=n;i++)rectangle(x+dx*i/n-r,z+dz*i/n-r,x+dx*i/n+r,z+dz*i/n+r,value)
   }
  }
- return (x:number,z:number)=>pixels[Math.floor(-x/4)+350*(350+Math.floor(z/4))]
+ for(const row of data.roads)trace(row[1] as number[][],(row[0] as number)*.52+.25,2)
+ for(const tr of transit.tracks)trace(tr,3.8,3)
+ return (x:number,z:number)=>{
+  const i=Math.floor((x+2400)/2),j=Math.floor((z+2000)/2)
+  return i<0||i>=W||j<0||j>=H?0:grid[i+W*j]
+ }
 }
 
-// The folded west face in 041/102 and 138 has dense, low belts of trees in
-// hollows between streets. Use the DEM gradient to grow those belts laterally.
-export function carmelGroves(height:Terrain,add:(x:number,z:number,y:number,h:number,tile:number,tone:number)=>void){
- const blocked=occupied()
+type Cover=(x:number,z:number,y:number,h:number,tile:number,tone:number)=>void
+/** The west slope is a mosaic of dry bench, low maquis and darker pockets
+ * of trees. Allow groves to cross the 20 m DEM rows. Stronger vegetation in
+ * concavities, exposed limestone on convex steep faces. */
+export function carmelGroves(height:Terrain,blocked:ReturnType<typeof exclusion>,add:Cover){
  let seed=62415
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
  const noise=new SimplexNoise({random})
- for(let i=0;i<1470;i++){
-  const x=-127-random()**1.38*1030,z=-1230+random()*2060
+ const smooth=T.MathUtils.smoothstep
+ for(let i=0;i<2340;i++){
+  const x=127-random()*1510,z=-1520+random()*2200
   const y=height(x,z)
-  if(y<5||y>154)continue
-  const a=height(x+14,z)-height(x-14,z),b=height(x,z+14)-height(x,z-14)
-  const orientation=Math.atan2(a,-b)+.65*random()
+  if(y<7.2||Math.hypot(x,z)<207)continue
+  const e=height(x+24,z),w=height(x-24,z),n=height(x,z+24),south=height(x,z-24)
+  const a=e-w,b=n-south
+  const hollow=T.MathUtils.clamp((e+w+n+south-4*y)/11,-1,1)
+  const orientation=Math.atan2(a,-b)+.39*(random()-.5)
   const c=Math.cos(orientation),s=Math.sin(orientation)
-  const grove=noise.noise(x*.006,z*.006)*.5+.5
-  if(grove<.18&&Math.abs(a)+Math.abs(b)<6)continue
-  const length=24+random()*91,width=9+random()*24
-  for(let j=0;j<30;j++){
+  const cover=.48+noise.noise(x*.007,z*.009)*.43+.22*hollow
+  const forest=cover>.64&&y>12
+  const length=23+random()*93,width=9+random()*29
+  const samples=8+Math.floor(smooth(cover,.16,.83)*28)
+  if(cover<.20)continue
+  for(let j=0;j<samples;j++){
    const u=(random()-.5)*length,v=(random()-.5)*width
    const X=x+c*u-s*v,Z=z+s*u+c*v
-   if(X> -120||blocked(X,Z))continue
+   if(blocked(X,Z)||Math.hypot(X,Z)<178)continue
    const floor=height(X,Z)
-   if(floor<4.2)continue
-   const tall=random()<.55
-   // The high ridge seen in 085 has a low crown line. Leave the mapped
-   // tree heights intact, taper only the supplementary shrub layer.
-   const ridge=Math.min(1,Math.max(0,(floor-76)/35))
-   const h=(tall?5.2+random()*5.8:2.4+random()*3.7)*(1-.83*ridge*ridge*(3-2*ridge))
-   add(X,Z,floor-h*.11,h,(tall?0:2)+(random()<.5?0:1),.57+.73*grove+.31*random())
+   if(floor<5.9)continue
+   const fade=smooth(floor,5.9,16)
+   const tall=random()<(forest?.47:.14)*fade
+   const ridge=smooth(floor,98,148)
+   const h=(tall?4.1+random()*6.1:1.05+random()**.7*3.8)*(.65+.35*fade)*(1-.41*ridge)
+   const tile=tall?(random()<.09?4:random()<.5?1:0):random()<.54?2:3
+   add(X,Z,floor,h,tile,.46+.42*cover+.36*random())
   }
  }
+ // The first row of streets needs shorter trees and shrub fringes below
+ // the apartment blocks. Do not align them in a continuous straight row.
+ for(const road of data.roads){
+  const width=road[0] as number,pts=road[1] as number[][]
+  if(width<4)continue
+  for(let i=1;i<pts.length;i++){
+   const [x,z]=pts[i-1],dx=pts[i][0]-x,dz=pts[i][1]-z,l=Math.hypot(dx,dz)
+   if(Math.hypot(x,z)>1370||l<.1)continue
+   for(let k=6*random();k<l;k+=8+random()*16){
+    const offset=(width*.5+3.6+random()*4)*(random()<.5?-1:1)
+    const X=x+(dx*k+dz*offset)/l,Z=z+(dz*k-dx*offset)/l
+    if(Math.hypot(X,Z)<172||blocked(X,Z))continue
+    const floor=height(X,Z)
+    if(floor<3.7)continue
+    add(X,Z,floor,3.8+random()*6,random()<.12?4:random()<.5?1:0,.65+random()*.6)
+    for(let j=0;j<4;j++){
+     const t=random()*12-6,xx=X+t*dx/l,zz=Z+t*dz/l
+     if(!blocked(xx,zz))add(xx,zz,height(xx,zz),1.62+random()*2,random()<.45?2:3,.58+random()*.53)
+    }
+   }
+  }
+ }
+}
+
+// Small sections of exposed strata behind the highway in 087/138. The
+// buried part extends below the steepest local samples. Most faces are
+// hidden in the hillside, leaving a broken crest in the exposed cuts.
+export async function ledgeRock(){
+ const map=await new T.TextureLoader().loadAsync(rockUrl)
+ map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping
+ return map
+}
+export function escarpments(height:Terrain,blocked:ReturnType<typeof exclusion>,map:T.Texture,shade:RidgeContact){
+ let state=987342
+ const rand=()=>((state=Math.imul(state,1664525)+1013904223|0)>>>0)/4294967296
+ const matrices:T.Matrix4[]=[],colors:T.Color[]=[]
+ const axis=new T.Vector3(0,1,0)
+ for(let i=0;i<1880;i++){
+  const x=-212-rand()*962,z=-1200+rand()*1784,y=height(x,z)
+  if(y<18||y>163||blocked(x,z))continue
+  const a=height(x+12,z)-height(x-12,z),b=height(x,z+12)-height(x,z-12)
+  if(Math.hypot(a,b)<6.6+rand()*4.7)continue
+  const angle=Math.atan2(a,-b)
+  const c=Math.cos(angle),s=Math.sin(angle)
+  const length=9+rand()*27
+  for(let j=0;j<7;j++){
+   const u=(rand()-.5)*length,v=(rand()-.5)*9
+   const X=x+c*u-s*v,Z=z+s*u+c*v
+   if(blocked(X,Z))continue
+   const h=.62+rand()*1.16,wide=2.1+rand()*4.6
+   const orientation=new T.Quaternion().setFromAxisAngle(axis,-angle+(rand()-.5)*.35)
+   matrices.push(new T.Matrix4().compose(new T.Vector3(X,height(X,Z)-h*.51,Z),orientation,new T.Vector3(wide,h,1.46+rand()*1.62)))
+   colors.push(new T.Color(0xd5c7ab).lerp(new T.Color(0x8e816c),rand()))
+   shade.plant(X,Z,wide,wide*.8,.34)
+  }
+ }
+ const granite=new T.DodecahedronGeometry(1,0)
+ const mat=new T.MeshStandardMaterial({map,roughness:.92,envMapIntensity:.39})
+ mat.onBeforeCompile=s=>{
+  s.vertexShader='varying vec3 strataP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n strataP=(instanceMatrix*vec4(position,1.)).xyz;')
+  s.fragmentShader='varying vec3 strataP;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+   vec3 deposit=texture2D(map,vec2(strataP.x*.22+strataP.z*.19,strataP.y*.68)).rgb;
+   float stone=dot(deposit,vec3(.29,.60,.11));
+   diffuseColor.rgb*=vec3(.148+.78*stone)*vec3(1.,1.01,1.05);`)
+ }
+ const mesh=new T.InstancedMesh(granite,mat,matrices.length)
+ mesh.name='Carmel limestone benches'
+ matrices.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,colors[i])})
+ return mesh
 }

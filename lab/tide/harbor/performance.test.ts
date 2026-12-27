@@ -1,5 +1,6 @@
 import {describe,expect,it} from 'vitest'
 import * as T from 'three'
+import {shrub} from './gardenSprigs'
 import {cacheMirror,FramePacer,shoreDetail} from './performance'
 
 describe('harbor rendering',()=>{
@@ -36,6 +37,26 @@ describe('harbor rendering',()=>{
   draw(camera.clone());draw()
   expect(reflections).toBe(6)
  })
+ it('keeps every shrub in one visible batch with matching pigment and tip positions',()=>{
+  const gardens=new T.Group(),tree=shrub(345)
+  const plant=new T.InstancedMesh(tree,new T.MeshBasicMaterial(),2)
+  const tint=new T.Color(.13,.32,.19),camera=new T.PerspectiveCamera(60)
+  plant.setColorAt(0,tint);plant.setColorAt(1,tint)
+  plant.setMatrixAt(0,new T.Matrix4().makeTranslation(0,0,-1))
+  plant.setMatrixAt(1,new T.Matrix4().makeTranslation(0,0,-50))
+  gardens.add(plant)
+  const lod=shoreDetail(new T.Group(),new T.Group(),gardens)
+  lod.update(camera,800)
+  const levels=gardens.children.filter(m=>m.visible) as T.InstancedMesh[]
+  expect(levels.map(m=>m.count)).toEqual([1,1])
+  expect(levels[1].geometry.index!.count).toBe(tree.index!.count/4)
+  expect(levels[1].geometry.getAttribute('position')).toBe(tree.getAttribute('position'))
+  expect(Math.max(...levels[1].geometry.index!.array)).toBeLessThan(tree.getAttribute('position').count)
+  camera.position.z=100;lod.update(camera,800)
+  expect(levels[0].visible).toBe(false);expect(levels[1].count).toBe(2)
+  const c=new T.Color();levels[1].getColorAt(0,c);expect(c.g).toBeCloseTo(tint.g)
+  lod.dispose()
+ })
  it('preserves every fragment and selects detail by projected size, including telescope views',()=>{
   const shore=new T.Group(),terrain=new T.Group(),g=new T.IcosahedronGeometry(1,1)
   terrain.position.set(5,0,0)
@@ -45,7 +66,7 @@ describe('harbor rendering',()=>{
    m.setColorAt(i,new T.Color().setScalar(i/90))
   }
   terrain.add(m)
-  const lod=shoreDetail(shore,terrain)
+  const lod=shoreDetail(shore,terrain,new T.Group())
   const camera=new T.PerspectiveCamera(60)
   expect(terrain.children.length).toBe(3)
   const beds=terrain.children as T.InstancedMesh[]

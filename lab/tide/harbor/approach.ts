@@ -39,11 +39,14 @@ export async function approach(){
   s.uniforms.deposition={value:weather}
   s.fragmentShader='uniform sampler2D deposition;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
    vec3 here=cameraPosition-vViewPosition*mat3(viewMatrix);
-   vec2 uvCast=vec2(here.x+.72*here.z,here.y);
+   vec3 facing=abs(normalize(cross(dFdx(here),dFdy(here))));
+   vec2 uvCast=facing.y>.63?here.xz:vec2(facing.x>.57?here.z:here.x,here.y);
+   vec3 microWear=texture2D(deposition,uvCast*.87).rgb;
+   float scaleMark=smoothstep(.62,.88,microWear.r);
    vec3 patinaWash=texture2D(deposition,uvCast*vec2(.274,.23)).rgb;
    float drips=texture2D(deposition,uvCast*vec2(.62,.068)+patinaWash.r*.047).r;
    float foot=1.-smoothstep(.0,.42,here.y-(1.73+.93*smoothstep(-41.51,-39.34,here.x))+.13*(patinaWash.g-.5));
-   diffuseColor.rgb*=.49+.47*drips+.42*patinaWash.g+.13*patinaWash.b;
+   diffuseColor.rgb*=.27+.43*drips+.34*patinaWash.g+.13*patinaWash.b+.48*microWear.b-.22*scaleMark;
    diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.52,.42),foot);
    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.61,.46,.3),smoothstep(.79,.93,drips)*patinaWash.r);`)
  }

@@ -3,11 +3,23 @@ import {createServer} from 'vite'
 import {mkdirSync,writeFileSync,openSync,writeSync,closeSync} from 'node:fs'
 const dir='build/art'
 mkdirSync(dir,{recursive:true})
-const srv=await createServer({configFile:'lab/vite.config.mjs',cacheDir:'../build/art/cache',server:{host:'127.0.0.1',port:55947,hmr:false},plugins:[{
+const srv=await createServer({configFile:'lab/vite.config.mjs',cacheDir:'../build/art/cache',server:{host:'127.0.0.1',port:55947,strictPort:false,hmr:false},plugins:[{
  name:'survey',enforce:'pre',
  transform(code,id){
   if(id.endsWith('/tide/exterior.ts'))return code.replace('  cacheMirror(water.water)',`
-   globalThis.survey={T,cam,scene,campus,palms,passage,terrain,shore,yard,nav,walkGround,paint,lighting}
+   const fixedLayers=[]
+   for(const [zone,root] of Object.entries({campus,palms,terrain,shore})){
+    root.traverseVisible(m=>{
+     if(!m.isMesh||m.material?.isShaderMaterial)return
+     let group=zone
+     for(let o=m;o;o=o.parent){
+      if(o===passage)group='passage'
+      if(o===yard)group='yard'
+     }
+     fixedLayers.push([group,m,m.geometry])
+    })
+   }
+   globalThis.survey={T,gl,fixedLayers,cam,scene,campus,palms,passage,terrain,shore,yard,nav,walkGround,paint,lighting}
    cacheMirror(water.water)`)
  }
 }]})
@@ -17,7 +29,7 @@ try{
  const page=await browser.newPage({viewport:{width:1440,height:920},reducedMotion:'reduce'})
  page.on('pageerror',e=>console.error(e))
  page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,900))})
- await page.goto('http://127.0.0.1:55947/?lang=ru#/tide/orbit/passage/day')
+ await page.goto(srv.resolvedUrls.local[0]+'?lang=ru#/tide/orbit/passage/day')
  await page.waitForSelector('#harbor-live[data-ready=true]',{timeout:90000})
  const surveyResult=await page.evaluate(()=>{
   const {nav}=window.survey
@@ -66,19 +78,8 @@ try{
   const fd=openSync(dir+'/geometry.bin','w')
   await page.exposeFunction('savePart',s=>{writeSync(fd,Buffer.from(s,'base64'))})
   const rows=await page.evaluate(async()=>{
-   const {campus,palms,passage,terrain,shore,yard}=window.survey
-   const meshes=[],rows=[]
-   for(const [label,root] of Object.entries({campus,palms,terrain,shore})){
-    root.traverseVisible(m=>{
-     if(!m.isMesh||m.material?.isShaderMaterial||m.material?.isMeshBasicMaterial&&m.isInstancedMesh)return
-     let group=label
-     for(let o=m;o;o=o.parent){
-      if(o===passage)group='passage'
-      if(o===yard)group='yard'
-     }
-     meshes.push([group,m])
-    })
-   }
+   const {fixedLayers:meshes}=window.survey
+   const rows=[]
    let offset=0,chunk=''
    function save(buf){
     const data=new Uint8Array(buf.buffer,buf.byteOffset,buf.byteLength)
@@ -86,11 +87,15 @@ try{
     for(let i=0;i<data.length;i+=16384)chunk+=String.fromCharCode(...data.subarray(i,i+16384))
     return [at,buf.length]
    }
-   for(const [group,m] of meshes){
-    const g=m.geometry,mat=m.material
+   for(const [group,m,g] of meshes){
+    const mat=m.material
     if(Array.isArray(mat)||!mat.visible||!g.attributes.position?.count)continue
     const pic=t=>t?.image?.src?.split('/').pop().split('?')[0]||''
-    const rec={group,name:m.name||m.parent.name||mat.name||group,material:mat.name,base:mat.color.toArray(),metal:mat.metalness,rough:mat.roughness,alpha:mat.opacity,texture:pic(mat.map),cutout:pic(mat.alphaMap),normal:pic(mat.normalMap),flip:mat.map?.flipY,scale:mat.map?.repeat.toArray(),world:m.matrixWorld.toArray()}
+    for(const [k,a] of Object.entries(g.attributes)){
+     if(!a.array.every(Number.isFinite))throw Error('Non-finite '+(m.name||mat.name||group)+'/'+k)
+    }
+    if(m.isInstancedMesh&&!m.instanceMatrix.array.every(Number.isFinite))throw Error('Non-finite instances '+(m.name||mat.name||group))
+    const rec={group,name:m.name||m.parent?.name||mat.name||group,material:mat.name,base:mat.color.toArray(),metal:mat.metalness,rough:mat.roughness,alpha:mat.opacity,texture:pic(mat.map),cutout:pic(mat.alphaMap),normal:pic(mat.normalMap),flip:mat.map?.flipY,scale:mat.map?.repeat.toArray(),world:m.matrixWorld.toArray()}
     for(const key of ['position','uv','color','normal']){
      const a=g.getAttribute(key)
      if(!a||key==='color'&&!mat.vertexColors)continue
@@ -100,6 +105,8 @@ try{
     }
     if(g.index)rec.faces=save(new Uint32Array(g.index.array))
     if(m.isInstancedMesh){
+     const kind=g.getAttribute('leafCell')
+     if(kind)rec.tiles=save(new Float32Array(kind.array))
      rec.transforms=save(m.instanceMatrix.array.subarray(0,m.count*16))
      if(m.instanceColor)rec.tints=save(m.instanceColor.array.subarray(0,m.count*3))
     }
@@ -112,6 +119,59 @@ try{
   closeSync(fd)
   writeFileSync(dir+'/geometry.json',JSON.stringify(rows,null,1))
   console.log('exported',rows.length)
+ }
+ // Orthographic material transfer. Export substrate only, without
+ // sky, fog, camera effects or vegetation. The DEM still travels as 3D.
+ if(process.argv.includes('--maps')){
+  const planes=[
+   ['beach',-170,-187,300,4096],
+   ['ridge',-1512,-1440,2900,2048],
+   ['yard',-84,-32,64,2048]
+  ]
+  for(const [name,x,z,side,pixels] of planes){
+   const data=await page.evaluate(([key,x,z,size,pixels])=>{
+    const {T,gl,terrain,campus,yard}=window.survey
+    const scene=new T.Scene()
+    const camera=new T.OrthographicCamera(-size/2,size/2,size/2,-size/2,.1,3000)
+    camera.up.set(0,0,-1);camera.position.set(x+size/2,1200,z+size/2)
+    camera.lookAt(x+size/2,0,z+size/2)
+    scene.background=new T.Color(0x928774)
+    const seen=new Set()
+    for(const root of key==='yard'?[campus,yard]:[terrain])root.traverse(o=>{
+     if(!o.isMesh||o.isInstancedMesh||!o.material?.isMeshStandardMaterial||seen.has(o))return
+     const label=o.name+' '+o.material.name
+     if(key==='yard'?!/IOLR \/ yard|Washed aggregate|Yard · (asphalt|soil|paving)|Root bed|Terracotta inlay/.test(label):!o.geometry.getAttribute('bank'))return
+     seen.add(o)
+     const original=o.material
+     const m=new T.MeshStandardMaterial()
+     for(const k of ['map','normalMap','roughnessMap','bumpMap','color','side','vertexColors','normalScale'])m[k]=original[k]
+     const mesh=new T.Mesh(o.geometry,m)
+     mesh.matrixAutoUpdate=false;mesh.matrix.copy(o.matrixWorld)
+     m.toneMapped=false;m.fog=false
+     m.customProgramCacheKey=()=>original.customProgramCacheKey()+'/substrate-'+key
+     m.onBeforeCompile=(shader,renderer)=>{
+      original.onBeforeCompile(shader,renderer)
+      shader.fragmentShader=shader.fragmentShader
+       .replace(/float cameraRange\s*=\s*[^;]*;/,'float cameraRange=0.;')
+       .replace(/float photoDistance\s*=\s*[^;]*;/,'float photoDistance='+(key==='ridge'?'1.':'0.')+';')
+       .replace('#include <opaque_fragment>','gl_FragColor=vec4(diffuseColor.rgb,1.);')
+     }
+     scene.add(mesh)
+    })
+    if(!scene.children.length)throw Error('No transfer surface: '+key)
+    const saved=gl.getSize(new T.Vector2()),dpr=gl.getPixelRatio()
+    gl.setPixelRatio(1);gl.setSize(pixels,pixels,false)
+    gl.render(scene,camera)
+    const url=gl.domElement.toDataURL('image/jpeg',.96)
+    gl.setPixelRatio(dpr);gl.setSize(saved.x,saved.y,false)
+    scene.children.forEach(m=>m.material.dispose())
+    return url.split(',')[1]
+   },[name,x,z,side,pixels])
+   if(!data)throw Error('Missing map '+name)
+   writeFileSync(dir+'/surface-'+name+'.jpg',Buffer.from(data,'base64'))
+   console.log(name,pixels)
+  }
+  writeFileSync(dir+'/surfaces.json',JSON.stringify(planes))
  }
  const canvas=page.locator('#harbor-live canvas').first()
  for(const key of process.argv.slice(2).filter(a=>!a.startsWith('--'))){

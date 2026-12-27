@@ -145,7 +145,7 @@ export async function parkedCars(deck:number,lane:number){
     vec2 axleD=abs(wheel.zw-wheel.xx);
     float contactD=length(vec2(min(axleD.x,axleD.y),abs(wheel.y)-.787));
     float shadow=.70*falloff+.29*(1.-smoothstep(.065,.32,contactD));
-    gl_FragColor=vec4(.035,.03,.026,shadow);
+    gl_FragColor=vec4(.005,.004,.003,shadow);
    }`})
  groundShadow.forceSinglePass=true
  const contactMesh=new T.InstancedMesh(contact,groundShadow,contacts.length)

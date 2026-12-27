@@ -37,3 +37,12 @@ for row in range(4):
     a[cy-12:cy+12,cx-12:cx+12]*=1-.32*np.exp(-r*r*.12)
 rgb=a[:,:,None]*np.array([190,195,196])-oxide[:,:,None]*np.array([124,96,52])
 cv.imwrite(str(dest/'shutter.jpg'),np.uint8(np.clip(rgb,15,248)),[cv.IMWRITE_JPEG_QUALITY,94])
+# High frequency shell signal for Cycles. Remove low-frequency illumination
+# already carried by the landscape albedo and keep the original scan scale.
+def tile(file):
+ a=cv.imread(str(p/file));h,w=a.shape[:2]
+ return a[h//64:31*h//64,w//64:31*w//64]
+grain=cv.cvtColor(tile('beach-colour.webp'),cv.COLOR_BGR2GRAY).astype('f')
+detail=grain-cv.GaussianBlur(grain,(0,0),9)
+cv.imwrite(str(dest/'shell-grain.png'),np.uint8(np.clip(128+detail*2.3,14,242)))
+cv.imwrite(str(dest/'shell-height.png'),tile('beach-relief.jpg'))

@@ -39,8 +39,8 @@ export class FramePacer{
 
 /** Water normally renders the entire scene a second time on every frame.
  * Cache only the planar mirror, never the animated water surface itself.
- * Static surroundings change slowly with the wind. Refresh immediately for
- * a new pose, zoom, light, photo camera or sky. */
+ * The planar projection reuses the last reflected image for small inland
+ * translations. Always refresh when turning, zooming or changing sky. */
 export function cacheMirror(water:T.Mesh){
  const render=water.onBeforeRender
  let updated=-Infinity,sky:T.Scene['background'],lastCamera:T.Camera|undefined
@@ -48,18 +48,89 @@ export function cacheMirror(water:T.Mesh){
  water.renderOrder=1 // opaque shell and ledges can reject hidden fragments first
  water.onBeforeRender=function(renderer,scene,camera,...rest){
   const now=performance.now()
-  if(lastCamera===camera&&sky===scene.background&&now-updated<110&&
-   view.equals(camera.matrixWorld)&&projection.equals(camera.projectionMatrix))return
+  if(lastCamera===camera&&sky===scene.background&&now-updated<110&&projection.equals(camera.projectionMatrix)){
+   if(view.equals(camera.matrixWorld))return
+   const a=view.elements,b=camera.matrixWorld.elements
+   const inland=b[12]<-10||b[12]<9&&b[14]<-26
+   if(inland&&a[8]===b[8]&&a[9]===b[9]&&a[10]===b[10]&&
+    Math.abs(a[13]-b[13])<.02&&Math.hypot(a[12]-b[12],a[14]-b[14])<.16)return
+  }
   render.call(this,renderer,scene,camera,...rest)
   view.copy(camera.matrixWorld);projection.copy(camera.projectionMatrix)
   lastCamera=camera;sky=scene.background;updated=now
  }
 }
 
+/** Partition a few hundred garden plants by their actual projected radius.
+ * Colours and positions remain tied to the original instances. Shadow and
+ * navigation meshes are computed before this display-only pass. */
+function plantingDetail(gardens:T.Group,terrain:T.Object3D){
+ const plants:T.InstancedMesh[]=[]
+ gardens.traverse(o=>{
+  if(o instanceof T.InstancedMesh&&o.geometry.userData.silhouette)plants.push(o)
+  if(o instanceof T.InstancedMesh&&o.name==='Coastal grass')o.layers.set(3)
+ })
+ terrain.traverse(o=>{
+  if(o instanceof T.Mesh&&/^(Dry seed heads|Dry grass|Salt shrub shoots|Berm grass and sage|Broken shell and dry wrack)$/.test(o.name))
+   o.layers.set(3)
+ })
+ const matrix=new T.Matrix4(),tint=new T.Color()
+ const batches=plants.map(source=>{
+  const fine=source.geometry
+  const coarse=new T.BufferGeometry()
+  for(const name of Object.keys(fine.attributes))coarse.setAttribute(name,fine.attributes[name])
+  coarse.setIndex(fine.userData.silhouette)
+  delete fine.userData.silhouette
+  fine.computeBoundingSphere()
+  const bounds:T.Sphere[]=[]
+  for(let i=0;i<source.count;i++){
+   source.getMatrixAt(i,matrix)
+   bounds.push(fine.boundingSphere!.clone().applyMatrix4(matrix).applyMatrix4(source.matrixWorld))
+  }
+  const levels=[fine,coarse].map((g,i)=>{
+   const batch=new T.InstancedMesh(g,source.material,source.count)
+   batch.castShadow=source.castShadow;batch.receiveShadow=source.receiveShadow
+   batch.name=source.name+(i?' · outer':' · inner')
+   batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
+   batch.setColorAt(0,tint);batch.instanceColor!.setUsage(T.DynamicDrawUsage)
+   source.computeBoundingSphere();batch.boundingSphere=source.boundingSphere!.clone()
+   source.parent!.add(batch)
+   return batch
+  })
+  source.visible=false
+  return {source,levels,bounds,previous:new Int8Array(source.count).fill(-1)}
+ })
+ return (camera:T.PerspectiveCamera,focal:number)=>{
+  // Reflections use layer 0. Retain shrubs and tall crowns there. Blades,
+  // shell fragments and shadowed litter resolve only in the main image.
+  camera.layers.enable(3)
+  for(const {source,levels,bounds,previous} of batches){
+   let dirty=false
+   for(let i=0;i<bounds.length;i++){
+    const px=bounds[i].radius*focal/Math.max(.01,camera.position.distanceTo(bounds[i].center))
+    const next=px>(previous[i]===0?54:62)?0:1
+    if(previous[i]!==next){dirty=true;previous[i]=next}
+   }
+   if(!dirty)continue
+   for(const mesh of levels)mesh.count=0
+   for(let i=0;i<previous.length;i++){
+    const mesh=levels[previous[i]]
+    source.getMatrixAt(i,matrix);source.getColorAt(i,tint)
+    mesh.setMatrixAt(mesh.count,matrix);mesh.setColorAt(mesh.count++,tint)
+   }
+   for(const mesh of levels){
+    mesh.visible=mesh.count>0
+    mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor!.needsUpdate=true
+   }
+  }
+ }
+}
+
 /** Split coast-wide instance batches into contiguous tiles. The renderer
  * tests each sphere against both eye and mirror frusta automatically.
  * Keep the collision index and static shadow casters unchanged. */
-export function shoreDetail(shore:T.Object3D,terrain:T.Object3D){
+export function shoreDetail(shore:T.Object3D,terrain:T.Object3D,gardens:T.Group){
+ const planting=plantingDetail(gardens,terrain)
  const beds:T.InstancedMesh[]=[]
  for(const root of [shore,terrain])root.traverseVisible(o=>{
   if(o instanceof T.InstancedMesh&&o.geometry instanceof T.IcosahedronGeometry&&
@@ -100,6 +171,7 @@ export function shoreDetail(shore:T.Object3D,terrain:T.Object3D){
  return {
   update(camera:T.PerspectiveCamera,height:number){
    const focal=height*camera.projectionMatrix.elements[5]*.5
+   planting(camera,focal)
    for(const {mesh,bounds,diameter,detail} of rocks){
     const px=diameter*focal/Math.max(.01,bounds.distanceToPoint(camera.position))
     mesh.visible=px>.65

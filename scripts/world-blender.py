@@ -4,6 +4,8 @@ from pathlib import Path
 from mathutils import Matrix,Vector
 from mathutils.bvhtree import BVHTree
 root=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(root/'scripts'))
+from world_botany import plant_points
 out=root/'build/art'
 lib=root/'lab/tide/harbor'
 log=(out/'cycles.log').open('w',encoding='utf8')
@@ -48,6 +50,22 @@ def bake():
    roof=bvh.ray_cast(hit,(0,1,0),23)[3]
    xyz[j,i]=(int(255*min(1,occ/12)),224 if roof is not None else 0,max(1,min(255,round((hit.y+.25)*72))))
   if j%100==0:say('baked row',j)
+ # A porous canopy cuts only a fraction of the sky. Bin the leaf
+ # anchors in the same grid as the BVH for a soft basal shadow.
+ plants=np.zeros((h,w),dtype='f')
+ for row in rows:
+  if 'transforms' not in row or not row.get('cutout') or row['group'] not in ['palms','yard','campus']:continue
+  sites=world(row)@read(row,'transforms',16).reshape(-1,4,4).transpose(0,2,1)
+  for mat in sites:
+   x0,z0=(mat[0,3]+78)*8,(mat[2,3]+36)*8
+   if not (0<=x0<w and 0<=z0<h):continue
+   grid_z,grid_x=np.ogrid[:h,:w]
+   a,b=int(z0),int(x0)
+   i,j=slice(max(0,a-10),a+11),slice(max(0,b-10),b+11)
+   kernel=np.exp(-.065*((grid_z[i]-z0)**2+(grid_x[:,j]-x0)**2))
+   plants[i,j]+=kernel
+ strength=1-np.exp(-.43*plants)
+ xyz[:,:,0]=255-(255-xyz[:,:,0].astype('f'))*(1-.44*strength)
  def chunk(t,data):return struct.pack('>I',len(data))+t+data+struct.pack('>I',zlib.crc32(t+data))
  data=b''.join(bytes(1)+row.tobytes() for row in xyz)
  png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(data,9))+chunk(b'IEND',b'')
@@ -74,9 +92,9 @@ def material(r):
  glass=any(n in name.lower() for n in ['glass','window','glazing','inland pane'])
  if name=='Entrance · sheltered light':
   bsval('Emission Color',(1,.73,.43,1));bsval('Emission Strength',3.9)
- if tex in ['shrub_02.jpg','shrub_03.jpg','grass_bermuda_01.jpg']:
+ if r.get('cutout') and (lib/r['cutout']).is_file():
   opacity=make('TexImage',-490,-995)
-  opacity.image=bpy.data.images.load(str(lib/(tex[:-4]+'-cut.png')),check_existing=True)
+  opacity.image=bpy.data.images.load(str(lib/r['cutout']),check_existing=True)
   opacity.image.colorspace_settings.name='Non-Color'
   threshold=make('Math',-170,-940);threshold.operation='GREATER_THAN';threshold.inputs[1].default_value=.36
   link(opacity.outputs[0],threshold.inputs[0]);link(threshold.outputs[0],bs.inputs['Alpha'])
@@ -100,6 +118,11 @@ def material(r):
  P=geo.outputs['Position']
  if tex and (lib/tex).is_file() and 'uvData' in r:
   im=make('TexImage',-1110,120);im.image=bpy.data.images.load(str(lib/tex),check_existing=True)
+  if tex=='foliage.png':
+   mask=make('Math',-560,-970);mask.operation='GREATER_THAN'
+   mask.inputs[1].default_value=.29
+   link(im.outputs['Alpha'],mask.inputs[0])
+   link(mask.outputs[0],bs.inputs['Alpha'])
   if name=='Washed aggregate':base=(1.31,1.18,.935,1)
   if name=='IOLR / yard':base=(.42,.39,.34,1)
   elif tex=='landscapeGround.jpg':base=mix((.34,.295,.215,1),im.outputs[0],.57,'MULTIPLY',-550,310)
@@ -107,7 +130,7 @@ def material(r):
  def noise(scale,x,y):
   noise=make('TexNoise',x,y);noise.inputs['Scale'].default_value=scale;noise.inputs['Detail'].default_value=4.5
   link(P,noise.inputs['Vector']);return noise.outputs[0]
- if not glass and r.get('metal',0)<.4 and not name.endswith('_Paint') and not name.startswith('Hedge') and name!='Bermuda grass':
+ if 'tiles' not in r and not r.get('cutout') and not glass and r.get('metal',0)<.4 and not name.endswith('_Paint') and not name.startswith('Hedge') and name!='Bermuda grass':
   fine=noise(96,-980,-680)
   macro=noise(1.17,-980,-310)
   stains=make('ValToRGB',-720,-310)
@@ -181,9 +204,108 @@ def material(r):
   link(inside(0),aperture.inputs[0]);link(inside(1),aperture.inputs[1])
   inner=mix(base,(.075,.093,.117,1),.45,'MIX',360,870)
   link(aperture.outputs[0],inner.node.inputs[0]);base=inner
+ # The projected maps transfer the site's albedo from the interactive
+ # renderer, not its illumination. RGB is decoded from sRGB by Blender.
+ earth=tex=='landscapeGround.jpg'
+ paving=name in ['IOLR / yard','Washed aggregate','Yard · asphalt','Yard · paving','Root bed','Yard · soil','Terracotta inlay']
+ if (paving or earth) and (out/'surfaces.json').exists():
+  for number,(key,u,v,size,_) in enumerate(reversed(json.loads((out/'surfaces.json').read_text()))):
+   if (key=='yard')!=paving:continue
+   if not (out/f'surface-{key}.jpg').exists():raise FileNotFoundError(key)
+   proj=make('VectorMath',-1520,2040+360*number);proj.operation='MULTIPLY_ADD'
+   proj.inputs[1].default_value=(1/size,1/size,0)
+   proj.inputs[2].default_value=(-u/size,1+v/size,0)
+   link(P,proj.inputs[0])
+   plate=make('TexImage',-1230,2040+360*number);plate.extension='CLIP'
+   plate.image=bpy.data.images.load(str(out/f'surface-{key}.jpg'),check_existing=True)
+   link(proj.outputs[0],plate.inputs['Vector'])
+   merged=mix(base,plate.outputs[0],1,'MIX',-325,2040+360*number)
+   link(plate.outputs['Alpha'],merged.node.inputs[0]);base=merged
+  if earth:
+   # Reintroduce sand grain below the area represented by a plate pixel.
+   # One copy in metres and a second, rotated frequency break up repeats.
+   for j,(factor,angle) in enumerate([(.354,0),(.703,1.17)]):
+    uv=make('VectorRotate',-1710,3820+440*j);uv.rotation_type='Z_AXIS'
+    uv.inputs['Angle'].default_value=angle
+    link(P,uv.inputs['Vector'])
+    scale=make('VectorMath',-1390,3820+440*j);scale.operation='SCALE'
+    scale.inputs['Scale'].default_value=factor;link(uv.outputs[0],scale.inputs[0])
+    grain=make('TexImage',-1140,3820+440*j)
+    grain.image=bpy.data.images.load(str(out/'shell-grain.png'),check_existing=True)
+    grain.image.colorspace_settings.name='Non-Color';link(scale.outputs[0],grain.inputs[0])
+    base=mix(base,grain.outputs[0],.66-j*.25,'OVERLAY',-290,3820+440*j)
+   height=make('SeparateXYZ',-1180,4670);link(P,height.inputs[0])
+   edge=make('MapRange',-850,4670)
+   edge.inputs['From Min'].default_value=.015;edge.inputs['From Max'].default_value=.47
+   edge.inputs['To Min'].default_value=1;edge.inputs['To Max'].default_value=0
+   link(height.outputs[2],edge.inputs['Value'])
+   dark=mix(base,(.46,.52,.56,1),1,'MULTIPLY',-390,4670)
+   link(edge.outputs[0],dark.node.inputs[0]);base=dark
+   texture=make('TexImage',-1000,3420)
+   texture.image=bpy.data.images.load(str(out/'shell-height.png'),check_existing=True)
+   texture.image.colorspace_settings.name='Non-Color'
+   scale=make('VectorMath',-1320,3420);scale.operation='MULTIPLY'
+   scale.inputs[1].default_value=(.354,.354,0);link(P,scale.inputs[0]);link(scale.outputs[0],texture.inputs[0])
+   power=make('SeparateColor',-745,3420)
+   link(texture.outputs[0],power.inputs[0])
+   variation=make('Bump',-340,3420)
+   variation.inputs['Distance'].default_value=.012
+   variation.inputs['Strength'].default_value=.62
+   link(power.outputs[2],variation.inputs['Height'])
+   link(variation.outputs['Normal'],bs.inputs['Normal'])
  if isinstance(base,tuple):bsval('Base Color',base)
  else:link(base,bs.inputs['Base Color'])
  return m
+
+def linked_cover(r):
+ """Collapse the cheap instanced layers into one array per atlas, preserving
+ every anchored transform and UV variant. Big meshes stay editable instances."""
+ transforms=read(r,'transforms',16).reshape(-1,4,4).transpose(0,2,1)
+ positions=read(r,'positionData')
+ count=len(positions)
+ # Screen-space vegetation is independent of the azimuth of the viewer.
+ # Retain real positions, use the same crossed sprays and per-instance tiles.
+ limit=520
+ mats=world(r)@transforms
+ keep=np.isfinite(mats).all(axis=(1,2)) & (np.linalg.norm(mats[:,:3,3],axis=1)<limit)
+ mats=mats[keep]
+ if not len(mats):return None
+ vertices=(positions@mats[:,:3,:3].transpose(0,2,1))+mats[:,None,:3,3]
+ tri=faces(r)[None,:,:]+count*np.arange(len(mats),dtype='i')[:,None,None]
+ color=np.ones((len(mats),count,3),dtype='f')
+ if 'colorData' in r:color*=read(r,'colorData')
+ if 'tints' in r:color*=read(r,'tints')[keep,None,:]
+ coords=None
+ if 'uvData' in r:
+  coords=np.tile(read(r,'uvData',2)[None,:,:],(len(mats),1,1))
+ norm=None
+ if 'normalData' in r and count<=300:
+  basis=mats[:,:3,:3]
+  norm=read(r,'normalData')@np.linalg.pinv(basis)
+  norm/=np.maximum(1e-6,np.linalg.norm(norm,axis=-1,keepdims=True))
+ return (vertices.reshape(-1,3),tri.astype('i').reshape(-1),color.reshape(-1,3),None if coords is None else coords.reshape(-1,2),None if norm is None else norm.reshape(-1,3))
+
+def marine_air():
+ # Aerial perspective for primary rays only, with no extra volume bounces.
+ for m in bpy.data.materials:
+  if not m.use_nodes:continue
+  nt=m.node_tree
+  output=nt.nodes.get('Material Output')
+  if not output or not output.inputs['Surface'].links:continue
+  start=output.inputs['Surface'].links[0].from_socket
+  def node(name,x,y):
+   o=nt.nodes.new('ShaderNode'+name);o.location=(x,y);return o
+  path=node('LightPath',380,-1380)
+  air=node('MapRange',640,-1220)
+  air.inputs['From Min'].default_value=36;air.inputs['From Max'].default_value=1620
+  air.inputs['To Max'].default_value=.72
+  nt.links.new(path.outputs['Ray Length'],air.inputs['Value'])
+  eye=node('Math',870,-985);eye.operation='MULTIPLY'
+  nt.links.new(path.outputs['Is Camera Ray'],eye.inputs[0]);nt.links.new(air.outputs[0],eye.inputs[1])
+  sky=node('Emission',870,-630);sky.inputs[0].default_value=(.385,.439,.49,1)
+  mix=node('MixShader',1100,-10);output.location=(1340,-10)
+  nt.links.new(eye.outputs[0],mix.inputs[0]);nt.links.new(start,mix.inputs[1]);nt.links.new(sky.outputs[0],mix.inputs[2])
+  nt.links.new(mix.outputs[0],output.inputs['Surface'])
 
 def build():
  bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -191,7 +313,7 @@ def build():
  s.render.engine='CYCLES'
  s.unit_settings.system='METRIC'
  s.cycles.use_denoising=True
- s.cycles.max_bounces=6;s.cycles.sample_clamp_indirect=4
+ s.cycles.transparent_max_bounces=42;s.cycles.max_bounces=6;s.cycles.sample_clamp_indirect=4
  s.render.resolution_percentage=100
  s.render.resolution_x=1920;s.render.resolution_y=1080;s.cycles.samples=32
  s.view_settings.exposure=.17;s.view_settings.view_transform='AgX'
@@ -204,10 +326,22 @@ def build():
  groups={}
  for k in ['campus','yard','passage','terrain','palms','shore','sea','cameras']:
   groups[k]=bpy.data.collections.new(k.title());s.collection.children.link(groups[k])
+ plant_points(groups['terrain'],rows,read,world,say)
  basis=Matrix.Rotation(math.pi/2,4,'X')
  for i,r in enumerate(rows):
+  if 'tiles' in r or r['name'] in ('Dry grass','Salt shrub shoots'):continue
   verts=read(r,'positionData')
   ix=faces(r).reshape(-1)
+  combined=None
+  if 'transforms' in r and len(verts)<=650 and r['transforms'][1]>=16*24:
+   combined=linked_cover(r)
+   if combined is None:continue
+   verts,ix,instanceColors,instanceUV,instanceNormals=combined
+   r={**r,'colorData':True}
+   r.pop('tints',None)
+   r.pop('transforms',None)
+   r['world']=np.eye(4).ravel().tolist()
+  if not np.isfinite(verts).all():raise ValueError('Non-finite vertex in '+r['name'])
   if not len(ix) or r['name'].startswith('Shingle_and_'):continue
   name=r['name']
   if name==r['group']:name=r['material'] or r['texture'] or name
@@ -217,16 +351,19 @@ def build():
   mesh.polygons.add(len(ix)//3);mesh.polygons.foreach_set('loop_start',np.arange(0,len(ix),3,dtype='i'))
   mesh.update(calc_edges=True)
   if 'uvData' in r:
-   uv=read(r,'uvData',2)[ix].copy()
+   uv=(instanceUV if combined is not None else read(r,'uvData',2))[ix].copy()
    if r.get('flip')==False:uv[:,1]=1-uv[:,1]
    uv*=r.get('scale',[1,1])
    if r['material']=='IOLR / yard':uv=verts[ix][:,[0,2]]*.54
    layer=mesh.uv_layers.new();layer.data.foreach_set('uv',uv.flatten())
   if 'colorData' in r:
-   color=np.ones((len(verts),4),dtype='f');color[:,:3]=read(r,'colorData')
+   color=np.ones((len(verts),4),dtype='f');color[:,:3]=instanceColors if combined is not None else read(r,'colorData')
    attr=mesh.color_attributes.new(name='Pigment',domain='POINT',type='FLOAT_COLOR')
    attr.data.foreach_set('color',color.flatten())
-  if 'normalData' in r and len(verts)<80000:
+  if combined is not None and instanceNormals is not None:
+   mesh.polygons.foreach_set('use_smooth',np.ones(len(ix)//3,dtype='?'))
+   if len(verts)<500000:mesh.normals_split_custom_set_from_vertices(instanceNormals.tolist())
+  elif combined is None and 'normalData' in r and len(verts)<80000:
    mesh.polygons.foreach_set('use_smooth',np.ones(len(ix)//3,dtype='?'))
    mesh.normals_split_custom_set_from_vertices(read(r,'normalData').tolist())
   mesh.materials.append(material(r))
@@ -241,39 +378,8 @@ def build():
    if r['group'] in ['yard','campus'] and len(verts)<1800 and not 'transforms' in r and len(verts)>70 and 'glass' not in name.lower():
     bevel=o.modifiers.new('Edge catchlight','BEVEL');bevel.width=.009;bevel.segments=2;bevel.limit_method='ANGLE';bevel.angle_limit=.78
   if i%30==0:say(i,name,len(verts))
- # Distant game billboards would collapse edge-on in an offline render.
- # Reuse the real crown anchors on the terrain with small 3D canopies.
- import random
- from mathutils.kdtree import KDTree
- from mathutils import Euler
- import bmesh
- dem=next(r for r in rows if r['texture']=='landscapeGround.jpg')
- verts=read(dem,'positionData')
- lookup=KDTree(len(verts))
- for idx,(x,y,z) in enumerate(verts):lookup.insert((x,z,0),idx)
- lookup.balance()
- seed=random.Random(842)
- trees=[]
- for i in range(5):
-  bm=bmesh.new()
-  for j in range(8):
-   ctr=Vector((seed.uniform(-.37,.37),seed.uniform(-.35,.35),seed.uniform(.32,.79)))
-   bmesh.ops.create_icosphere(bm,subdivisions=2,radius=seed.uniform(.23,.38),matrix=Matrix.Translation(ctr))
-  for v in bm.verts:v.co*=seed.uniform(.84,1.08)
-  mesh=bpy.data.meshes.new('Coastal maquis')
-  bm.to_mesh(mesh);bm.free()
-  mesh.materials.append(material(dict(name='Carmel vegetation',material='',group='terrain',base=(.05+i*.014,.073+i*.015,.032+i*.009),texture='')))
-  trees.append(mesh)
- anchors=json.loads((lib/'landscapePlants.json').read_text('utf8'))['crowns']
- for _ in range(840):anchors.append([seed.uniform(-570,-177),seed.uniform(-390,330),seed.uniform(2,5),2])
- for x,z,h,t in anchors:
-  if math.hypot(x,z)>760 or math.hypot(x,z)<88:continue
-  _,j,_=lookup.find((x,z,0))
-  y=verts[j,1]
-  if y<.9:continue
-  loc=basis@Matrix(world(dem).tolist())@Vector((x,float(y)-.45,z))
-  o=bpy.data.objects.new('Carmel shrub',seed.choice(trees));groups['terrain'].objects.link(o)
-  o.location=loc;o.scale=(h*1.3,h*1.32,h);o.rotation_euler[2]=seed.random()*6.28
+ # The mapped ridge, contact areas and standing grass come from the same
+ # instance transforms as the browser. No second distribution is added here.
  # The optical simulation is renderer-specific. A multi-scale swell in Cycles
  # shares the sea datum and the real 3D intertidal shelf with the browser.
  v=np.sinh(np.linspace(-3.95,3.95,630))*36
@@ -301,6 +407,32 @@ def build():
  foam.color_ramp.elements[0].position=.647;foam.color_ramp.elements[0].color=(.022,.085,.098,1)
  foam.color_ramp.elements[1].position=.83;foam.color_ramp.elements[1].color=(.62,.685,.68,1)
  nt.links.new(noise.outputs[0],foam.inputs[0]);nt.links.new(foam.outputs[0],bs.inputs['Base Color'])
+ # Site-metric shore break derived from the live bank and reef contours.
+ uv=nt.nodes.new('ShaderNodeVectorMath');uv.operation='MULTIPLY_ADD';uv.location=(-1180,-570)
+ uv.inputs[1].default_value=(1/128,1/256,0);uv.inputs[2].default_value=(24/128,112/256,0)
+ nt.links.new(geo.outputs['Position'],uv.inputs[0])
+ water=nt.nodes.new('ShaderNodeTexImage');water.location=(-974,-570)
+ water.image=bpy.data.images.load(str(out/'surf.png'),check_existing=True)
+ water.image.colorspace_settings.name='Non-Color';water.extension='CLIP'
+ nt.links.new(uv.outputs[0],water.inputs[0])
+ channels=nt.nodes.new('ShaderNodeSeparateColor');channels.location=(-667,-680)
+ nt.links.new(water.outputs[0],channels.inputs[0])
+ def tint(source,color,channel,x):
+  mix=nt.nodes.new('ShaderNodeMixRGB');mix.location=(x,-650)
+  nt.links.new(channels.outputs[channel],mix.inputs[0]);nt.links.new(source,mix.inputs[1])
+  mix.inputs[2].default_value=color
+  return mix.outputs[0]
+ clear=tint(foam.outputs[0],(.067,.176,.153,1),1,-90)
+ crest=tint(clear,(.78,.836,.81,1),0,130)
+ nt.links.new(crest,bs.inputs['Base Color'])
+ def remap(key,a,b,channel,y):
+  r=nt.nodes.new('ShaderNodeMapRange');r.location=(140,y)
+  r.inputs['To Min'].default_value=a;r.inputs['To Max'].default_value=b
+  nt.links.new(channels.outputs[channel],r.inputs['Value'])
+  nt.links.new(r.outputs[0],bs.inputs[key])
+ remap('Roughness',.073,.53,0,-915)
+ remap('Transmission Weight',.12,.48,2,-1280)
+ bs.location=(450,120);nt.nodes.get('Material Output').location=(780,120)
  mesh.materials.append(m)
  sun=bpy.data.lights.new('Cloud break','SUN');sun.energy=1.31;sun.angle=.25;sun.color=(1,.963,.92)
  ob=bpy.data.objects.new('Cloud break',sun);groups['sea'].objects.link(ob)
@@ -321,11 +453,15 @@ def build():
  camera('04 Underneath',(12.08,2,-5.8),(13,1.7,-13),63)
  camera('05 Steps',(-44,3.41,-8.46),(-24,5.2,-8.46),58)
  camera('07 Delivery lane',(-63,3.26,7.7),(-20,7.8,9.4),47)
+ camera('09 Strand',(25.7,2.56,-64),(13,2.8,-5),48)
+ camera('10 Shoal',(26,2.1,-74),(23,-.55,-63),54)
+ camera('11 Garden',(-50.6,3.41,-8.26),(-56.9,1.05,-5.1),52)
  camera('08 Arrival',(-68,3.30,-6.87),(-24,7.8,-5.3),47)
  camera('06 Court return',(-38,3.34,-13),(-22,5,-8),55)
+ marine_air()
  bpy.context.view_layer.update()
  credits=bpy.data.texts.new('Sources and licences')
- for path in [lib/'CREDITS.md',root/'docs/WORLD-VEHICLES-RU.md',root/'docs/WORLD-FABRIC-RU.md',lib/'shore-credits.md',lib/'landscapeSources.md']:
+ for path in [lib/'CREDITS.md',root/'docs/WORLD-VEHICLES-RU.md',root/'docs/WORLD-FABRIC-RU.md',root/'docs/WORLD-BEACH-RU.md',root/'docs/WORLD-GARDEN-RU.md',root/'docs/WORLD-RIDGE-RU.md',root/'docs/WORLD-NATURE-RU.md',lib/'shore-credits.md',lib/'landscapeSources.md']:
   credits.write(path.read_text(encoding='utf8')+'\n\n')
  bpy.ops.file.pack_all()
  say('objects',len(bpy.data.objects),'faces',sum(len(m.polygons) for m in bpy.data.meshes))
@@ -338,9 +474,12 @@ def build():
    d.use=d.type=='OPTIX';say(d.name,d.type,d.use)
   if any(d.use for d in prefs.devices):s.cycles.device='GPU'
   s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=95
-  s.render.resolution_percentage=100;s.cycles.samples=32
+  s.render.resolution_percentage=100;s.cycles.samples=28
   bpy.app.handlers.render_stats.append(lambda *a:say(str(a)[:100]))
-  for cam in ['01 Court','04 Underneath','piers','05 Steps','rear','03 Parking','aerial','07 Delivery lane','08 Arrival']:
+  for cam in ['09 Strand','11 Garden','10 Shoal','01 Court','04 Underneath','piers','05 Steps','rear','03 Parking','aerial','07 Delivery lane','08 Arrival']:
+   if '--study' in sys.argv:
+    if cam not in ['09 Strand','11 Garden','01 Court']:continue
+    s.render.resolution_percentage=50;s.cycles.samples=6
    say('render',cam)
    s.camera=bpy.data.objects[cam];s.render.filepath=str(out/(cam+'.jpg'))
    bpy.ops.render.render(write_still=True)

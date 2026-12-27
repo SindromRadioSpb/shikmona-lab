@@ -40,7 +40,7 @@ export function coastalTransit(ground:(x:number,z:number)=>number){
     for(const [f,s] of [[t,-2.14],[t,2.14],[u,2.14],[t,-2.14],[u,2.14],[u,-2.14]]){
      const p=at(f,s,.115);ballast.push(p.x,p.y,p.z);ballastUV.push(run+length*f,s)
     }
-    for(const s of [-.725,.725])beam('rail',0x827d73,.61,at(t,s,.19),at(u,s,.19),.081,.11)
+    for(const s of [-.725,.725])beam('rail',0x675a4e,.42,at(t,s,.19),at(u,s,.19),.081,.11)
    }
    if(trackIndex===0){
     for(let along=Math.ceil(run/53)*53;along<run+length;along+=53){
@@ -53,7 +53,7 @@ export function coastalTransit(ground:(x:number,z:number)=>number){
   trackIndex++
  }
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(ballast,3));geo.setAttribute('uv',new T.Float32BufferAttribute(ballastUV,2));geo.computeVertexNormals()
- const stone=new T.MeshStandardMaterial({color:0x898176,roughness:.95,side:T.DoubleSide})
+ const stone=new T.MeshStandardMaterial({color:0x605b52,roughness:.95,side:T.DoubleSide})
  stone.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec2 track;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntrack=uv;')
   shader.fragmentShader='varying vec2 track;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -61,7 +61,7 @@ export function coastalTransit(ground:(x:number,z:number)=>number){
    float edge=clamp(fwidth(track.x/.63),.016,.65);
    float ties=(1.-smoothstep(.13,.17+edge,abs(fract(track.x/.63)-.5)))*(1.-smoothstep(1.23,1.28,abs(track.y)));
    diffuseColor.rgb*=.72+.41*noise;
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.15,.135,.119),ties*.88);`)
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.063,.056,.047),ties*.76);`)
  }
  group.add(new T.Mesh(geo,stone))
  const [landSteps,crossing,seaSteps]=data.bridge

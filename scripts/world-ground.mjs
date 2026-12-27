@@ -1,0 +1,66 @@
+import {chromium} from 'playwright'
+import {createServer} from 'vite'
+import {mkdirSync,writeFileSync} from 'node:fs'
+const summary={positions:{},errors:[]}
+const dir='build/ground/'+(process.argv[2]??'new')
+mkdirSync(dir,{recursive:true})
+const srv=await createServer({configFile:'lab/vite.config.mjs',cacheDir:'../build/ground/cache',server:{host:'127.0.0.1',port:55625,hmr:false},plugins:[{
+ name:'survey',enforce:'pre',
+ transform(code,id){
+  if(id.endsWith('/tide/exterior.ts'))return code.replace('  cacheMirror(water.water)',`
+   globalThis.survey={T,gl,cam,scene,campus,palms,passage,terrain,shore,yard,nav,walkGround,paint,lighting}
+   cacheMirror(water.water)`)
+ }
+}]})
+await srv.listen()
+const browser=await chromium.launch({channel:'chrome',args:['--ignore-gpu-blocklist']})
+try{
+ const page=await browser.newPage({viewport:{width:1440,height:920},reducedMotion:'reduce'})
+ page.on('pageerror',e=>{summary.errors.push(e.message);console.error(e.stack)})
+ page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.error(m.text().slice(0,900))})
+ page.on('console',m=>{if(m.type()==='error'||m.text().includes('Program Info Log'))summary.errors.push(m.text().slice(0,900))})
+ await page.goto('http://127.0.0.1:55625/?lang=ru#/tide/orbit/yard/walk/day')
+ await page.waitForSelector('#harbor-live[data-ready=true]',{timeout:45000})
+// Ground coordinates and bearing are common to both checkouts. Eye
+// height follows the same WalkSurface solver as the visitor.
+const views={
+ stairs:[-46,-8.46,-25,-8.46,13,1.73],
+ forecourt:[-52,-8.46,-25,-8.46,-5,1.73],
+ kerb:[-50.6,-8.26,-56.9,-5.1,35,1.73],
+ palms:[-39.3,-13,-33.9,-11,8,1.66],
+ eye:[-41.8,-8.37,-34,-12,17,1.73],
+ drain:[-52.6,-10.94,-58,-12,37,1.612],
+ asphalt:[-60,8.55,-39,10.35,18,1.65],
+ carmel:[-37,-8.46,-180,-8.46,-3,2.66],
+ coast:[7,-43,1,-28,9],dune:[10,-74,25,-53,9],
+ tide:[26.3,-49,21,-38,22],grit:[23,-45,26,-40,62],
+ ridge:[-18,-84,-79,-116,8],path:[-20,-58,-40,-32,10],
+ wet:[29,-45,29,-55,32],shore:[21,-62,9,-10,4],
+ shell:[26,-74,23,-47,38],field:[-42,-95,-97,-70,6],
+ concrete:[-36,-11.65,-27,-12,46,1.66]
+}
+ const wanted=process.argv.slice(3)
+ for(const step of (wanted.length?wanted:[...Object.keys(views),'rain','forecourt','kerb','asphalt','palms','tide','coast','shore','grit'])){
+  if(step==='rain'||step==='day'){await page.click('#harbor-day');continue}
+  const [state,src]=await page.evaluate(view=>{
+   const {T,cam,nav,walkGround,paint,gl}=window.survey
+   const [x,z,tx,tz,dip,foot]=view
+   const floor=foot??walkGround(x,z)
+   const standing=nav.spawn(x,z,floor,.6)
+   if(!standing)return [null,null]
+   cam.position.copy(standing)
+   cam.lookAt(tx,standing.y-Math.tan(dip*Math.PI/180)*Math.hypot(tx-x,tz-z),tz)
+   cam.fov=55;cam.clearViewOffset();cam.updateProjectionMatrix()
+   paint()
+   return [{position:standing.toArray()},gl.domElement.toDataURL('image/jpeg',.95)]
+  },views[step])
+  const name=step+(summary.positions[step]?'-rain':'')
+  summary.positions[name]=state
+  if(src)writeFileSync(dir+'/'+name+'.jpg',Buffer.from(src.split(',')[1],'base64'))
+  console.log(name,state?.position)
+ }
+ if(summary.errors.length){console.error(summary.errors.slice(0,2));process.exitCode=1}
+}finally{
+ writeFileSync(dir+'/ground.json',JSON.stringify(summary,null,2))
+ await browser.close();await srv.close()
+}

@@ -12,6 +12,8 @@ import {towerFinish} from './harbor/towerFinish'
 import shoreUrl from './harbor/shore.glb?url'
 import benchUrl from '../bench/bench.glb?url'
 import dayUrl from './harbor/harbor-day.hdr?url'
+import skyCompact from './harbor/harbor-cloud-small.hdr?url'
+import dayCompact from './harbor/harbor-day-small.hdr?url'
 import {shot,type Landmark} from './harbor/viewpoints'
 import {WalkSurface,EYE_HEIGHT,lookDirection,orientation,turn,validSavedPose,type Pose} from './harbor/navigation'
 import {anchorage} from './harbor/anchorage'
@@ -22,6 +24,7 @@ import {macroLens} from './harbor/optics'
 import {cacheMirror,FramePacer,shoreDetail} from './harbor/performance'
 import {shelter} from './harbor/shelter'
 import {fieldCamera} from './harbor/fieldCamera'
+import {groundFall} from './harbor/groundFall'
 import {wetCourt} from './harbor/wetCourt'
 import {beds} from './harbor/gardens'
 import {approach} from './harbor/approach'
@@ -44,7 +47,8 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  const context=canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance',alpha:false})
  if(!context)throw new Error('WebGL 2 unavailable')
  const gl=new T.WebGLRenderer({canvas,context,antialias:true})
- const pacer=new FramePacer(matchMedia('(pointer: coarse)').matches||innerWidth<650,devicePixelRatio)
+ const compact=matchMedia('(pointer: coarse)').matches||innerWidth<650
+ const pacer=new FramePacer(compact,devicePixelRatio)
  let wetSurface:Awaited<ReturnType<typeof wetCourt>>|undefined
  let detailLevel:ReturnType<typeof shoreDetail>|undefined
  gl.setPixelRatio(pacer.quality)
@@ -90,7 +94,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  const motion=new Set<string>();let targetWalk:T.Vector3|undefined
  const stopMotion=()=>{motion.clear();targetWalk=undefined}
  const keyPose='shikmona.visitor.pose.v1'
- try{const saved=JSON.parse(localStorage.getItem(keyPose)||'null');if(validSavedPose(saved?.pose)&&['passage','yard','gallery','facade','lane'].includes(saved?.spot)){walkPose=saved.pose;walkSpot=saved.spot}}catch{}
+ try{const saved=JSON.parse(localStorage.getItem(keyPose)||'null');if(validSavedPose(saved?.pose)&&['passage','yard','gallery','facade','lane','strand'].includes(saved?.spot)){walkPose=saved.pose;walkSpot=saved.spot}}catch{}
  function savePose(force=false){
   if(!walking())return
   walkPose={x:cam.position.x,y:cam.position.y,z:cam.position.z,yaw,pitch}
@@ -104,13 +108,13 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  function visitorState(){view.setAttribute('aria-label',walking()?'Прогулка: WASD, стрелки и перетаскивание':'Наблюдение: поворачивайте взгляд перетаскиванием или стрелками');root.dataset.visitorMode=visitorMode;root.dataset.currentSpot=spot;root.dispatchEvent(new CustomEvent('visitor-mode',{detail:{mode:visitorMode,spot}}))}
  function arrive(which:Landmark,resume=false){
   if(!nav)return false
-  const key=which==='lane'||which==='facade'||which==='gallery'||which==='yard'?which:'passage'
+  const key=which==='strand'||which==='lane'||which==='facade'||which==='gallery'||which==='yard'?which:'passage'
   let eye:T.Vector3|undefined,dir:{yaw:number,pitch:number}|undefined
   if(resume&&walkPose){eye=nav.position(walkPose.x,walkPose.z,walkPose.y-EYE_HEIGHT);if(eye)dir={yaw:walkPose.yaw,pitch:walkPose.pitch}}
   if(!eye){
-   const p=key==='lane'?V(...shot('lane').eye):key==='passage'?passageEye(passageEntry):key==='yard'?V(9,0,-44):key==='facade'?V(-52,0,-8.46):V(-40,0,-13)
+   const p=key==='strand'||key==='lane'?V(...shot(key).eye):key==='passage'?passageEye(passageEntry):key==='yard'?V(9,0,-44):key==='facade'?V(-52,0,-8.46):V(-40,0,-13)
    eye=nav.spawn(p.x,p.z,key==='lane'?p.y-EYE_HEIGHT:key==='passage'?.32:walkGround(p.x,p.z),key==='lane'?.5:key==='passage'?2:6)
-   if(eye)dir=orientation(eye,key==='lane'?V(-22,8.3,10.8):key==='passage'?passageAim:key==='yard'?V(-20,3.5,-22):key==='facade'?V(-24,6,-8.46):V(-8,5,0))
+   if(eye)dir=orientation(eye,key==='strand'?V(...shot('strand').target):key==='lane'?V(-22,8.3,10.8):key==='passage'?passageAim:key==='yard'?V(-20,3.5,-22):key==='facade'?V(-24,6,-8.46):V(-8,5,0))
   }
   if(!eye||!dir)return false
   if(walking()&&!resume)savePose(true)
@@ -226,7 +230,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   else{visit=undefined;cam.position.copy(eye);control.target.copy(target);cam.fov=lens;cam.updateProjectionMatrix();control.update();draw()}
  }
  function focusAt(which:Landmark,animated=true){
-  if(['passage','yard','gallery','facade','lane'].includes(which))walkTo(which,animated);else observeAt(which,animated)
+  if(['passage','yard','gallery','facade','lane','strand'].includes(which))walkTo(which,animated);else observeAt(which,animated)
  }
  function walkPassage(percent:number){
   if(!walking()||walkSpot!=='passage'||!nav)return
@@ -393,9 +397,9 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  let shaft:T.Object3D|undefined,needle:T.Object3D|undefined,small:T.Object3D|undefined,plunger:T.Object3D|undefined
  function animate(now:number){
   if(disposed)return
-  if(visible&&!document.hidden&&root.clientWidth&&(pacer.due(now,dirty))){
+  if(visible&&!document.hidden&&root.clientWidth&&(pacer.due(now,dirty&&!pointerDrag?.moved))){
    const elapsed=now-previous,dt=Math.min(.09,elapsed/1000);previous=now
-   if(weather||spin||visit||motion.size||targetWalk){
+   if(weather||spin||visit||motion.size||targetWalk||pointerDrag?.moved){
     const fps=pacer.sample(elapsed)
     if(fps!==undefined){
      root.dataset.visitorFps=String(fps)
@@ -441,9 +445,9 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   const shorePromise=load(shoreUrl,scene)
   const loads=[roomPromise,benchPromise,bodyPromise,shorePromise,
    new HDRLoader().loadAsync(lampUrl).then(t=>lampEnv=t),
-   new HDRLoader().loadAsync(skyUrl).then(t=>skyMap=t),
+   new HDRLoader().loadAsync(compact?skyCompact:skyUrl).then(t=>skyMap=t),
    surf().then(w=>{sea=w;scene.add(w.water);return w}),
-   new HDRLoader().loadAsync(dayUrl).then(t=>dayMap=t),
+   new HDRLoader().loadAsync(compact?dayCompact:dayUrl).then(t=>dayMap=t),
    load(stoneApronUrl,scene),fieldPassage().then(attach),approach().then(attach),beds(gust).then(attach)
   ] as const
   const results=await Promise.allSettled(loads)
@@ -481,7 +485,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    const map=V(x,0,z).applyAxisAngle(up,T.MathUtils.degToRad(-38))
    return Math.max(.38,groundHeight(map.x+9,map.z+6))
   }
-  const layers=[facadeDetails().then(attach),inland().then(attach),yardPalms(nearGround,gust).then(attach),
+  const layers=[facadeDetails().then(attach),inland(gust,gardens,signal).then(attach),yardPalms(nearGround,gust).then(attach),
    towerFinish().then(attach),siteYard(groundHeight).then(attach),
    inspectMaterials(body,gust,water.maps),coastMaterials(shore,water.maps)] as const
   const loadedLayers=await Promise.allSettled(layers)
@@ -499,8 +503,9 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   scene.updateMatrixWorld(true);nav=new WalkSurface(walkGround);nav.addObject(campus);nav.addObject(yard);nav.addObject(palms)
   rainFilm=shelter(campus,yard,terrain,palms)
   wetSurface=await wetCourt(scene,campus,yard,terrain,water.water,matchMedia('(pointer: coarse)').matches)
+  campus.add(groundFall(campus,yard))
   cacheMirror(water.water)
-  detailLevel=shoreDetail(shore,terrain)
+  detailLevel=shoreDetail(shore,terrain,gardens)
   gl.shadowMap.needsUpdate=true
   if(signal.aborted){dispose();return null}
   observer=new ResizeObserver(resize);observer.observe(root);visibility=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting});visibility.observe(root)

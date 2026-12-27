@@ -92,6 +92,11 @@ for(const key of 'facade pools rear aerial sea gallery yard hillside headland to
 await page.click('#harbor-day')
 for(const k of ['facade','sea','passage','yard']){await choose('observe:'+k);await snap('rain-'+k)}
 }
+if((mode==='full'||mode==='mobile')&&await page.locator('#visitor-places option[value="walk:strand"]').count()){
+ const {reviewStrand}=await import('../../scripts/world-strand-check.mjs')
+ report.strand=await reviewStrand(page,dir,{mobile:mode==='mobile'})
+ console.log('strand',report.strand.input,report.strand.metres,report.strand.turned)
+}
 report.errors=errors
 writeFileSync(dir+'/metrics.json',JSON.stringify(report,null,2))
 if(errors.length)process.exitCode=1

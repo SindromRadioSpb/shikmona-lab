@@ -1,6 +1,7 @@
 type XYZ=[number,number,number]
 type Viewpoint={eye:XYZ,target:XYZ,fov:number,near:number,far:number,title:string,description:string,shift?:[number,number],source?:string}
 export const viewpoints={
+ strand:{eye:[25.7,2.54,-64],target:[13,2.8,-5],fov:50,near:.1,far:170,title:'Береговая тропа',description:'У кромки воды песок темнее. Выше по склону видны полоса ракушек, галька и низкие кусты. Сравните с фотографией 162.'},
  lane:{eye:[-63,3.32,8.04],target:[-22,12.9,6.35],fov:42,near:.1,far:180,title:'Служебный проезд',description:'За оградой справа видны слип и море. Сравните вывеску, вынос этажей и линию пальм со снимком 106.'},
  facade:{eye:[45,13,77],target:[-5,10,0],fov:35,near:14,far:190,title:'Весь корпус',description:'Со стороны моря видны ленточные окна, козырьки и выступающий корпус на опорах.'},
  pools:{eye:[81,2,-119],target:[0,8,0],fov:54,near:10,far:260,shift:[-.075,.17],title:'С приливного рифа',description:'Взгляд через приливную ванну к южному фасаду. На фото Ора Бялика этот ракурс связывает кромку рифа, купол и склон Кармеля.',source:'https://commons.wikimedia.org/wiki/File:Israeli_national_institute_of_oceanography_at_Tel_Shikmona.jpg'},

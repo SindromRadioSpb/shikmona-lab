@@ -18,7 +18,7 @@ with (out/'pano.log').open('w') as log:
   cam=s.camera;cam.data.type='PANO';cam.data.panorama_type='EQUIRECTANGULAR'
   s.render.resolution_percentage=100;s.render.image_settings.file_format='JPEG'
   s.render.image_settings.quality=92
-  for name,x,y,z,dx,dz,width in [('court-probe',-28.54,4.18,-8.46,-1,0,1536),('entrance',-44.5,3.41,-8.46,1,0,4096),('breakwater',11.715,2,-1.95,.14,-.99,4096)]:
+  for name,x,y,z,dx,dz,width in [('court-probe',-28.54,4.18,-8.46,-1,0,1536),('entrance',-44.5,3.41,-8.46,1,0,4096),('breakwater',11.715,2,-1.95,.14,-.99,4096),('strand',25.7,2.56,-64,-.21,.98,4096)]:
    cam.location=(x,-z,y);cam.rotation_euler=Vector((dx,-dz,0)).to_track_quat('-Z','Y').to_euler()
    s.render.resolution_x=width;s.render.resolution_y=width//2;s.cycles.samples=12 if width<=1536 else 16
    s.render.filepath=str(out/(name+'.jpg'))

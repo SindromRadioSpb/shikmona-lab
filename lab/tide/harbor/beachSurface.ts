@@ -1,0 +1,156 @@
+import * as T from 'three'
+import {contactCoordinates} from './beachSwash'
+import albedoURL from './beach-colour.webp'
+import reliefURL from './beach-relief.jpg'
+import compactAlbedoURL from './beach-colour-small.webp'
+import compactReliefURL from './beach-relief-small.jpg'
+
+export async function beachScans(loader:T.TextureLoader){
+ // Choose before fetching or decoding. No full-sized source or temporary
+ // canvas is needed on a touch device.
+ const compact=matchMedia('(pointer: coarse)').matches||innerWidth<650
+ const pair=compact?[compactAlbedoURL,compactReliefURL]:[albedoURL,reliefURL]
+ const [shellColour,shellRelief]=await Promise.all(pair.map(url=>loader.loadAsync(url)))
+ shellColour.colorSpace=T.SRGBColorSpace
+ shellColour.anisotropy=compact?4:8;shellRelief.anisotropy=compact?2:4
+ return {shellColour,shellRelief}
+}
+type Maps=Awaited<ReturnType<typeof beachScans>>&{apron:T.DataTexture}
+
+// All coordinates are metric, fixed to the shore frame. textureGrad receives
+// the continuous derivatives, not the jump from fract at a repeat boundary.
+const library=`
+ ${contactCoordinates}
+ varying vec3 surveyedStrand;varying vec3 driftProfile;
+ uniform sampler2D shellColour,shellRelief,rockTide;
+ uniform float strandTime;
+ struct Aggregate{vec3 tint;vec2 slope;float height;};
+ Aggregate sediment(vec2 coord,vec2 tile,mat2 turn,float metres,vec2 dx,vec2 dy){
+  vec2 uv=turn*coord/metres;
+  vec2 localTile=tile*.5+vec2(.015625)+.46875*fract(uv);
+  vec2 du=turn*dx*(.46875/metres),dv=turn*dy*(.46875/metres);
+  vec3 albedo=textureGrad(shellColour,localTile,du,dv).rgb;
+  vec3 relief=textureGrad(shellRelief,localTile,du,dv).rgb;
+  // Normal slopes use the inverse of each tile's UV rotation.
+  return Aggregate(albedo,(2.*relief.rg-1.)*turn,relief.b);
+ }
+ Aggregate grade(Aggregate a,Aggregate b,float weight){
+  float f=clamp(weight+(b.height-a.height)*2.6*weight*(1.-weight),0.,1.);
+  return Aggregate(mix(a.tint,b.tint,f),mix(a.slope,b.slope,f),mix(a.height,b.height,f));
+ }
+`
+
+const surface=`
+ #include <roughnessmap_fragment>
+ vec2 ss=surveyedStrand.xz;
+ float easting=beachEdge.x;
+ float shoreZ=surveyedStrand.y;
+ float cameraRange=length(cameraPosition-surveyedStrand);
+ float southern=smoothstep(16.,32.,-ss.y)*(1.-smoothstep(142.,177.,-ss.y))*smoothstep(-139.,-92.,ss.x);
+ float northApron=(1.-smoothstep(26.,31.,ss.y))*smoothstep(12.,17.,ss.y)
+   *smoothstep(-67.,-57.,ss.x)*(1.-smoothstep(-3.,2.,ss.x));
+ float strandWidth=beachEdge.y*(1.-smoothstep(9.,20.,easting))*smoothstep(-3.,-.18,easting);
+ float shoreZone=max(max(southern,northApron),strandWidth);
+ float detailAlpha=shoreZone*(1.-smoothstep(41.,123.,cameraRange));
+ vec2 wetSlope=vec2(0.);
+ vec2 gradX=dFdx(ss),gradY=dFdy(ss);
+ if(detailAlpha>.001){
+  float vein=clamp(groundPatch*3.32+shingle.g*1.74,.04,.96);
+  float mineral=clamp(driftProfile.z+.73*(vein-.52)+.38*(leaves.g-.11),0.,1.);
+  float gravelArm=clamp(driftProfile.y+1.3*(shingle.r-.11)+.71*(pebbles.r-.14),0.,1.);
+  float shellRidge=max(belt.z,gravelArm*.86);
+  float wrack=smoothstep(.13,.84,driftProfile.x+.86*(leaves.r-.12)+.47*(vein-.40));
+  // The saturated gravel trails the water front for part of a cycle.
+  float swash=swashPhase(ss,strandTime,-easting);
+  float washMemory=swashPack(ss,strandTime)*shorePulse(swash-1.12);
+  float moistureCut=.217+.091*vein+.065*washMemory;
+  float damp=1.-smoothstep(moistureCut-.069,moistureCut+.20,shoreZ+.23*(leaves.g-.14));
+  float wetSand=(1.-smoothstep(.22,.78,shoreZ+.23*vein))*max(strandWidth,northApron);
+  float coarseMask=smoothstep(.13,.74,shellRidge+.67*(vein-.45)+.51*(pebbles.r-.12));
+  float shellBed=(1.-smoothstep(7.,24.,easting+4.*vein-4.*mineral))*max(strandWidth,northApron);
+  // The loose upper bench in 162 is a broken ribbon, above the damp
+  // strip. Its pale crown and its darker, seaward trough have different
+  // widths. Edge distance comes from the traced strand, not world X.
+  float alongBerm=ss.y+60.;
+  float crestAt=5.14+.58*sin(alongBerm*.22-.5)+.21*sin(alongBerm*.66+1.);
+  float halfWidth=1.86+.28*sin(alongBerm*.44+.31)+.19*sin(alongBerm*.15+2.);
+  float transverse=(easting-crestAt)/halfWidth;
+  float ragged=.35*(vein-.49)+.84*(pebbles.r-.11)+.65*(shingle.g-.11);
+  float reach=smoothstep(26.,45.,-ss.y)*(1.-smoothstep(97.,128.,-ss.y));
+  float bank162=reach*(1.-smoothstep(.61,1.17,abs(transverse)+ragged));
+  float track=belt.y*belt.w;
+  float crust=smoothstep(.07,.88,shellBed+.37*vein-.52*track+.08);
+  // Independent scans for limestone dust, mixed shell, coarse storm deposits
+  // and compact damp sand. Height-aware blending keeps individual edges sharp.
+  Aggregate dust=sediment(ss,vec2(1.,0.),mat2(.8,.6,-.6,.8),2.43,gradX,gradY);
+  Aggregate grit=sediment(ss+vec2(1.2,.3),vec2(0.,1.),mat2(.96,-.28,.28,.96),2.83,gradX,gradY);
+  Aggregate groundLayer=grade(dust,grit,clamp(crust*.79+.18+coarseMask*.08,0.,1.));
+  if(coarseMask>.003){
+   Aggregate chips=sediment(ss,vec2(1.,1.),mat2(.28,.96,-.96,.28),2.14,gradX,gradY);
+   groundLayer=grade(groundLayer,chips,coarseMask*.89);
+  }
+  float stains=clamp(wetSand*.92+.18*vein+.17*track+.43*wrack+.21*(1.-mineral),0.,1.);
+  Aggregate wash=sediment(ss,vec2(0.,0.),mat2(.6,-.8,.8,.6),3.73,gradX,gradY);
+  groundLayer=grade(groundLayer,wash,stains);
+  if(bank162>.002){
+   // Crossing two non-aligned scales of the same measured clasts avoids
+   // regular repeats. Height selects whole stones instead of colour ghosts.
+   Aggregate mixed=sediment(ss,vec2(1.,1.),mat2(.8,-.6,.6,.8),2.67,gradX,gradY);
+   Aggregate broken=sediment(ss+vec2(.17,.32),vec2(1.,1.),mat2(.60,.8,-.8,.60),1.77,gradX,gradY);
+   float patchiness=smoothstep(.16,.82,mineral+.52*(vein-.35));
+   Aggregate bank=grade(mixed,broken,smoothstep(.21,.76,patchiness+.82*(broken.height-mixed.height)));
+   float chips=clamp(bank162+(bank.height-.56)*2.4*bank162*(1.-bank162),0.,1.);
+   // A few pale shells sit on dark grit even in the lee of the drift.
+   groundLayer=grade(groundLayer,bank,chips);
+  }
+  float groundShade=clamp(.58+.38*mineral+.43*vein+1.13*(grass.g-.11)+.72*(shingle.g-.12),.45,1.33);
+  // Worn hollows collect darker, iron-stained grit. The high lip of
+  // each deposit is bleached and porous under the same sun.
+  float gritShelter=clamp(.88+.67*(groundLayer.height-.42),.44,1.25);
+  vec3 gravelTint=groundLayer.tint*groundShade*gritShelter;
+  gravelTint*=mix(vec3(1.),vec3(1.42,1.39,1.26),coarseMask*(1.-.84*bank162));
+  float leeEdge=(1.-smoothstep(.12,.59,abs(transverse+.56+.38*ragged)))*bank162;
+  float gritPocket=clamp(.34+.90*groundLayer.height+.36*(vein-.39),.18,1.14);
+  gravelTint*=mix(vec3(1.),vec3(.87,.78,.69)*gritPocket,bank162);
+  gravelTint*=1.-leeEdge*.42;
+  gravelTint*=mix(vec3(1.),vec3(.37,.27,.21),wrack);
+  gravelTint*=mix(vec3(.78,.69,.60),vec3(1.08,1.09,1.11),mineral);
+  gravelTint*=mix(vec3(1.),vec3(.32,.36,.36),damp);
+  gravelTint*=mix(vec3(1.),vec3(1.39,1.29,1.17),track*.73);
+  float mulch=clamp(turfWeight-.16*track,0.,1.);
+  vec3 understoryTint=diffuseColor.rgb*clamp(.61+1.47*groundLayer.tint,.62,1.69);
+  gravelTint=mix(gravelTint,understoryTint,mulch*.93);
+  diffuseColor.rgb=mix(diffuseColor.rgb,gravelTint,detailAlpha*.97);
+  float puddle=smoothstep(.3,.73,damp)*(.70+.30*(1.-groundLayer.height));
+  float sheen=(1.-smoothstep(.17,.42,shoreZ))*(.32+.68*washMemory);
+  float gloss=mix(.94,.44,puddle)+.06*(groundLayer.height-.5)-.115*sheen;
+  roughnessFactor=mix(roughnessFactor,min(roughnessFactor,gloss),detailAlpha);
+  wetSlope=groundLayer.slope*detailAlpha*mix(1.37+.28*bank162,.68,damp)*(1.-.25*mulch);
+ }
+ // Contact with the slip boulders has its own mapped footprint.
+ vec2 rootUV=(ss+vec2(72.,32.))/vec2(102.4,64.);
+ vec2 footprint=texture2D(rockTide,rootUV).rg;
+ float shade=footprint.g*smoothstep(-.33,.34,1.5*footprint.r-.55-shoreZ);
+ diffuseColor.rgb*=1.-.53*shade;
+ // ridge-contact
+`
+
+export function installBeachMaterial(mat:T.MeshStandardMaterial,maps:Maps,time:{value:number}){
+ const previous=mat.onBeforeCompile,program=mat.customProgramCacheKey()
+ mat.customProgramCacheKey=()=>program+'/coastal-aggregate'
+ mat.onBeforeCompile=function(shader,renderer){
+  previous.call(this,shader,renderer)
+  shader.uniforms.shellColour={value:maps.shellColour}
+  shader.uniforms.shellRelief={value:maps.shellRelief}
+  shader.uniforms.strandTime=time
+  shader.uniforms.rockTide={value:maps.apron}
+  shader.vertexShader='varying vec3 surveyedStrand,driftProfile;attribute vec3 storm;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   surveyedStrand=(modelMatrix*vec4(position,1.)).xyz;driftProfile=storm;`)
+  shader.fragmentShader=library+shader.fragmentShader
+   .replace('#include <roughnessmap_fragment>',surface)
+   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+    vec3 shoreTilt=mat3(viewMatrix)*vec3(wetSlope.x,0.,wetSlope.y);
+    normal=normalize(normal+shoreTilt-normal*dot(normal,shoreTilt));`)
+ }
+ mat.needsUpdate=true
+}

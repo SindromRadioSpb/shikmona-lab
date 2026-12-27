@@ -33,7 +33,26 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
   white:surface(0xc9cbc0,.81),red:surface(0x9a6559,.85),kerbBlue:surface(0x68849a,.86),
   hoop:surface(0xc6cbba,.70,.05),paint:surface(0xffffff,.86),screen:surface(0xb0a183,.90),wire:surface(0x786e62,.59,.41)
  }
- materials.white.roughness=.38;materials.white.metalness=.15
+ // Salt and old road paint on the low kerbs. The same enamel occurs
+ // on higher metal frames, which are left unweathered by this mask.
+ for(const mat of [materials.white,materials.red,materials.kerbBlue]){
+  mat.userData.weathering=wearMap
+  mat.onBeforeCompile=s=>{
+   s.uniforms.roadWear={value:wearMap}
+   s.fragmentShader='uniform sampler2D roadWear;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    vec3 kerbPoint=cameraPosition-vViewPosition*mat3(viewMatrix);
+    vec2 kerbUV=kerbPoint.xz+kerbPoint.y*vec2(.55,-.79);
+    vec3 weatherCoat=texture2D(roadWear,kerbUV*.81).rgb;
+    vec3 weatherDetail=texture2D(roadWear,kerbUV*3.51+weatherCoat.r*.037).rgb;
+    float scratch=1.-smoothstep(.255,.353,.59*weatherCoat.r+.41*weatherDetail.g);
+    float atFoot=1.-smoothstep(1.605,1.78,kerbPoint.y);
+    vec3 pitted=mix(diffuseColor.rgb,vec3(.175,.163,.146),scratch*.86);
+    pitted*=.56+.52*weatherDetail.r+.37*weatherCoat.g;
+    pitted*=1.-atFoot*vec3(.22,.255,.31);
+    diffuseColor.rgb=mix(diffuseColor.rgb,pitted,1.-smoothstep(1.90,2.15,kerbPoint.y));`)
+  }
+ }
+ materials.white.roughness=.69;materials.white.metalness=.04
  materials.blue.roughness=.29;materials.glazing.color.set(0x1a2225)
  materials.glazing.envMapIntensity=.23
  materials.concrete.map=aggregate;materials.render.map=aggregate;materials.paving.map=road;materials.paint.map=paint
@@ -369,8 +388,25 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
   if(x< -50)box(i%3?'white':'concrete',x,deck+.061,x< -70?-1.21:2.48,1.078,.17,.215)
  }
  for(const x of [-54.2,-71.5]){
-  box('galvanized',x,deck+.005,-11.18,.72,.01,.48)
-  for(let j=-6;j<=6;j++)box('rubber',x+j*.05,deck+.013,-11.18,.025,.008,.39)
+  // Drain lid and recessed slots. The dark bedding remains just above
+  // the deck to avoid a cut in the walk mesh at the grate.
+  const z=-11.18
+  box('rubber',x,deck+.002,z,.79,.006,.545)
+  box('rust',x,deck+.006,z,.756,.006,.51)
+  box('rubber',x,deck+.009,z,.673,.005,.44)
+  for(const side of [-1,1]){
+   box('galvanized',x+.35*side,deck+.013,z,.03,.014,.452)
+   box('galvanized',x,deck+.013,z+.231*side,.724,.014,.025)
+   for(const end of [-1,1]){
+    const u=x+.346*side,v=z+.207*end
+    beam('rust',[u,deck+.02,v],[u,deck+.024,v],.016,6)
+   }
+  }
+  box('rust',x,deck+.013,z,.675,.009,.017)
+  for(let j=-6;j<=6;j++){
+   box('rust',x+j*.05,deck+.012,z,.025,.011,.437)
+   box(j===-4?'rust':'galvanized',x+j*.05,deck+.019,z,.021,.005,.437)
+  }
  }
  group.add(cars)
  // Yellow lidded service bins along the dock appear in the arrival photograph.

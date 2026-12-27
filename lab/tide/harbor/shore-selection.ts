@@ -1,4 +1,8 @@
 import * as T from 'three'
+import {beachScans,installBeachMaterial} from './beachSurface'
+import {imprintStrand} from './beachSwash'
+import {shellBank} from './beachClasts'
+import {stormDeposits} from './beachWrack'
 import {groundHeight} from './landscape'
 import shoreTrace from './landscapeShoreline.json'
 import stoneUrl from './shore-selection-kurkar.jpg'
@@ -12,88 +16,33 @@ import rockFaceUrl from './shore-selection-rock-face.png'
 export const boulderRegion={x:25,z:-79,width:30,depth:29}
 
 export async function selectedCoastMaps(loader:T.TextureLoader){
- const [rockSurface,rockNormal,beachGrains,gravelBed,fieldRipple,rockBank,face022]=await Promise.all(
-  [stoneUrl,poresUrl,shingleUrl,bedUrl,rippleUrl,bankUrl,rockFaceUrl].map(url=>loader.loadAsync(url)))
+ const [scans,selected]=await Promise.all([
+  beachScans(loader),
+  Promise.all([stoneUrl,poresUrl,shingleUrl,bedUrl,rippleUrl,bankUrl,rockFaceUrl].map(url=>loader.loadAsync(url)))
+ ])
+ const [rockSurface,rockNormal,beachGrains,gravelBed,fieldRipple,rockBank,face022]=selected
  face022.flipY=false;face022.anisotropy=8
  for(const tex of [rockSurface,beachGrains,gravelBed,face022])tex.colorSpace=T.SRGBColorSpace
  for(const tex of [rockSurface,rockNormal,beachGrains,gravelBed,fieldRipple]){
   tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8
  }
  rockBank.flipY=false
- return {rockSurface,rockNormal,beachGrains,gravelBed,fieldRipple,rockBank,face022}
+ return {rockSurface,rockNormal,beachGrains,gravelBed,fieldRipple,rockBank,face022,...scans}
 }
 
 type CoastMaps=Awaited<ReturnType<typeof selectedCoastMaps>>
 
 /** The DEM is in map metres; the shore and the wave field live in scene metres. */
-export function installStrandSurface(terrain:T.Group,maps:CoastMaps&{apron:T.DataTexture},time:{value:number}){
+export function installStrandSurface(terrain:T.Group,maps:CoastMaps&{apron:T.DataTexture,capping:T.Texture,terrainDepth:T.DataTexture},time:{value:number}){
  terrain.traverse(node=>{
   if(!(node instanceof T.Mesh)||!node.geometry.getAttribute('bank'))return
-  const mat=node.material as T.MeshStandardMaterial
-  const previous=mat.onBeforeCompile,program=mat.customProgramCacheKey()
-  mat.customProgramCacheKey=()=>program+'/native-shell-strand'
-  mat.onBeforeCompile=function(shader,renderer){
-   previous.call(this,shader,renderer)
-   shader.uniforms.strandSand={value:maps.beachGrains}
-   shader.uniforms.strandTime=time
-   shader.uniforms.rockTide={value:maps.apron}
-   shader.vertexShader='varying vec3 surveyedStrand;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-    surveyedStrand=(modelMatrix*vec4(position,1.)).xyz;`)
-   shader.fragmentShader='varying vec3 surveyedStrand;uniform sampler2D strandSand,rockTide;uniform float strandTime;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-    vec2 ss=surveyedStrand.xz;
-    float variation=texture2D(strandSand,ss*.052).r;
-    float width=beachEdge.y*(1.-smoothstep(7.,18.,beachEdge.x))*
-      smoothstep(-2.5,-.23,beachEdge.x)*(1.-smoothstep(1.0,1.77,surveyedStrand.y));
-    vec3 nativeSand=texture2D(strandSand,ss*mat2(.91,-.414,.414,.91)*.65+vec2(.24,.39)).rgb;
-    vec3 otherGrains=texture2D(strandSand,ss.yx*.34+vec2(.57,.11)).rgb;
-    float waterMark=.13+variation*.17+.037*sin(ss.y*.81+sin(ss.x*.44))+
-      .026*sin(strandTime*.82+ss.y*.33);
-    float damp=1.-smoothstep(waterMark-.08,waterMark+.22,surveyedStrand.y);
-    vec3 beachColor=mix(nativeSand,otherGrains,.22)*(.88+.29*variation);
-    beachColor*=mix(vec3(.97,.95,.92),vec3(.54,.57,.57),damp);
-    diffuseColor.rgb=mix(diffuseColor.rgb,beachColor,width*.86);
-    roughnessFactor=mix(roughnessFactor,mix(.91,.43,damp),width);
-    // Drift line of oxidised shell, wrack and sand. The same vertex field
-    // raises the beach crest, changes the substrate and places loose stones.
-    float looseEdge=1.-smoothstep(16.,28.,beachEdge.x);
-    float coastBand=looseEdge*smoothstep(23.,42.,-ss.y);
-    vec2 shellUV=mat2(.78,.626,-.626,.78)*ss;
-    vec3 coarse=texture2D(groundGrain,shellUV*vec2(.24,.51)+nativeSand.rg*.04).rgb;
-    float line=clamp(belt.z*(.73+coarse.r*1.7)+.54*(variation-.34),0.,1.);
-    float runnel=smoothstep(.28,.76,line+.20*(coarse.g-.13));
-    vec3 sandLayer=mix(nativeSand*.63,otherGrains*.63,.25);
-    vec3 ironSand=mix(vec3(.19,.13,.085),vec3(.39,.31,.20),coarse.r)*(.54+nativeSand.g);
-    vec3 shellTone=mix(sandLayer,ironSand,.76*runnel);
-    float seaweed=smoothstep(.54,.88,line)*smoothstep(.095,.31,coarse.g)*smoothstep(.12,.22,coarse.r);
-    shellTone=mix(shellTone,coarse*vec3(.66,.59,.45),seaweed);
-    shellTone*=mix(vec3(1.),vec3(.39,.42,.42),damp);
-    diffuseColor.rgb=mix(diffuseColor.rgb,shellTone,coastBand*(.46+.45*runnel));
-    // Small shell fragments, viewed obliquely in 162. Vary the scale
-    // across deposits and retain the sharp side of the photographed grain.
-    vec3 calcium=texture2D(strandSand,shellUV*.31+coarse.rg*.081).rgb;
-    float flecked=clamp((calcium.g-.33)*2.94+.95,.16,1.86);
-    float brokenShell=clamp((nativeSand.g-.37)*1.7+.98,.43,1.73);
-    float dryRun=coastBand*(.19+.31*runnel)+smoothstep(22.,39.,-ss.y)*(1.-turfWeight)*.14;
-    diffuseColor.rgb*=mix(1.,flecked*brokenShell,min(.62,dryRun));
-    diffuseColor.rgb*=1.-.33*damp*coastBand;
-    // The slip has its own crescent of gravel offset from the southern
-    // shoreline. Wetting remains tied to height there, including at low tide.
-    float northApron=(1.-smoothstep(26.,31.,ss.y))*smoothstep(12.,17.,ss.y)
-      *smoothstep(-67.,-57.,ss.x)*(1.-smoothstep(-3.,2.,ss.x));
-    float sprayTop=.31+.19*variation+.047*sin(ss.x*3.18+ss.y*1.72);
-    float dampSkirt=northApron*(1.-smoothstep(.02,sprayTop,surveyedStrand.y));
-    vec2 rootUV=(ss+vec2(72.,32.))/vec2(102.4,64.);
-    vec2 footprint=texture2D(rockTide,rootUV).rg;
-    float shade=footprint.g*smoothstep(-.33,.34,1.5*footprint.r-.55-surveyedStrand.y);
-    diffuseColor.rgb*=mix(vec3(1.),vec3(.46,.49,.45),dampSkirt)*(1.-.53*shade);
-    roughnessFactor=mix(roughnessFactor,.42,dampSkirt);`)
-  }
-  mat.needsUpdate=true
+  imprintStrand(node.geometry,maps.terrainDepth)
+  installBeachMaterial(node.material as T.MeshStandardMaterial,maps,time)
  })
- terrain.add(strandFragments(maps))
+ terrain.add(strandFragments(maps),shellBank(groundHeight,maps.capping))
 }
 
-function strandFragments(maps:CoastMaps){
+function strandFragments(maps:CoastMaps&{capping:T.Texture}){
  const root=new T.Group()
  let state=70021
  const rand=()=>((state=Math.imul(state,1664525)+1013904223|0)>>>0)/4294967296
@@ -122,7 +71,7 @@ function strandFragments(maps:CoastMaps){
  // Low, irregular deposits in photographs 010, 070, 140 and 162. The
  // largest cobbles sit below ankle height, outside the service path.
  for(let i=0;i<116;i++){
-  const z=-39-rand()*94,k=(z+132)*2|0,edge=shoreTrace[k]
+  const z=-39-rand()*93,k=Math.floor((z+132)*2),edge=shoreTrace[k]
   const run=rand()<.69?2.1+rand()*5.8:rand()**2*1.5
   const length=.4+rand()**2*3.9,cluster=rand()
   for(let j=0;j<7+cluster*17;j++){
@@ -161,5 +110,5 @@ function strandFragments(maps:CoastMaps){
  }
  const bed=new T.InstancedMesh(geom,mat,positions.length)
  positions.forEach((m,i)=>{bed.setMatrixAt(i,m);bed.setColorAt(i,shades[i])})
- bed.receiveShadow=true;root.add(bed);return root
+ bed.receiveShadow=true;root.add(bed,stormDeposits(groundHeight,maps.capping,positions));return root
 }

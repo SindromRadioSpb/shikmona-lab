@@ -6,7 +6,7 @@ import shutil, json, subprocess, hashlib, sys
 root=Path(__file__).resolve().parents[1]
 lab=root/'lab'
 version=json.loads((root/'package.json').read_text('utf-8'))['version']
-out=root/'release'/version/('rc3' if '--rc3' in sys.argv else '.')
+out=root/'release'/version/('rc4' if '--rc4' in sys.argv else 'rc3' if '--rc3' in sys.argv else '.')
 out.mkdir(parents=True,exist_ok=True)
 node=Path(shutil.which('node.exe'))
 assert subprocess.check_output([node,'-p','process.arch'],text=True).strip()=='x64'
@@ -27,7 +27,7 @@ def package(source):
     tmp=out/(zipname+'.partial')
     if source:
         files={n:root/n for n in ('package.json','package-lock.json','index.html','tsconfig.json','lesson/plate.json','Запустить лабораторию.cmd')}
-        add_tree(files,'lab',{'.ts','.mjs','.md','.cmd','.json','.html','.css','.txt','.glb','.blend','.hdr','.jpg','.png','.mp3','.mp4','.py','.tsv'})
+        add_tree(files,'lab',{'.ts','.mjs','.md','.cmd','.json','.html','.css','.txt','.glb','.blend','.hdr','.jpg','.png','.webp','.mp3','.mp4','.py','.tsv'})
         for script in ['harbor_materials.py','harbor_scans.py','harbor_satellite.py','harbor_geography.py','harbor_foliage.py','coastal_export.py','facade_occlusion.py','reef_mask.py','daylight_sky.py','shore_shelf.py','landscape_survey.py','landscape_tree.py','landscape_photos.py','landscape_brush.py','landscape_strand.py','photo_geometry.py','worn_stones.py','field_undercroft.py','selected_clouds.py','selected_refs.py','shore_selection.py','yard_selection.py','yard_coast.py']:
             path='concepts/environment/pilot/'+script
             files[path]=root/path
@@ -51,7 +51,7 @@ def package(source):
                 if kind=='guide' and lang=='ru':
                     continue # Russian guide retains the legacy root filename.
                 files[f'teacher-{kind}-{lang}.pdf']=root/'build'/'teacher'/f'{kind}.{lang}.pdf'
-        add_tree(files,'build/lab',{'.html','.js','.css','.jpg','.png','.mp3','.mp4','.glb','.hdr','.woff','.woff2','.ttf','.svg'})
+        add_tree(files,'build/lab',{'.html','.js','.css','.jpg','.png','.webp','.mp3','.mp4','.glb','.hdr','.woff','.woff2','.ttf','.svg'})
         assert len(list(p for p in (root/'build/lab').rglob('*') if p.is_file()))==len([k for k in files if k.startswith('build/lab/')])
         for key in ['three','katex','@fontsource-variable/manrope','@fontsource/ibm-plex-mono']:
             files['licenses/'+key+'/LICENSE']=root/'node_modules'/key/'LICENSE'
@@ -59,7 +59,7 @@ def package(source):
         files['licenses/'+name]=lab/'tide/harbor'/name
     for name in ['landscapeCity.json','landscapePlants.json','yardSurveyTransit.json']:
         files['licenses/OSM/'+name]=lab/'tide/harbor'/name
-    for name in ['WORLD-VEHICLES-RU.md','WORLD-FABRIC-RU.md','WORLD-TERRAIN-RU.md']:
+    for name in ['WORLD-VEHICLES-RU.md','WORLD-FABRIC-RU.md','WORLD-TERRAIN-RU.md','WORLD-NATURE-RU.md','WORLD-RIDGE-RU.md','WORLD-GARDEN-RU.md','WORLD-BEACH-RU.md']:
         files['licenses/'+name]=root/'docs'/name
     files['Фотосверка.html']=out/'Фотосверка.html'
     files['licenses/Harbor-3D.md']=lab/'tide/harbor/CREDITS.md'

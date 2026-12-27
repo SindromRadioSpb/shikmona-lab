@@ -1,6 +1,10 @@
 import {chromium} from 'playwright'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
+import {mkdirSync} from 'node:fs'
+import {join} from 'node:path'
+const out=process.argv[4]??'build'
+mkdirSync(out,{recursive:true})
 const browser=await chromium.launch({channel:'chrome'})
 try{
 const page=await browser.newPage({viewport:{width:360,height:740},hasTouch:true,isMobile:true})
@@ -21,7 +25,15 @@ for(const width of [320,360,390,768]){
  console.log(state)
  assert.equal(state[0],width);assert.equal(state[0],state[1]);assert.equal(state[2],'walk:passage')
  assert.doesNotMatch(await page.locator('.tide').innerText(),/[а-яё]/i)
- if(width===320)await page.screenshot({path:'build/phone-fixed.jpg',type:'jpeg',fullPage:true})
+ if(width===320)await page.screenshot({path:join(out,'phone-fixed.jpg'),type:'jpeg',fullPage:true})
+}
+if(await page.locator('#visitor-places option[value="walk:strand"]').count()){
+ await page.setViewportSize({width:320,height:740})
+ const {reviewStrand}=await import('../../scripts/world-strand-check.mjs')
+ const report=await reviewStrand(page,out,{mobile:true,reload:true})
+ assert.equal(await page.locator('#visitor-place').innerText(),'Shore path')
+ assert.doesNotMatch(await page.locator('.tide').innerText(),/[а-яё]/i)
+ console.log('offline strand',report.metres,report.turned)
 }
 await page.goto(pathToFileURL(process.argv[3]??'release/0.9.4/Фотосверка.html').href)
 await page.waitForFunction(()=>[...document.images].slice(0,-1).every(i=>i.complete&&i.naturalWidth>0))

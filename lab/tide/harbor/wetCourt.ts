@@ -1,28 +1,31 @@
 import * as T from 'three'
+import {pavementMaps,finishPaving} from './pavement'
 import {Reflector} from 'three/addons/objects/Reflector.js'
 import exposureUrl from './court-light.png'
-import noiseUrl from './concrete_wall_006-rough.jpg'
 
 // One small mirror, following the plane nearest the visitor. The buffer is
 // disconnected for its own draw and when the sea renders its reflection.
 export async function wetCourt(scene:T.Scene,campus:T.Group,yard:T.Group,terrain:T.Group,sea:T.Mesh,mobile:boolean){
- const [exposure,noise]=await Promise.all([exposureUrl,noiseUrl].map(url=>new T.TextureLoader().loadAsync(url)))
+ const [exposure,scans]=await Promise.all([new T.TextureLoader().loadAsync(exposureUrl),pavementMaps()])
+ const noise=scans.relief
  exposure.flipY=false;noise.wrapS=noise.wrapT=T.RepeatWrapping
  const mirror=new Reflector(new T.PlaneGeometry(1,1),{textureWidth:mobile?288:608,textureHeight:mobile?176:360,multisample:0,clipBias:.001})
  mirror.rotation.x=-Math.PI/2
  const mirrorMap={value:null as T.Texture|null},matrix={value:new T.Matrix4()},plane={value:0},wet={value:0}
  const layers=new Set<T.MeshStandardMaterial>()
- function apply(mat:T.MeshStandardMaterial){
+ function apply(mat:T.MeshStandardMaterial,label:string){
   if(layers.has(mat))return
   layers.add(mat)
+  finishPaving(mat,label,scans)
+  if(/Root bed|Yard · soil/.test(label))return
   const before=mat.onBeforeCompile,code=mat.customProgramCacheKey()
   mat.customProgramCacheKey=()=>code+'-rain-pools'
   mat.onBeforeCompile=function(s,r){
    before.call(this,s,r)
-   Object.assign(s.uniforms,{rainMirror:mirrorMap,rainProjection:matrix,rainDatum:plane,rainStrength:wet,courtBaked:{value:exposure},runoff:{value:noise}})
+   Object.assign(s.uniforms,{fieldMask:{value:scans.field},rainMirror:mirrorMap,rainProjection:matrix,rainDatum:plane,rainStrength:wet,courtBaked:{value:exposure},runoff:{value:noise}})
    s.fragmentShader=`uniform mat4 rainProjection;
     uniform float rainDatum,rainStrength;
-    uniform sampler2D rainMirror,courtBaked,runoff;
+    uniform sampler2D rainMirror,courtBaked,runoff,fieldMask;
    `+s.fragmentShader.replace('#include <opaque_fragment>',`
     vec3 worldCourt=cameraPosition-vViewPosition*mat3(viewMatrix);
     vec2 ppRain=worldCourt.xz;
@@ -37,21 +40,30 @@ export async function wetCourt(scene:T.Scene,campus:T.Group,yard:T.Group,terrain
      outgoingLight+=rainStrength*diffuseColor.rgb*vec3(.34,.24,.135)*exp(-.42*dot(underCanopy,underCanopy));
      float deltaHeight=abs(worldCourt.y-rainDatum);
      if(rainStrength>0.&&deltaHeight<.31){
-      float grainRain=texture2D(runoff,ppRain*.87).r;
-      float basin=texture2D(runoff,ppRain*.122+vec2(.23,.17)).r;
+      float grainRain=texture2D(runoff,ppRain*.39).g;
+      float microBasin=texture2D(runoff,ppRain*.122+vec2(.23,.17)).b;
+      vec3 drainage=texture2D(fieldMask,(ppRain+vec2(84.,20.))*vec2(24./1536.,24./1024.)).rgb;
+      float spray=step(.5,1.-rainDatum);
+      float basin=mix(.85*drainage.g+.15*microBasin,microBasin,spray);
       float exposed=1.-valid*baked.g*.82;
-      float waterFilm=rainStrength*(.16+.84*smoothstep(.43,.77,basin+.98*(grainRain-.59)))*exposed;
+      float windWash=texture2D(runoff,ppRain.yx*vec2(.27,.124)+.023*grainRain).r;
+      float spread=basin+.26*(grainRain-.51)+.27*(windWash-.50)-.15*drainage.b;
+      float waterFilm=rainStrength*(.085+.915*smoothstep(.425,.585,spread))*exposed;
+      waterFilm=mix(waterFilm,rainStrength*(.24+.76*smoothstep(.42,.76,microBasin+.6*(grainRain-.46)))*(.41+.59*exposed),spray);
       vec4 mirrorPoint=rainProjection*vec4(worldCourt,1.);
       vec2 samples=mirrorPoint.xy/max(mirrorPoint.w,.001);
       float margin=min(min(samples.x,samples.y),min(1.-samples.x,1.-samples.y));
       vec3 dirRain=normalize(vViewPosition)*mat3(viewMatrix);
       float fresnel=.042+.94*pow(1.-clamp(dirRain.y,.0,1.),4.);
-      samples+=vec2(grainRain-.5,basin-.5)*.032;
+      vec3 pavementN=normal*mat3(viewMatrix);
+      samples+=vec2(grainRain-.5,windWash-.5)*.012+clamp(pavementN.xz,vec2(-.24),vec2(.24))*.041;
+      samples+=vec2(.0002,.0012)*(1.-waterFilm);
       vec2 blur=vec2(.002,.006)*(1.4-.75*waterFilm);
       vec3 reflected=texture2D(rainMirror,samples).rgb*.4+
         .30*(texture2D(rainMirror,samples+blur).rgb+texture2D(rainMirror,samples-blur).rgb);
       float blendRain=smoothstep(0.,.05,margin)*(1.-smoothstep(.07,.30,deltaHeight));
-      outgoingLight=mix(outgoingLight*(1.-.22*waterFilm*blendRain),min(reflected,vec3(3.)),waterFilm*fresnel*blendRain);
+      float surfaceFilm=waterFilm*(.094+.83*fresnel);
+      outgoingLight=mix(outgoingLight*(1.-.18*waterFilm*blendRain),min(reflected,vec3(2.4)),surfaceFilm*blendRain);
      }
     }
     #include <opaque_fragment>`)
@@ -59,7 +71,8 @@ export async function wetCourt(scene:T.Scene,campus:T.Group,yard:T.Group,terrain
  }
  for(const root of [campus,yard,terrain])root.traverseVisible(o=>{
   if(!(o instanceof T.Mesh)||!(o.material instanceof T.MeshStandardMaterial))return
-  if(/IOLR \/ yard|Washed aggregate|Terracotta inlay|spray tread|Yard · (asphalt|paving)/.test(o.name+' '+o.material.name))apply(o.material)
+  const label=o.name+' '+o.material.name
+  if(/IOLR \/ yard|Washed aggregate|Terracotta inlay|spray tread|Root bed|Yard · (asphalt|paving|soil)/.test(label))apply(o.material,label)
  })
  const memo=new T.Matrix4(),projection=new T.Matrix4()
  let last=-Infinity,sky:T.Scene['background']
@@ -84,5 +97,5 @@ export async function wetCourt(scene:T.Scene,campus:T.Group,yard:T.Group,terrain
   }
   mirrorMap.value=mirror.getRenderTarget().texture;wet.value=rain?1:.72
  }
- return {update,dispose(){mirror.dispose();mirror.geometry.dispose();exposure.dispose();noise.dispose()}}
+ return {update,dispose(){mirror.dispose();mirror.geometry.dispose();exposure.dispose()}}
 }
