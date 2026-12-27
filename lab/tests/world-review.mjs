@@ -34,6 +34,24 @@ for(const key of ['passage','yard','gallery']){
  await page.keyboard.press('ArrowLeft');await page.keyboard.press('ArrowLeft');await page.waitForTimeout(250);await snap(key+'-turn')
 }
 if((mode==='full'||mode==='mobile')&&await page.locator('#visitor-places option[value="walk:facade"]').count()){
+ if(await page.locator('#visitor-places option[value="walk:lane"]').count()){
+  await choose('walk:lane');await canvas.focus()
+  const lane=page.locator('#harbor-live')
+  if(await lane.getAttribute('data-visitor-mode')!=='walk')throw Error('Service lane is not accessible')
+  const start=await lane.getAttribute('data-visitor-position')
+  await page.keyboard.down('w');await page.waitForTimeout(2200);await page.keyboard.up('w')
+  const end=await lane.getAttribute('data-visitor-position')
+  report.serviceRoad={start,end};console.log('service lane',start,end)
+  if(+end.split(',')[0]-Number(start.split(',')[0])<2)throw Error('Blocked service lane')
+  await snap('service-road')
+  if(mode==='full'){
+   await choose('observe:lane')
+   await page.click('#harbor-compare')
+   const src=await page.locator('#comparison-render').getAttribute('src')
+   writeFileSync(dir+'/fixed-lane.jpg',Buffer.from(src.split(',')[1],'base64'))
+   await page.click('#harbor-comparison form button')
+  }
+ }
  await choose('walk:facade')
  await page.click('#harbor-day')
  await canvas.focus()

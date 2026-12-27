@@ -32,13 +32,15 @@ export async function wetCourt(scene:T.Scene,campus:T.Group,yard:T.Group,terrain
      vec3 baked=texture2D(courtBaked,uvCourt).rgb;
      float valid=step(.001,min(min(uvCourt.x,uvCourt.y),min(1.-uvCourt.x,1.-uvCourt.y)))*
       (1.-smoothstep(.09,.28,abs(worldCourt.y+.295-baked.b*255./72.)));
-     outgoingLight*=1.-valid*min(.68,baked.r*1.18);
+     outgoingLight*=1.-valid*min(.70,baked.r*1.36);
+     vec2 underCanopy=ppRain-vec2(-29.,-8.46);
+     outgoingLight+=rainStrength*diffuseColor.rgb*vec3(.34,.24,.135)*exp(-.42*dot(underCanopy,underCanopy));
      float deltaHeight=abs(worldCourt.y-rainDatum);
      if(rainStrength>0.&&deltaHeight<.31){
       float grainRain=texture2D(runoff,ppRain*.87).r;
       float basin=texture2D(runoff,ppRain*.122+vec2(.23,.17)).r;
       float exposed=1.-valid*baked.g*.82;
-      float waterFilm=rainStrength*(.16+.84*smoothstep(.50,.76,basin+.65*(grainRain-.57)))*exposed;
+      float waterFilm=rainStrength*(.16+.84*smoothstep(.43,.77,basin+.98*(grainRain-.59)))*exposed;
       vec4 mirrorPoint=rainProjection*vec4(worldCourt,1.);
       vec2 samples=mirrorPoint.xy/max(mirrorPoint.w,.001);
       float margin=min(min(samples.x,samples.y),min(1.-samples.x,1.-samples.y));

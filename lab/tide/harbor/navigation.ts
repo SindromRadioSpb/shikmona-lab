@@ -68,6 +68,7 @@ export class WalkSurface{
  private clearance(x:number,z:number,y:number){
   // Planter crowns overhang the kerb. Use the bed footprint, not individual
   // leaves, so the camera stays clear of the foliage on both sides.
+  if(x> -53.19&&x< -34.93&&z>1.66&&z<5.6)return false
   if(x> -41.84&&x< -24.94&&z> -11.31&&z< -9.79)return false
   if(x> -58.15&&x< -44.47&&z> -7.01&&z< -5.68)return false
   // Feet may occupy a step/ramp; protect torso and head, including low ceilings.

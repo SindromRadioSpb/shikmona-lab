@@ -22,14 +22,14 @@ export async function yardPalms(ground:(x:number,z:number)=>number,wind:{value:n
  // The tall windswept pairs stand along the access yard; a single larger feather palm marks the south gallery.
  const palms:[number,number,number,number,boolean][]=[
   [-29.6,-12.6,10.45,3.1,false],[-35.4,-17.8,12.35,2.45,true],[-38.5,-17.4,10.17,2.15,true],
-  [-48.8,-.85,9.44,2.65,false],[-50.4,1.62,11.45,2.40,true],[-52.8,4.10,12.75,2.50,true],
-  [-56.0,4.85,8.95,2.05,true],[-33.9,-19.2,12.3,3.36,false],[-46.4,-17.8,8.8,2.24,false],[-68.4,2.95,10.38,2.1,true],[-64.9,-17.88,8.89,2.07,true]]
+  [-47.6,1.21,9.44,2.35,true],[-48.8,2.52,11.45,2.30,true],[-50.7,3.48,12.75,2.34,true],
+  [-52.45,3.67,9.61,1.90,true],[-44.7,2.26,8.56,1.82,true],[-42.4,2.68,7.82,1.74,true],[-33.9,-19.2,12.3,3.36,false],[-46.4,-17.8,8.8,2.24,false],[-68.4,2.95,10.38,2.1,true],[-64.9,-17.88,8.89,2.07,true]]
  for(const [x,z,h,breadth,fan] of palms){
   const y=ground(x,z)-.12,lean=p((random()-.55)*.95,0,(random()-.4)*1.1)
   const trunkPart:number[]=[],uv:number[]=[],ix:number[]=[]
   const rings=22,sides=18
   for(let j=0;j<=rings;j++){
-   const t=j/rings,r=(fan?.186:.239)+.14*(1-t)**3+.029*Math.sin(t*23.1)+.099*t**8
+   const t=j/rings,r=(fan?.142:.226)+(fan?.058:.104)*(1-t)**3+.029*Math.sin(t*23.1)+.099*t**8
    for(let k=0;k<=sides;k++){
     const a=k/sides*2*Math.PI
     trunkPart.push(x+lean.x*t*t+r*Math.cos(a),y+h*t,z+lean.z*t*t+r*Math.sin(a))
@@ -44,7 +44,7 @@ export async function yardPalms(ground:(x:number,z:number)=>number,wind:{value:n
   const scarTone=new T.Color(fan?0x665649:0x776751)
   for(let j=0;j<(fan?43:33);j++){
    const t=.66+.33*j/(fan?43:33),a=offset+j*2.399963
-   const radius=(fan?.20:.243)+.075*t**8
+   const radius=(fan?.149:.226)+.075*t**8
    const outward=p(Math.cos(a),0,Math.sin(a)),along=p(-outward.z,0,outward.x)
    const center=p(x+lean.x*t*t,y+h*t,z+lean.z*t*t).addScaledVector(outward,radius-.018)
    const n=vertex(center.clone().addScaledVector(along,-.118),scarTone,0)
@@ -204,11 +204,18 @@ function courtShrubs(ground:(x:number,z:number)=>number){
  row(-33.81,-5.54,0,4.81,7,.72,.74)
  row(-64.5,-20.91,-8.4,-3.71,8,2.55,2.2)
  row(-39.6,-30.66,-23,-1.78,16,.43,.83)
+ // Mounded hedge behind the raised entrance and along the lower driveway.
+ row(-56.3,-5.88,10.26,.21,16,.79,.87)
+ row(-52.4,4.29,15.64,.46,22,2.59,2.28)
+ row(-55.6,5.69,13.3,1.01,12,.74,1.10)
+ row(-48.7,2.6,12.24,.68,15,1.28,1.48)
+ row(-66.3,-4.96,6.07,.36,8,.95,1.12)
+ row(-41.1,-10.54,11.7,.05,19,1.12,.92)
  const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.87,envMapIntensity:.55})
  const shrubs=new T.InstancedMesh(geo,mat,beds.length)
  shrubs.name='Salt-pruned shrubs';shrubs.receiveShadow=shrubs.castShadow=true
  beds.forEach(([x,z,h,w],i)=>{
-  const y=Math.max(ground(x,z),x> -43&&z> -17?1.66:0)-.1
+  const y=(Math.abs(z+10.54)<.48&&x>=-41.4?1.73+.93*T.MathUtils.smoothstep(x,-41.5,-39.34):Math.max(ground(x,z),x> -57&&z> -17?1.66:0))-.067
   const q=new T.Quaternion().setFromEuler(new T.Euler((rand()-.5)*.28,rand()*6.28,.08*(rand()-.5)))
   shrubs.setMatrixAt(i,new T.Matrix4().compose(V(x,y,z),q,V(w,h,w*(.75+.35*rand()))))
   shrubs.setColorAt(i,new T.Color(.85+rand()*.24,.92+rand()*.31,.79+.34*rand()))

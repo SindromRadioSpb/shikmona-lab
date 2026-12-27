@@ -6,7 +6,7 @@ import shutil, json, subprocess, hashlib, sys
 root=Path(__file__).resolve().parents[1]
 lab=root/'lab'
 version=json.loads((root/'package.json').read_text('utf-8'))['version']
-out=root/'release'/version
+out=root/'release'/version/('rc3' if '--rc3' in sys.argv else '.')
 out.mkdir(parents=True,exist_ok=True)
 node=Path(shutil.which('node.exe'))
 assert subprocess.check_output([node,'-p','process.arch'],text=True).strip()=='x64'
@@ -59,6 +59,8 @@ def package(source):
         files['licenses/'+name]=lab/'tide/harbor'/name
     for name in ['landscapeCity.json','landscapePlants.json','yardSurveyTransit.json']:
         files['licenses/OSM/'+name]=lab/'tide/harbor'/name
+    for name in ['WORLD-VEHICLES-RU.md','WORLD-FABRIC-RU.md','WORLD-TERRAIN-RU.md']:
+        files['licenses/'+name]=root/'docs'/name
     files['Фотосверка.html']=out/'Фотосверка.html'
     files['licenses/Harbor-3D.md']=lab/'tide/harbor/CREDITS.md'
     files['licenses/OSM/shikmona-geography.json']=lab/'tide/harbor/geography.json'

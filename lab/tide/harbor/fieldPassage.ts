@@ -9,7 +9,10 @@ import pierUrl from './field-pier.jpg'
 import treadUrl from './field-path.jpg'
 import concreteUrl from './concrete_wall_006-diff.jpg'
 import gravelUrl from './shore-kurkar.jpg'
-import normalUrl from './concrete_wall_006-nor_gl.jpg'
+import normalUrl from './entry-grain.jpg'
+import weatherUrl from './entry-weather.jpg'
+import abrasionUrl from './breakwater-cast.jpg'
+import corrosionUrl from './breakwater-corrosion.jpg'
 
 const along=new T.Vector3(.145,0,-.98943).normalize(),inward=new T.Vector3(along.z,0,-along.x)
 const upright=new T.Vector3(0,1,0)
@@ -72,9 +75,9 @@ export function removeCircularFoundation(model:T.Object3D){
 
 export async function fieldPassage(){
  const loader=new T.TextureLoader()
- const [front,side,ceiling,tread,concrete,normal,pier,gravel]=await Promise.all([frontUrl,flankUrl,ceilingUrl,treadUrl,concreteUrl,normalUrl,pierUrl,gravelUrl].map(url=>loader.loadAsync(url)))
- for(const tex of [front,side,ceiling,tread,concrete,normal,pier,gravel]){tex.anisotropy=8;tex.wrapS=tex.wrapT=T.RepeatWrapping}
- for(const tex of [front,side,ceiling,tread,concrete,pier,gravel])tex.colorSpace=T.SRGBColorSpace
+ const [front,side,ceiling,tread,concrete,normal,pier,gravel,abrasion,oxidation,weather]=await Promise.all([frontUrl,flankUrl,ceilingUrl,treadUrl,concreteUrl,normalUrl,pierUrl,gravelUrl,abrasionUrl,corrosionUrl,weatherUrl].map(url=>loader.loadAsync(url)))
+ for(const tex of [front,side,ceiling,tread,concrete,normal,pier,gravel,abrasion,oxidation,weather]){tex.anisotropy=8;tex.wrapS=tex.wrapT=T.RepeatWrapping}
+ for(const tex of [front,side,ceiling,tread,concrete,pier,gravel,abrasion,oxidation])tex.colorSpace=T.SRGBColorSpace
  const surface=(map:T.Texture,roughness:number,color=0xffffff)=>new T.MeshStandardMaterial({map,roughness,color,side:T.DoubleSide})
  const north=surface(front,.85),sea=surface(side,.78),soffit=surface(ceiling,.88,0xccc9c0)
  const walkway=surface(tread,.36,0xbdbbb1),form=surface(concrete,.79,0xccccbd)
@@ -87,7 +90,7 @@ export async function fieldPassage(){
  mortar.name='Passage / mortar'
  const dark=new T.MeshStandardMaterial({color:0x26322f,roughness:.66})
  const glass=new T.MeshStandardMaterial({color:0x6d868a,roughness:.28,metalness:.29})
- const steel=new T.MeshStandardMaterial({color:0x7e5035,roughness:.81,metalness:.25})
+ const steel=new T.MeshStandardMaterial({color:0xd4b282,map:oxidation,roughness:.81,metalness:.21})
  trim.name='Passage / stone repairs'
  const aluminium=new T.MeshStandardMaterial({color:0x828783,roughness:.56,metalness:.58})
  // Stable names allow the same fabric to be identified after export.
@@ -100,50 +103,155 @@ export async function fieldPassage(){
   const pale=m===render||m===chalk||m===trim||m===mortar
   const gravelBed=m===ballast
   m.normalMap=normal
-  m.normalScale.setScalar(m===walkway?.19:.24)
+  m.normalScale.setScalar(m===walkway?.13:.18)
+  const treadFace=m===walkway,pierFace=m===wetPost,wallFace=m===sea
+  Object.assign(m.userData,{abrasion,oxidation,weather})
   m.onBeforeCompile=s=>{
+   Object.assign(s.uniforms,{
+    abrasionScan:{value:abrasion},rustScan:{value:oxidation},depositScan:{value:weather}
+   })
+   if(treadFace)s.uniforms.shoreGrit={value:gravel}
    s.vertexShader='varying vec3 passageP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npassageP=position;')
-   s.fragmentShader='varying vec3 passageP;\n'+s.fragmentShader
+   s.fragmentShader=`varying vec3 passageP;
+    uniform sampler2D abrasionScan,rustScan,depositScan;
+    ${treadFace?'uniform sampler2D shoreGrit;':''}
+   `+s.fragmentShader
     .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
      vec2 delta=passageP.xz-vec2(11.90,2.65);
-     vec2 st=vec2(dot(delta,vec2(.145,-.98943)),dot(delta,vec2(-.98943,-.145)));
-     // Retain a metric grain even on the perspective-corrected photo patches.
-     vec2 detailP=vec2(st.x+.82*st.y,passageP.y+.22*(st.x-st.y));
-     vec2 pores=texture2D(normalMap,detailP*2.15).rg-.5;
-     float stone=texture2D(normalMap,detailP*.21).r;
-     float falloff=1.-smoothstep(1.20,5.25,length(cameraPosition-passageP));
-     float wear=texture2D(normalMap,detailP*.92+pores*.095).g;
-     diffuseColor.rgb*=1.+falloff*clamp((wear-.5)*1.82,-.23,.24);
-     diffuseColor.rgb*=clamp(1.+.92*(pores.r+pores.g),.67,1.29);
-     ${pale?`
-      float crust=smoothstep(.28,.83,stone+.23*pores.g);
-      diffuseColor.rgb=mix(vec3(.38,.39,.39),diffuseColor.rgb,.74);
-      diffuseColor.rgb*=mix(vec3(.82,.76,.69),vec3(1.08,1.09,1.1),crust);
-     `:gravelBed?`
-      vec3 grit=texture2D(map,st*vec2(3.41,3.37)).rgb;
-      diffuseColor.rgb=mix(diffuseColor.rgb,grit,.64)*vec3(.64,.71,.82);
+     mat2 passageAxes=mat2(.145,-.98943,-.98943,-.145);
+     vec2 st=passageAxes*delta;
+     vec3 castN=normalize(cross(dFdx(passageP),dFdy(passageP)));
+     float horizontal=step(.68,abs(castN.y));
+     float below=step(.68,-castN.y);
+     float deck=step(.68,castN.y);
+     // Use metres on each return and run the narrow streaks vertically.
+     // Artwork on the registered front wall stays in its survey coordinates.
+     float alongFace=abs(dot(castN.xz,vec2(.145,-.98943)))>.69?st.y:st.x;
+     vec2 meter=mix(vec2(alongFace,passageP.y),st,horizontal);
+     vec2 grit=texture2D(normalMap,meter*1.47+vec2(.16,.31)).rg-.5;
+     vec3 field=texture2D(depositScan,meter*.34+vec2(.63,.09)).rgb;
+     vec3 finish=texture2D(abrasionScan,meter*.20+vec2(.13,.36)).rgb;
+     float gravelTone=clamp((finish.g-.056)*10.,-.36,.64);
+     float dust=texture2D(depositScan,meter*vec2(2.26,.26)+vec2(.19,.63)).g;
+     float pits=smoothstep(.69,.87,field.b+.37*grit.r);
+     ${wallFace?`
+      // The grazing end of the photographed wall has very low texel density.
+      // Fade into a scanned, chipped pour instead of magnifying panorama blur.
+      float farPour=smoothstep(8.14,12.39,st.x);
+      float band=1.-smoothstep(1.09,2.42,passageP.y+gravelTone*.82+.25*(field.r-.5));
+      vec3 limeTone=mix(vec3(.385,.377,.365),vec3(.199,.187,.179),band);
+      diffuseColor.rgb=mix(diffuseColor.rgb,limeTone*(.98+.54*gravelTone-.28*pits),farPour*.79);
+     `:pierFace?`
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.307,.308,.307)*(.85+gravelTone-.32*pits),.44);
      `:''}
+     float grainScale=.45+.55*(1.-smoothstep(2.,12.,length(cameraPosition-passageP)));
+     diffuseColor.rgb*=clamp(1.+grainScale*(.94*grit.r+.61*grit.g+.23*(field.r-.50)),.61,1.36);
+     ${pale?`
+      diffuseColor.rgb=mix(vec3(.39,.397,.389),diffuseColor.rgb,.62);
+      diffuseColor.rgb*=1.+.65*gravelTone-.19*pits;
+     `:gravelBed?`
+      vec3 fragments=texture2D(map,st*vec2(3.41,3.37)).rgb;
+      diffuseColor.rgb=mix(diffuseColor.rgb,fragments,.64)*vec3(.64,.71,.82);
+      // Sand is blown over the outer apron beyond the beam in 157.
+      // Keep it damp but granular, out of the planar mirror on the walkway.
+      float outer=step(13.8,st.x);
+      float drift=smoothstep(14.13,16.68,st.x+.95*gravelTone+.48*(field.g-.5));
+      vec3 wetBed=mix(vec3(.094,.078,.059)*(1.+.55*gravelTone),diffuseColor.rgb,drift);
+      diffuseColor.rgb=mix(diffuseColor.rgb,wetBed,outer);
+     `:`
+      diffuseColor.rgb*=1.+.39*gravelTone-.18*pits;
+     `}
      float clearOfWall=length(max(max(vec2(4.60,2.02)-st,st-vec2(13.80,7.50)),0.));
      float junction=min(abs(passageP.y-.32),abs(passageP.y-3.728));
-     float shade=.58+.42*smoothstep(0.,.34,junction+clearOfWall);
-     float wash=1.-smoothstep(.21,.62,passageP.y+.48*(stone-.5)+pores.r*.22);
-     float salt=1.-smoothstep(.005,.11,abs(passageP.y-.53+.66*(stone-.5)));
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.41,.39,.34),.33*salt);
-     diffuseColor.rgb*=mix(vec3(1.),vec3(.46,.51,.45),wash);
-     roughnessFactor=mix(roughnessFactor,.29,wash);
-    ${m===walkway?`
-     float fringe=1.-smoothstep(.42,.97,st.y+.85*(stone-.5));
-     float moss=1.-smoothstep(.15,.56,clearOfWall+.23*(stone-.5));
-     diffuseColor.rgb*=mix(vec3(1.),vec3(.55,.71,.37),moss);
-     diffuseColor.rgb*=1.-.20*fringe;
-     roughnessFactor=mix(.32,.14,max(fringe,moss));
-    `:''}`)
+     float shade=.51+.49*smoothstep(0.,.34,junction+clearOfWall);
+     // 149, 152 and 157 show a pale salt fringe above a damp dark plinth.
+     // Separate the irregular wash mark from the patchy green growth.
+     float bandY=passageP.y-.49+.25*(field.r-.49)+.13*gravelTone+.085*grit.g;
+     float wash=1.-smoothstep(-.18,.117,bandY);
+     float salt=(1.-smoothstep(.005,.096,abs(bandY)))*smoothstep(.18,.68,field.g+.25*grit.x);
+     float bloom=(1.-horizontal)*smoothstep(.27,.61,field.b-field.r+.16*dust);
+     float growth=(1.-smoothstep(-.33,.03,bandY))*smoothstep(.18,.79,.74*dust+.39*field.b+.32*grit.x);
+     diffuseColor.rgb*=mix(vec3(1.),vec3(.36,.39,.37),wash);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.056,.023),growth*.72);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.54,.53,.47),.54*salt*(1.-horizontal)+.47*bloom);
+     roughnessFactor=clamp(mix(roughnessFactor,.31,wash)+.14*(field.r-.5),.18,.94);
+     ${gravelBed?`
+      roughnessFactor=mix(roughnessFactor,.42+.32*drift,outer);
+      diffuseColor.rgb*=1.+.65*outer;
+     `:''}
+    ${treadFace?`
+     // A salt-encrusted arris and local pools along the outer 50 cm. Their
+     // boundaries follow the same pitted field that perturbs the reflection.
+     float seaEdge=abs(st.y-.34);
+     float fringe=1.-smoothstep(.09,.76,seaEdge+.37*(field.g-.5));
+     float moss=1.-smoothstep(.04,.47,clearOfWall+.27*(field.r-.5));
+     vec3 shell=texture2D(shoreGrit,st*3.2).rgb;
+     float puddle=deck*smoothstep(.42,.85,.64*field.g+.18*gravelTone+.22*dust+.36*fringe+.18*moss);
+     float algae=clamp(moss+.6*fringe+.72*(1.-smoothstep(.4,3.62,st.x)),0.,1.);
+     float strand=smoothstep(13.21,14.51,st.x+.35*gravelTone);
+     float sand=smoothstep(.37,.80,.38*field.g+.53*shell.g+.12*dust+.26*moss+.20*strand)*deck;
+     vec3 exposed=vec3(.177,.137,.106)*(1.+gravelTone+.36*grit.y);
+     diffuseColor.rgb=mix(diffuseColor.rgb,exposed,.53);
+     diffuseColor.rgb*=mix(vec3(1.),vec3(.48,.66,.27),algae*(.23+growth));
+     diffuseColor.rgb=mix(diffuseColor.rgb,shell*vec3(.56,.51,.46),sand*.76);
+     diffuseColor.rgb*=1.-.22*puddle;
+     float lipSeal=1.-smoothstep(.013,.053,seaEdge+.052*(dust-.5)+.041*grit.x);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.243,.157),lipSeal*.69);
+     roughnessFactor=mix(.43,.153,puddle);
+    `:gravelBed?'':`
+     // Keep only the measured oxidation masks and the colour of exposed
+     // iron. The scan's yellow paint does not belong on this concrete.
+     vec3 iron=texture2D(rustScan,meter*vec2(.49,.48)+.14).rgb;
+     float scar=1.-smoothstep(.015,.063,iron.g);
+     float jointDist=abs(fract((st.x-3.47)/.697+.5)-.5)*.697;
+     float beamEdge=1.-smoothstep(.01,.10,jointDist+.055*(field.b-.5));
+     float pierLine=1.-smoothstep(.01,.15,abs(fract(alongFace*3.12+.041*field.g)-.5));
+     float peel=smoothstep(.51,.89,scar*.67+.59*pits+.31*field.r);
+     float ironDust=below*(.1+.44*beamEdge+.22*peel)+(1.-horizontal)*(.10+.22*wash+.19*peel${pierFace?'+.39*pierLine':''});
+     float oxide=scar*ironDust;
+     ${pierFace||wallFace?`
+      float groove=abs(fract(meter.x*.839+.32+.006*grit.y)-.50);
+      float fissure=1.-smoothstep(.001,.007+.36*fwidth(meter.x),groove);
+      float stainRun=(1.-smoothstep(.007,.104,groove+.019*gravelTone))*(1.-smoothstep(.16,.58,dust));
+      float brine=smoothstep(.22,.72,field.g-gravelTone*.36);
+      diffuseColor.rgb*=1.-.26*brine*fissure;
+      oxide+=.61*stainRun+.13*scar*brine;
+     `:''}
+     diffuseColor.rgb*=1.-below*(.08+.26*beamEdge+.21*peel);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.182,.078,.032)*(1.+gravelTone),clamp(oxide,.0,.83));
+     diffuseColor.rgb*=1.-.26*peel;
+     ${pierFace?`
+      diffuseColor.rgb*=1.-.16*pierLine*(.41+scar);
+      diffuseColor.rgb*=.84+.25*dust;
+     `:''}
+    `}`)
+    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+     // Height is in metres. Derivatives preserve the apparent aggregate
+     // size across the stretched patch at the pier and oblique views.
+     float micro=.0022*field.b+.0012*gravelTone-.0015*pits+.00058*grit.x;
+     ${treadFace?'micro*=1.-.57*puddle;':pierFace||wallFace?'micro-=.0028*fissure*brine+.002*peel;':''}
+     vec3 dxCast=dFdx(-vViewPosition),dyCast=dFdy(-vViewPosition);
+     vec3 aCast=cross(dyCast,normal),bCast=cross(normal,dxCast);
+     float detCast=dot(dxCast,aCast);
+     normal=normalize(max(abs(detCast),1.e-9)*normal-sign(detCast)*(aCast*dFdx(micro)+bCast*dFdy(micro)));`)
     .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-     reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.43,.44,.45);
+     reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.41,.434,.45);
      reflectedLight.indirectDiffuse*=shade;
-     reflectedLight.indirectSpecular*=shade;`)
+     reflectedLight.indirectSpecular*=shade;
+     ${treadFace?`
+      // Trace only the two open sides in the existing sky reflection.
+      vec3 wetRay=reflect(normalize(passageP-cameraPosition),normal*mat3(viewMatrix));
+      vec2 r=passageAxes*wetRay.xz;
+      float toEdge=max(.0,st.y-.13)/max(.001,-r.y);
+      float through=1.-smoothstep(2.68,3.69,wetRay.y*toEdge+.32);
+      float toGate=max(0.,13.67-st.x)/max(.001,r.x);
+      float opening=(1.-smoothstep(.39,.74,abs(st.y+r.y*toGate-1.42)))*(1.-smoothstep(1.8,2.4,.32+wetRay.y*toGate));
+      float access=max(through,opening);
+      reflectedLight.indirectSpecular*=mix(.66,1.19+.64*puddle,access);
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.17,.166,.14);
+     `:''}`)
   }
-  m.customProgramCacheKey=()=>m===walkway?'passage-spray':pale?'passage-pale':gravelBed?'passage-gravel':'passage-wall'
+  m.customProgramCacheKey=()=>treadFace?'passage-spray':pale?'passage-pale':gravelBed?'passage-gravel':pierFace?'passage-pier':wallFace?'passage-return':'passage-wall'
  }
  // Dust and salt collect around the inner gasket. Tint the recess using
  // local pane coordinates, independent of the observer and time of day.
@@ -219,10 +327,18 @@ export async function fieldPassage(){
   const bar=new T.CylinderGeometry(.009,.014,hi-lo,6)
   store(steel,bar.translate(...pos(s,(lo+hi)/2,t0-.005).toArray()))
  }
- // Lighter worn concrete on the seaward arris, with a narrow recessed joint.
- for(let k=0;k<5;k++){
-  const a=k*2.9+.01
-  box(a+1.42,.284,.324,2.82,.069,.024,form)
+ // Small returns of broken mortar along the seaward arris. The inner
+ // side and the walking height are continuous. The uneven strip stays
+ // outside the foot support radius and adds only four faces per interval.
+ const edge=(i:number)=>{
+  const s=-.623+i*14.92/68
+  const loss=.5+.5*Math.sin(i*5.18+.72*Math.cos(i*1.1))
+  const t=.299+.028*loss,y=.308-.035*loss*loss
+  return [pos(s,.12,t),pos(s,y,t),pos(s,.3206,.338)]
+ }
+ for(let i=0;i<68;i++){
+  const a=edge(i),b=edge(i+1)
+  for(const j of [0,1])quad(a[j],b[j],b[j+1],a[j+1],trim,[i*.096,j*.046,(i+1)*.096,(j+1)*.046])
  }
  for(let s=1.20;s<14;s+=2.9)box(s,.323,1.19,.012,.009,1.72,dark)
  // Cross beam and short pier at the far end frame daylight beyond the passage.
@@ -230,7 +346,7 @@ export async function fieldPassage(){
  box(13.25,3.61,1.08,.21,.242,2.34,trim)
  box(13.86,.09,.25,1.18,.51,1.19,wetPost)
  box(13.86,2.61,.25,1.09,6.18,1.11,wetPost)
- box(16.815,.08,1.49,4.78,.43,2.28,walkway)
+ box(16.815,.08,1.49,4.78,.43,2.28,ballast)
  // The lintel sits on a recessed panel between the pier and the outside
  // edge of the slot in 149 / 157. Keep clear headroom along the dry path.
  box(14.02,1.27,.335,1.11,2.0,.95,render)

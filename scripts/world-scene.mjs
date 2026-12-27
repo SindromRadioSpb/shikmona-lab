@@ -22,6 +22,8 @@ try{
  const surveyResult=await page.evaluate(()=>{
   const {nav}=window.survey
   const result=[]
+  const lane=nav.spawn(-63,8.04,1.64,.5)
+  if(!lane||lane.y<3.25||nav.move(lane,7,.47).x< -56.2)throw Error('Service lane lost support above the shore')
   for(const z of [-8.96,-8.46,-7.96])for(const stride of [.1,.0275,.055,.021]){
    let p=nav.spawn(-52,z,1.73)
    const steps=[]
@@ -88,7 +90,7 @@ try{
     const g=m.geometry,mat=m.material
     if(Array.isArray(mat)||!mat.visible||!g.attributes.position?.count)continue
     const pic=t=>t?.image?.src?.split('/').pop().split('?')[0]||''
-    const rec={group,name:m.name||m.parent.name||mat.name||group,material:mat.name,base:mat.color.toArray(),metal:mat.metalness,rough:mat.roughness,alpha:mat.opacity,texture:pic(mat.map),normal:pic(mat.normalMap),flip:mat.map?.flipY,scale:mat.map?.repeat.toArray(),world:m.matrixWorld.toArray()}
+    const rec={group,name:m.name||m.parent.name||mat.name||group,material:mat.name,base:mat.color.toArray(),metal:mat.metalness,rough:mat.roughness,alpha:mat.opacity,texture:pic(mat.map),cutout:pic(mat.alphaMap),normal:pic(mat.normalMap),flip:mat.map?.flipY,scale:mat.map?.repeat.toArray(),world:m.matrixWorld.toArray()}
     for(const key of ['position','uv','color','normal']){
      const a=g.getAttribute(key)
      if(!a||key==='color'&&!mat.vertexColors)continue
@@ -117,7 +119,7 @@ try{
   if(key.startsWith('observe:')||key.startsWith('walk:'))await page.selectOption('#visitor-places',key)
   await page.evaluate(id=>{
    const {cam,paint}=window.survey
-   const poses={approach:[-52,3.41,-8.46,-24,6,-8.46],entry:[-39,4.34,-8.46,-20,5,-8.46],reverse:[-36,4.34,-8.46,-64,3.6,-8.46],deep:[12.08,2,-5.8,13,1.7,-13],corner:[-34,3.34,-11,-23,4,-8]}
+   const poses={lane:[-63,3.26,7.7,-20,7.8,9.4],lot:[-68,3.30,-6.87,-24,7.8,-5.3],lobby:[-31,4.34,-8.46,-26,4,-8.46],rail:[-42,3.42,-8.46,-20,6.75,-8.46],under:[11.76,2.0,-1.94,8.64,1.86,-2.53],low:[12.5,2,-9.6,15.2,1.18,-12],approach:[-52,3.41,-8.46,-24,6,-8.46],entry:[-39,4.34,-8.46,-20,5,-8.46],reverse:[-36,4.34,-8.46,-64,3.6,-8.46],deep:[12.08,2,-5.8,13,1.7,-13],corner:[-34,3.34,-11,-23,4,-8]}
    if(!poses[id])return
    const [x,y,z,a,b,c]=poses[id]
    cam.position.set(x,y,z);cam.lookAt(a,b,c);cam.fov=60;cam.clearViewOffset();cam.updateProjectionMatrix();paint()

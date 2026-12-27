@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {sculptApron} from './shore-apron'
-import {cutLandwardGallery} from './campusCourt'
+import {fabricMaps,marineFinish} from './campusFabric'
+import {cutLandwardGallery,cutServiceLights} from './campusCourt'
 import {applyFacadeStudy,marineAtlas,rememberFacadeFrame} from './facadeStudy'
 import {beachScrub,shelfMaps,tidalShelf} from './shore-shelf'
 import stoneUrl from './shore-kurkar.jpg'
@@ -15,8 +16,9 @@ async function surfaces(name:string){
  return {albedo,normal,roughness}
 }
 export async function inspectMaterials(model:T.Object3D,gust:{value:number},coast?:Awaited<ReturnType<typeof shelfMaps>>){
- const [concrete,stone,study]=await Promise.all([surfaces('concrete_wall_006'),coast?.capping??new T.TextureLoader().loadAsync(stoneUrl),marineAtlas()])
+ const [fabric,concrete,stone,study]=await Promise.all([fabricMaps(),surfaces('concrete_wall_006'),coast?.capping??new T.TextureLoader().loadAsync(stoneUrl),marineAtlas()])
  cutLandwardGallery(model)
+ cutServiceLights(model)
  model.updateWorldMatrix(true,true)
  stone.colorSpace=T.SRGBColorSpace;stone.wrapS=stone.wrapT=T.RepeatWrapping;stone.anisotropy=8
  concrete.albedo.repeat.set(1.9,1.9);concrete.normal.repeat.copy(concrete.albedo.repeat);concrete.roughness.repeat.copy(concrete.albedo.repeat)
@@ -162,6 +164,7 @@ export async function inspectMaterials(model:T.Object3D,gust:{value:number},coas
      `).replace('#include <opaque_fragment>',`\n      vec3 pp=portPos;float edgeShadow=exp(-max(0.,pp.y-3.85)*1.4);\n      float underside=1.-smoothstep(-.72,.05,normalize(portN).y);\n      outgoingLight*=1.-.44*underside;outgoingLight*=1.-.24*edgeShadow*(1.-smoothstep(2.8,5.,pp.y));\n      ${glass?'float upperEdge=min(abs(pp.y-8.8),min(abs(pp.y-12.55),abs(pp.y-15.62)));outgoingLight*=.68+.30*smoothstep(.0,.63,upperEdge);':''}\n      #include <opaque_fragment>`)
    }
    applyFacadeStudy(m,study,glass?'glass':'wall')
+   if(glass||!/roof|rock/i.test(m.name))marineFinish(m,fabric,glass?'pane':'original')
   }
  })
 }

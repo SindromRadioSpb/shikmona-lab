@@ -72,7 +72,20 @@ def material(r):
  base=(*r['base'],1)
  tex=r['texture']
  glass=any(n in name.lower() for n in ['glass','window','glazing','inland pane'])
- if glass:base=(.055,.095,.12,1)
+ if name=='Entrance · sheltered light':
+  bsval('Emission Color',(1,.73,.43,1));bsval('Emission Strength',3.9)
+ if tex in ['shrub_02.jpg','shrub_03.jpg','grass_bermuda_01.jpg']:
+  opacity=make('TexImage',-490,-995)
+  opacity.image=bpy.data.images.load(str(lib/(tex[:-4]+'-cut.png')),check_existing=True)
+  opacity.image.colorspace_settings.name='Non-Color'
+  threshold=make('Math',-170,-940);threshold.operation='GREATER_THAN';threshold.inputs[1].default_value=.36
+  link(opacity.outputs[0],threshold.inputs[0]);link(threshold.outputs[0],bs.inputs['Alpha'])
+  bsval('Subsurface Weight',.014)
+ if glass:
+  base=(.064,.098,.11,1)
+  bsval('Coat Weight',.54);bsval('Coat Roughness',.085)
+ if name.endswith('_Paint') or name.endswith('_Metal'):
+  bsval('Coat Weight',.68);bsval('Coat Roughness',.137)
  bsval('Roughness',.135 if glass else r.get('rough',.8))
  bsval('Metallic',.37 if glass else r.get('metal',0))
  if name=='Foliage':base=(.075,.096,.039,1)
@@ -87,14 +100,14 @@ def material(r):
  P=geo.outputs['Position']
  if tex and (lib/tex).is_file() and 'uvData' in r:
   im=make('TexImage',-1110,120);im.image=bpy.data.images.load(str(lib/tex),check_existing=True)
-  if name=='Washed aggregate':base=(.54,.46,.36,1)
-  if name=='IOLR / yard':base=(.32,.30,.26,1)
+  if name=='Washed aggregate':base=(1.31,1.18,.935,1)
+  if name=='IOLR / yard':base=(.42,.39,.34,1)
   elif tex=='landscapeGround.jpg':base=mix((.34,.295,.215,1),im.outputs[0],.57,'MULTIPLY',-550,310)
   else:base=mix(base,im.outputs[0],.88,'MULTIPLY',-550,310)
  def noise(scale,x,y):
   noise=make('TexNoise',x,y);noise.inputs['Scale'].default_value=scale;noise.inputs['Detail'].default_value=4.5
   link(P,noise.inputs['Vector']);return noise.outputs[0]
- if not glass and r.get('metal',0)<.4:
+ if not glass and r.get('metal',0)<.4 and not name.endswith('_Paint') and not name.startswith('Hedge') and name!='Bermuda grass':
   fine=noise(96,-980,-680)
   macro=noise(1.17,-980,-310)
   stains=make('ValToRGB',-720,-310)
@@ -104,7 +117,7 @@ def material(r):
   link(macro,stains.inputs[0])
   base=mix(base,stains.outputs[0],.41,'MULTIPLY',-295,90)
   if 'IOLR /' in name or 'precast' in name.lower() or 'Washed' in name or 'asphalt' in name:
-   tex=make('TexImage',-1090,830);tex.image=bpy.data.images.load(str(lib/'concrete_wall_006-diff.jpg'),check_existing=True)
+   tex=make('TexImage',-1090,830);tex.image=bpy.data.images.load(str(lib/'campus-cast.jpg'),check_existing=True)
    tex.projection='BOX';tex.projection_blend=.19
    scale=make('VectorMath',-1380,880);scale.operation='MULTIPLY'
    scale.inputs[1].default_value=(.38,.38,.24)
@@ -118,6 +131,41 @@ def material(r):
    bsval('Coat Weight',.65)
    bsval('Coat Roughness',.085)
    link(macro,bs.inputs['Roughness'])
+ # Project formwork in metres, including the side returns of the same pour.
+ if name in ['Marine aggregate precast','IOLR / facade','IOLR / panel','IOLR / concrete','IOLR / spandrel','IOLR / under','Salt stained limewash','Yard · concrete','Yard · render','Passage / limewash','Passage / precast']:
+  panel=make('TexImage',-1180,1680)
+  panel.image=bpy.data.images.load(str(out/'shutter.jpg'),check_existing=True)
+  panel.projection='BOX';panel.projection_blend=.035
+  metric=make('VectorMath',-1480,1680);metric.operation='MULTIPLY'
+  metric.inputs[1].default_value=(1/10.8,1/10.8,1/6.4)
+  link(P,metric.inputs[0]);link(metric.outputs[0],panel.inputs[0])
+  base=mix(base,panel.outputs[0],.62,'MIX',-14,820)
+  if name=='Marine aggregate precast':
+   castBump=make('Bump',-340,1660);castBump.inputs['Distance'].default_value=.025
+   castBump.inputs['Strength'].default_value=.44
+   link(panel.outputs[0],castBump.inputs['Height']);link(castBump.outputs[0],bs.inputs['Normal'])
+ if name in ['Washed aggregate','Yard · asphalt','Yard · paving','IOLR / yard','Passage / spray tread']:
+  grime=make('TexImage',-1240,1670)
+  grime.image=bpy.data.images.load(str(lib/'entry-weather.jpg'),check_existing=True)
+  grime.image.colorspace_settings.name='Non-Color'
+  grainP=make('VectorMath',-1510,1680);grainP.operation='MULTIPLY'
+  grainP.inputs[1].default_value=(.137,.137,.33)
+  link(P,grainP.inputs[0]);link(grainP.outputs[0],grime.inputs['Vector'])
+  drop=make('SeparateColor',-915,1650)
+  link(grime.outputs[0],drop.inputs[0])
+  runoff=make('ValToRGB',-621,1640);runoff.color_ramp.elements[0].position=.32
+  runoff.color_ramp.elements[0].color=(.084,.072,.054,1)
+  runoff.color_ramp.elements[1].position=.70
+  runoff.color_ramp.elements[1].color=(.92,.88,.80,1)
+  link(drop.outputs[1],runoff.inputs[0])
+  base=mix(base,runoff.outputs[0],.58,'MULTIPLY',-155,988)
+  link(runoff.outputs[0],bs.inputs['Roughness'])
+  link(drop.outputs[2],bs.inputs['Coat Roughness'])
+ if name!='Marine aggregate precast' and r.get('normal') and (lib/r['normal']).is_file() and 'uvData' in r and not glass:
+  normalTex=make('TexImage',-912,-1240);normalTex.image=bpy.data.images.load(str(lib/r['normal']),check_existing=True)
+  normalTex.image.colorspace_settings.name='Non-Color'
+  relief=make('NormalMap',-265,-1210);relief.inputs['Strength'].default_value=.46
+  link(normalTex.outputs[0],relief.inputs['Color']);link(relief.outputs['Normal'],bs.inputs['Normal'])
  if r['group']=='terrain' and 'colorData' in r and 'uvData' in r and read(r,'uvData',2)[:,1].min() < -1.1:
   # Preserve surveyed facade bay count and storey height, including stepped plots.
   uv=make('TexCoord',-1020,1050)
@@ -145,12 +193,12 @@ def build():
  s.cycles.use_denoising=True
  s.cycles.max_bounces=6;s.cycles.sample_clamp_indirect=4
  s.render.resolution_percentage=100
- s.render.resolution_x=1600;s.render.resolution_y=900;s.cycles.samples=32
- s.view_settings.exposure=.24;s.view_settings.view_transform='AgX'
+ s.render.resolution_x=1920;s.render.resolution_y=1080;s.cycles.samples=32
+ s.view_settings.exposure=.17;s.view_settings.view_transform='AgX'
  s.view_settings.look='AgX - Medium High Contrast'
  s.world=bpy.data.worlds.new('Haifa · winter sky');s.world.use_nodes=True
  sky=s.world.node_tree.nodes.new('ShaderNodeTexEnvironment')
- sky.image=bpy.data.images.load(str(lib/'selected-overcast.hdr'));sky.location=(-570,0)
+ sky.image=bpy.data.images.load(str(lib/'harbor-cloud.hdr'));sky.location=(-570,0)
  bg=s.world.node_tree.nodes.get('Background')
  bg.inputs[1].default_value=.76;s.world.node_tree.links.new(sky.outputs[0],bg.inputs[0])
  groups={}
@@ -254,7 +302,7 @@ def build():
  foam.color_ramp.elements[1].position=.83;foam.color_ramp.elements[1].color=(.62,.685,.68,1)
  nt.links.new(noise.outputs[0],foam.inputs[0]);nt.links.new(foam.outputs[0],bs.inputs['Base Color'])
  mesh.materials.append(m)
- sun=bpy.data.lights.new('Cloud break','SUN');sun.energy=1.52;sun.angle=.18;sun.color=(1,.896,.78)
+ sun=bpy.data.lights.new('Cloud break','SUN');sun.energy=1.31;sun.angle=.25;sun.color=(1,.963,.92)
  ob=bpy.data.objects.new('Cloud break',sun);groups['sea'].objects.link(ob)
  ob.rotation_euler=Vector((.78,-.58,-1.25)).to_track_quat('-Z','Y').to_euler()
  def camera(name,eye,target,fov):
@@ -272,8 +320,13 @@ def build():
  camera('03 Parking',(-36,4.34,-8.46),(-64,3.5,-8.46),55)
  camera('04 Underneath',(12.08,2,-5.8),(13,1.7,-13),63)
  camera('05 Steps',(-44,3.41,-8.46),(-24,5.2,-8.46),58)
+ camera('07 Delivery lane',(-63,3.26,7.7),(-20,7.8,9.4),47)
+ camera('08 Arrival',(-68,3.30,-6.87),(-24,7.8,-5.3),47)
  camera('06 Court return',(-38,3.34,-13),(-22,5,-8),55)
  bpy.context.view_layer.update()
+ credits=bpy.data.texts.new('Sources and licences')
+ for path in [lib/'CREDITS.md',root/'docs/WORLD-VEHICLES-RU.md',root/'docs/WORLD-FABRIC-RU.md',lib/'shore-credits.md',lib/'landscapeSources.md']:
+  credits.write(path.read_text(encoding='utf8')+'\n\n')
  bpy.ops.file.pack_all()
  say('objects',len(bpy.data.objects),'faces',sum(len(m.polygons) for m in bpy.data.meshes))
  bpy.ops.wm.save_as_mainfile(filepath=str(out/'Shikmona.blend'),compress=True)
@@ -285,9 +338,9 @@ def build():
    d.use=d.type=='OPTIX';say(d.name,d.type,d.use)
   if any(d.use for d in prefs.devices):s.cycles.device='GPU'
   s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=95
-  s.render.resolution_percentage=90;s.cycles.samples=16
+  s.render.resolution_percentage=100;s.cycles.samples=32
   bpy.app.handlers.render_stats.append(lambda *a:say(str(a)[:100]))
-  for cam in ['01 Court','04 Underneath','piers','05 Steps','rear','03 Parking','aerial']:
+  for cam in ['01 Court','04 Underneath','piers','05 Steps','rear','03 Parking','aerial','07 Delivery lane','08 Arrival']:
    say('render',cam)
    s.camera=bpy.data.objects[cam];s.render.filepath=str(out/(cam+'.jpg'))
    bpy.ops.render.render(write_still=True)

@@ -23,7 +23,7 @@ for(const width of [320,360,390,768]){
  assert.doesNotMatch(await page.locator('.tide').innerText(),/[а-яё]/i)
  if(width===320)await page.screenshot({path:'build/phone-fixed.jpg',type:'jpeg',fullPage:true})
 }
-await page.goto(pathToFileURL('release/0.9.4/Фотосверка.html').href)
+await page.goto(pathToFileURL(process.argv[3]??'release/0.9.4/Фотосверка.html').href)
 await page.waitForFunction(()=>[...document.images].slice(0,-1).every(i=>i.complete&&i.naturalWidth>0))
 await page.locator('figure a').first().click()
 await page.locator('dialog[open] img').waitFor()

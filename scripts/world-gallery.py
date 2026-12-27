@@ -12,7 +12,7 @@ button{pointer-events:auto;padding:10px 18px;border:1px solid #fff6;color:inheri
 button[aria-pressed=true]{background:#f8f5eb;color:#243136}h1{font-size:clamp(20px,3vw,42px);margin:0 0 12px}small{letter-spacing:.14em}</style>
 <canvas tabindex="0" aria-label="Панорама, поворот мышью или стрелками"></canvas>
 <header><small>ХАЙФА　/　BLENDER CYCLES　/　360°</small><h1>Шикмона</h1><button>К институту</button> <button>Под корпусом</button></header>
-<footer>Потяните, чтобы осмотреться. Колесо меняет угол обзора.<br>Панорамы трёхмерной реконструкции. Свободная прогулка доступна в лаборатории.</footer>
+<footer>Потяните, чтобы осмотреться. Колесо меняет угол обзора.<br>Панорамы трёхмерной реконструкции. Свободная прогулка доступна в лаборатории.<br>Автомобили адаптированы из <a style="color:white;pointer-events:auto" href="https://github.com/w1379/Edinburgh-Through-the-Lens">Edinburgh Through the Lens · w1379</a> · <a style="color:white;pointer-events:auto" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></footer>
 <script>
 const c=document.querySelector('canvas'),gl=c.getContext('webgl2'),p=gl.createProgram()
 function shader(t,src){

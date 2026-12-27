@@ -53,6 +53,29 @@ export function installStrandSurface(terrain:T.Group,maps:CoastMaps&{apron:T.Dat
     beachColor*=mix(vec3(.97,.95,.92),vec3(.54,.57,.57),damp);
     diffuseColor.rgb=mix(diffuseColor.rgb,beachColor,width*.86);
     roughnessFactor=mix(roughnessFactor,mix(.91,.43,damp),width);
+    // Drift line of oxidised shell, wrack and sand. The same vertex field
+    // raises the beach crest, changes the substrate and places loose stones.
+    float looseEdge=1.-smoothstep(16.,28.,beachEdge.x);
+    float coastBand=looseEdge*smoothstep(23.,42.,-ss.y);
+    vec2 shellUV=mat2(.78,.626,-.626,.78)*ss;
+    vec3 coarse=texture2D(groundGrain,shellUV*vec2(.24,.51)+nativeSand.rg*.04).rgb;
+    float line=clamp(belt.z*(.73+coarse.r*1.7)+.54*(variation-.34),0.,1.);
+    float runnel=smoothstep(.28,.76,line+.20*(coarse.g-.13));
+    vec3 sandLayer=mix(nativeSand*.63,otherGrains*.63,.25);
+    vec3 ironSand=mix(vec3(.19,.13,.085),vec3(.39,.31,.20),coarse.r)*(.54+nativeSand.g);
+    vec3 shellTone=mix(sandLayer,ironSand,.76*runnel);
+    float seaweed=smoothstep(.54,.88,line)*smoothstep(.095,.31,coarse.g)*smoothstep(.12,.22,coarse.r);
+    shellTone=mix(shellTone,coarse*vec3(.66,.59,.45),seaweed);
+    shellTone*=mix(vec3(1.),vec3(.39,.42,.42),damp);
+    diffuseColor.rgb=mix(diffuseColor.rgb,shellTone,coastBand*(.46+.45*runnel));
+    // Small shell fragments, viewed obliquely in 162. Vary the scale
+    // across deposits and retain the sharp side of the photographed grain.
+    vec3 calcium=texture2D(strandSand,shellUV*.31+coarse.rg*.081).rgb;
+    float flecked=clamp((calcium.g-.33)*2.94+.95,.16,1.86);
+    float brokenShell=clamp((nativeSand.g-.37)*1.7+.98,.43,1.73);
+    float dryRun=coastBand*(.19+.31*runnel)+smoothstep(22.,39.,-ss.y)*(1.-turfWeight)*.14;
+    diffuseColor.rgb*=mix(1.,flecked*brokenShell,min(.62,dryRun));
+    diffuseColor.rgb*=1.-.33*damp*coastBand;
     // The slip has its own crescent of gravel offset from the southern
     // shoreline. Wetting remains tied to height there, including at low tide.
     float northApron=(1.-smoothstep(26.,31.,ss.y))*smoothstep(12.,17.,ss.y)
@@ -67,10 +90,10 @@ export function installStrandSurface(terrain:T.Group,maps:CoastMaps&{apron:T.Dat
   }
   mat.needsUpdate=true
  })
- terrain.add(strandFragments())
+ terrain.add(strandFragments(maps))
 }
 
-function strandFragments(){
+function strandFragments(maps:CoastMaps){
  const root=new T.Group()
  let state=70021
  const rand=()=>((state=Math.imul(state,1664525)+1013904223|0)>>>0)/4294967296
@@ -96,13 +119,46 @@ function strandFragments(){
    shades.push(new T.Color(0x948b75).lerp(new T.Color(0xe0d3b1),.17+.77*(.55*pale+.45*rand())).multiplyScalar(floor<.26?.64:apron?.53:.91))
   }
  }
+ // Low, irregular deposits in photographs 010, 070, 140 and 162. The
+ // largest cobbles sit below ankle height, outside the service path.
+ for(let i=0;i<116;i++){
+  const z=-39-rand()*94,k=(z+132)*2|0,edge=shoreTrace[k]
+  const run=rand()<.69?2.1+rand()*5.8:rand()**2*1.5
+  const length=.4+rand()**2*3.9,cluster=rand()
+  for(let j=0;j<7+cluster*17;j++){
+   const zz=z+(rand()-.5)*length,xx=edge-run+(rand()-.5)*1.41
+   const X=9+xx*cs-zz*sn,Z=6+xx*sn+zz*cs,floor=groundHeight(X,Z)
+   if(floor<-.03||floor>1.21)continue
+   const size=.021+.22*rand()**4
+   const rot=new T.Quaternion().setFromEuler(new T.Euler(rand()*.48-.24,rand()*6.28,rand()*.44-.22))
+   positions.push(new T.Matrix4().compose(new T.Vector3(X,floor-size*.024,Z),rot,new T.Vector3(size,size*(.21+.23*rand()),size*(.47+.42*rand()))))
+   shades.push(new T.Color(0x675a49).lerp(new T.Color(0xcfc3ac),rand()**1.6).multiplyScalar(floor<.22?.55:.86))
+  }
+ }
  const geom=new T.IcosahedronGeometry(1,1),p=geom.getAttribute('position')
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
   p.setXYZ(i,x+.16*z*z,y+.26*z*z-.14*x,z*(1.+.13*x))
  }
  geom.computeVertexNormals()
- const mat=new T.MeshStandardMaterial({roughness:.82,color:0xffffff})
+ // Softened fracture normals and stone grain carry down to the nearest
+ // shell. Sample scales remain in metres across all instance sizes.
+ const normals=geom.getAttribute('normal'),v=new T.Vector3(),radial=new T.Vector3()
+ for(let i=0;i<p.count;i++){
+  v.fromBufferAttribute(normals,i).lerp(radial.fromBufferAttribute(p,i).normalize(),.72).normalize()
+  normals.setXYZ(i,v.x,v.y,v.z)
+ }
+ const mat=new T.MeshStandardMaterial({roughness:.82,map:maps.rockSurface})
+ mat.onBeforeCompile=s=>{
+  s.vertexShader='varying vec3 shellPos;varying float contactLight;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+   shellPos=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+   contactLight=smoothstep(-.34,.64,position.y);
+   vMapUv=shellPos.xz*4.12+shellPos.y*vec2(1.4,2.1);`)
+  s.fragmentShader='varying vec3 shellPos;varying float contactLight;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   diffuseColor.rgb*=vec3(1.79,1.95,2.16)*(.52+.62*contactLight);`)
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    roughnessFactor=mix(.42,.83,smoothstep(.0,.25,shellPos.y));`)
+ }
  const bed=new T.InstancedMesh(geom,mat,positions.length)
  positions.forEach((m,i)=>{bed.setMatrixAt(i,m);bed.setColorAt(i,shades[i])})
  bed.receiveShadow=true;root.add(bed);return root

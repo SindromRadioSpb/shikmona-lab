@@ -45,9 +45,13 @@ export const shelfCoordinates=`
  vec2 reliefUV(vec2 p){return (p-vec2(-80.,-150.))/300.;}
  vec2 poolUV(vec2 p){return (p-vec2(67.,-129.))/24.;}
  float validUV(vec2 uv){vec2 m=min(uv,1.-uv);return step(0.,min(m.x,m.y));}
+ float tidalConfidence(vec2 uv){
+  vec2 m=min(uv,1.-uv);
+  return smoothstep(.002,.043,min(m.x,m.y));
+ }
  vec3 readShelf(vec2 p){
   vec2 uv=reliefUV(p),local=poolUV(p);
-  vec3 world=texture2D(reefMask,uv).rgb*validUV(uv);
+  vec3 world=texture2D(reefMask,uv).rgb*tidalConfidence(uv);
   vec3 basin=texture2D(poolShape,local).rgb;
   float blend=basin.b*validUV(local);
   vec3 shelf=mix(world,vec3(basin.r,1.,max(.94,basin.g)),blend);

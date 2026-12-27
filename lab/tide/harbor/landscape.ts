@@ -2,6 +2,8 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import data from './geography.json'
 import plants from './landscapePlants.json'
+import {carmelGroves} from './landscapeCarmel'
+import {beachRelief,habitat,coastalBelt} from './landscapeHabitat'
 import {fieldProjection} from './landscapeProjection'
 import {neighborhoods} from './landscapeHomes'
 import gritImage from './coast_sand_rocks_02-diff.jpg'
@@ -56,7 +58,7 @@ function elevation(x:number,z:number){
  let ground=shore<0?Math.max(-5,.06+shore*.45):mix(.15,Math.max(.32,meters),T.MathUtils.smoothstep(shore,0,72))
  // The relief is registered to the map. The measured reef and raised institute
  // are in the separate model frame and should be seen through the shallow water.
- const {px,pz,setback,confidence,north}=strand(x,z)
+ const edge=strand(x,z),{px,pz,setback,confidence,north}=edge
  // A 20 m DEM contains the roofs in these cells (up to eight metres).
  // The ground visible below the rear cladding is a low sand terrace.
  const distance=Math.abs(setback)
@@ -64,6 +66,7 @@ function elevation(x:number,z:number){
  const terrace=(setback<0?Math.max(-4.6,setback*.24):1.52*(1-Math.exp(-setback/10.6)))+gravel
  const transition=Math.max(-133-px,px-108,-158-pz,pz-97)
  ground=mix(ground,terrace,Math.max(1-T.MathUtils.smoothstep(transition,0,39),north*(1-T.MathUtils.smoothstep(setback,45,95))))
+ ground+=beachRelief(edge,x,z)
  const pool=Math.max(67-px,px-88,-130-pz,pz+103)
  const piles=Math.max(-5-px,px-29,-15-pz,pz-16)
  ground=excavation(pool,ground,-2.6)
@@ -86,9 +89,18 @@ async function topography(){
  understory.colorSpace=T.SRGBColorSpace;groundGrain.colorSpace=T.SRGBColorSpace
  const xs=axis(data.x0,data.x0+(data.width-1)*data.step),zs=axis(data.z0,data.z0+(data.depth-1)*data.step)
  const pos:number[]=[],indices:number[]=[],uv:number[]=[]
- const bank:number[]=[]
+ const bank:number[]=[],living:number[]=[]
+ // Weld common vertices before deriving normals. A 5 m patch can have
+ // three subdivisions in its interior and eight along a breaker edge.
+ const stitched=new Map<number,number>()
  const vertex=(x:number,z:number)=>{
+  const key=Math.round(x*48)*240000+Math.round(z*48)
+  const existing=stitched.get(key)
+  if(existing!==undefined)return existing
   const k=pos.length/3,edge=strand(x,z)
+  stitched.set(key,k)
+  const place=habitat(x,z,edge)
+  living.push(place.brush,place.path,place.shell,place.margin)
   pos.push(x,elevation(x,z),z);uv.push((800-x)/3200,(z+2000)/4000);bank.push(edge.setback,edge.confidence)
   return k
  }
@@ -96,27 +108,30 @@ async function topography(){
  for(const z of zs)for(const x of xs)vertex(x,z)
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
   const x=(xs[i]+xs[i+1])*.5,z=(zs[j]+zs[j+1])*.5,edge=strand(x,z)
-  if(edge.confidence>.02&&Math.abs(edge.setback)<17&&Math.abs(x)<230&&Math.abs(z)<230)refined[j*cols+i]=1
+  if(edge.confidence>.02&&Math.abs(edge.setback)<17&&Math.abs(x)<230&&Math.abs(z)<230)refined[j*cols+i]=8
+  else if(edge.pz< -31&&edge.pz> -185&&edge.px> -127&&edge.setback>0)refined[j*cols+i]=3
  }
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
   const k=j*xs.length+i,cell=j*cols+i,w=xs[i+1]-xs[i],h=zs[j+1]-zs[j]
   const at=(u:number,v:number)=>vertex(xs[i]+w*u,zs[j]+h*v)
-  if(refined[cell]){
+  const side=[i>0?refined[cell-1]:0,j+1<rows?refined[cell+cols]:0,i+1<cols?refined[cell+1]:0,j>0?refined[cell-cols]:0]
+  if(refined[cell]&&!side.some(n=>n>refined[cell])){
    // 0.625 m local triangulation, confined to the observed breaker ribbon.
    let last:number[]=[]
-   for(let v=0;v<=8;v++){
+   const n=refined[cell]
+   for(let v=0;v<=n;v++){
     const next:number[]=[]
-    for(let u=0;u<=8;u++)next.push(at(u/8,v/8))
-    if(v)for(let u=0;u<8;u++)indices.push(last[u],next[u],last[u+1],next[u],next[u+1],last[u+1])
+    for(let u=0;u<=n;u++)next.push(at(u/n,v/n))
+    if(v)for(let u=0;u<n;u++)indices.push(last[u],next[u],last[u+1],next[u],next[u+1],last[u+1])
     last=next
    }
   }else{
-   const side=[i>0&&refined[cell-1],j+1<rows&&refined[cell+cols],i+1<cols&&refined[cell+1],j>0&&refined[cell-cols]]
+   // A transition cell has the same subdivision as each finer neighbour.
    if(!side.some(Boolean)){indices.push(k,k+xs.length,k+1,k+xs.length,k+xs.length+1,k+1);continue}
    // Identical edge samples join the coarse cells to their fine neighbours.
    const ring:number[]=[]
    for(let n=0;n<4;n++){
-    const count=side[n]?8:1
+    const count=Math.max(1,refined[cell],side[n])
     for(let t=0;t<count;t++){
      const f=t/count
      ring.push(at(n===0?0:n===1?f:n===2?1:1-f,n===0?f:n===1?1:n===2?1-f:0))
@@ -133,18 +148,19 @@ async function topography(){
  for(let j=zs.length-2;j>0;j--)boundary.push(j*xs.length)
  for(let i=0;i<boundary.length;i++){
   const a=boundary[i],b=boundary[(i+1)%boundary.length],k=pos.length/3
-  for(const j of [a,b]){pos.push(pos[j*3],-7,pos[j*3+2]);uv.push(uv[j*2],uv[j*2+1]);bank.push(bank[j*2],bank[j*2+1])}
+  for(const j of [a,b]){pos.push(pos[j*3],-7,pos[j*3+2]);uv.push(uv[j*2],uv[j*2+1]);bank.push(bank[j*2],bank[j*2+1]);living.push(0,0,0,0)}
   indices.push(a,k,b,b,k,k+1)
  }
  const geometry=new T.BufferGeometry()
  geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ geometry.setAttribute('living',new T.Float32BufferAttribute(living,4))
  geometry.setAttribute('bank',new T.Float32BufferAttribute(bank,2));geometry.setIndex(indices);geometry.computeVertexNormals()
  const earth=new T.MeshStandardMaterial({map:landCover,roughness:.97,color:0xd1d2c6,envMapIntensity:.30})
  earth.userData.grain=groundGrain;earth.userData.surveyPhoto=court;earth.userData.understory=understory;earth.userData.soilNormal=soilNormal;earth.userData.strandPhoto=strandPhoto;earth.userData.northPhoto=northPhoto
  earth.onBeforeCompile=s=>{
   s.uniforms.groundGrain={value:groundGrain};s.uniforms.localCourt={value:court};s.uniforms.understory={value:understory};s.uniforms.soilNormal={value:soilNormal};s.uniforms.strandPhoto={value:strandPhoto};s.uniforms.northPhoto={value:northPhoto}
-  s.vertexShader='attribute vec2 bank;varying vec2 beachEdge;varying vec2 land;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nland=position.xz;beachEdge=bank;')
-  s.fragmentShader='uniform sampler2D localCourt,groundGrain,understory,soilNormal,strandPhoto,northPhoto;varying vec2 beachEdge;varying vec2 land;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  s.vertexShader='attribute vec4 living;varying vec4 belt;attribute vec2 bank;varying vec2 beachEdge;varying vec2 land;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nland=position.xz;beachEdge=bank;belt=living;')
+  s.fragmentShader='varying vec4 belt;uniform sampler2D localCourt,groundGrain,understory,soilNormal,strandPhoto,northPhoto;varying vec2 beachEdge;varying vec2 land;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     vec2 localUv=${courtUv};
     vec4 court=texture2D(localCourt,localUv);
     float inside=step(0.,min(localUv.x,localUv.y))*step(max(localUv.x,localUv.y),1.);
@@ -159,7 +175,9 @@ async function topography(){
     float foreshore=(1.-smoothstep(120.,240.,length(local*vec2(1.,.56))));
     vec3 weeds=grass*(.55+.85*groundPatch)+shingle*.07;
     diffuseColor.rgb=mix(diffuseColor.rgb,weeds,foreshore*.78);
-    diffuseColor.rgb=mix(diffuseColor.rgb,court.rgb*.90,court.a*inside);
+    float photoDistance=smoothstep(32.,138.,length(cameraPosition-vec3(local.x,0.,local.y)));
+    float imageStrength=mix(.13,.90,photoDistance);
+    diffuseColor.rgb=mix(diffuseColor.rgb,court.rgb*.90,court.a*inside*imageStrength);
     vec3 sand=vec3(.145,.132,.105)+shingle*vec3(.83,.74,.57);
     beach=max(beach,beachEdge.y*(1.-smoothstep(8.,24.,beachEdge.x)));
     diffuseColor.rgb=mix(diffuseColor.rgb,sand,beach*(.86+.08*dark));
@@ -181,11 +199,34 @@ async function topography(){
     float hillside=smoothstep(150.,340.,-land.x);
     vec3 pebbles=texture2D(groundGrain,land*.79+grass.rg*.013).rgb;
     float loose=texture2D(understory,land*.11).r;
-    vec3 gravel=vec3(.184,.146,.106)+vec3(.52,.45,.34)*pebbles;
+    vec3 gravel=vec3(.110,.098,.079)+vec3(.66,.58,.49)*pebbles;
     gravel*=.66+.37*grit+.41*loose+.36*groundPatch;
     diffuseColor.rgb=mix(diffuseColor.rgb,gravel,sandCourt*.76);
     diffuseColor.rgb*=1.+apron*(.45*(grit-.5)+.48*(pebbles.r-.32));
-    diffuseColor.rgb=mix(diffuseColor.rgb,grass*vec3(.75,.87,.61),.53*hillside);`)
+    // Above the winter berm coarse limestone gives way to the dry hummocks
+    // in photographs 041, 081 and 155. Keep the darker paths clear of growth.
+    vec2 anis=mat2(.91,-.42,.42,.91)*land;
+    vec3 leaves=texture2D(understory,anis*.071+grass.rg*.37).rgb;
+    float grove=smoothstep(.025,.16,leaves.g*.65+grass.g*.35);
+    vec3 meadow=mix(vec3(.038,.062,.025),vec3(.163,.136,.057),grove);
+    meadow*=.54+.82*grit+1.21*leaves.g;
+    float turfWeight=clamp(.31*belt.w+1.18*belt.x+.75*(groundPatch-.095),0.,1.);
+    vec3 litter=texture2D(groundGrain,anis*.38+grass.gr*.33).rgb;
+    meadow*=.49+3.44*litter+.43*pebbles.r;
+    diffuseColor.rgb=mix(diffuseColor.rgb,meadow,turfWeight);
+    vec3 trail=mix(gravel,shingle,.36)*vec3(1.,.93,.83);
+    diffuseColor.rgb=mix(diffuseColor.rgb,trail,.83*belt.y*belt.w);
+    diffuseColor.rgb*=mix(vec3(1.),clamp(litter*2.7+.64,.61,1.46),.77*belt.w);
+    vec3 bits=texture2D(groundGrain,land*.84+grass.rg*.27).rgb;
+    float bronze=clamp(.38+bits.r*4.5,.33,1.9);
+    diffuseColor.rgb*=mix(1.,bronze,.69*belt.w);
+    // Interrupt the uniform blocks between apartment terraces with cooler
+    // green hollows and exposed patches of buff limestone.
+    vec3 patches=texture2D(understory,anis*.009+leaves.rg*.14).rgb;
+    float shades=smoothstep(.047,.16,patches.r+.25*grass.g);
+    vec3 scrub=mix(vec3(.037,.061,.038),vec3(.148,.130,.087),shades);
+    scrub*=.42+3.6*leaves.g+1.3*patches.r+.48*grit;
+    diffuseColor.rgb=mix(diffuseColor.rgb,scrub,.91*hillside);`)
  }
  earth.bumpMap=soilNormal;earth.bumpScale=.023
  soilNormal.repeat.set(2140,2700)
@@ -226,6 +267,11 @@ function streets(court:T.Texture){
   s.fragmentShader='uniform sampler2D localCourt;varying vec2 land,road;varying float width;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     vec2 localUv=${courtUv};
     if(min(localUv.x,localUv.y)>0.&&max(localUv.x,localUv.y)<1.&&texture2D(localCourt,localUv).a>.45)discard;
+    // In the southern swale the mapped footpaths are worn into the ground.
+    // Avoid sections of a second, flat road cutting through a raised berm.
+    vec2 shoreDelta=land-vec2(9.,6.);
+    vec2 foot=vec2(.78801075*shoreDelta.x+.61566148*shoreDelta.y,-.61566148*shoreDelta.x+.78801075*shoreDelta.y);
+    if(width<3.&&foot.y< -32.&&foot.y> -179.&&foot.x> -123.)discard;
     float grain=fract(sin(dot(floor(land*4.),vec2(39.3,79.2)))*18729.);
     if(abs(road.y)>.965+.04*grain)discard;
     diffuseColor.rgb*=.79+.28*grain;
@@ -238,6 +284,7 @@ async function vegetation(){
  const group=new T.Group()
  const [atlas,tree,coastalTree]=await Promise.all([new T.TextureLoader().loadAsync(plantImage),new GLTFLoader().loadAsync(specimenUrl),new GLTFLoader().loadAsync(coastalTreeUrl)])
  atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=8
+ group.add(coastalBelt(elevation,strand,atlas))
  const shadePos:number[]=[],shadeUv:number[]=[]
  const yard:T.Matrix4[]=[],crowns:T.Matrix4[]=[],tints:T.Color[]=[],tiles:number[]=[],flips:number[]=[]
  let state=41
@@ -283,10 +330,12 @@ async function vegetation(){
   tints.push(new T.Color(.65+.35*random(),.69+.23*random(),.46+.25*random()))
   if(h>.42)contact(x,z,h*.84)
  }
- for(let i=0;i<125;i++){
-  const x=-180-random()*355,z=-445+random()*845
-  for(let j=0;j<20;j++)clump(x+random()*34,z+random()*28,2+random()*5)
- }
+ carmelGroves(elevation,(x,z,y,h,tile,tone)=>{
+  const w=tile<2?.95+random()*.56:1.32+random()*.78
+  crowns.push(new T.Matrix4().makeScale(w*h,h,1).setPosition(x,y,z))
+  tiles.push(tile);flips.push(random()<.5?1:0)
+  tints.push(new T.Color(.78*tone,.91*tone,.70*tone))
+ })
  for(const [px,pz,len,dx,dz] of [[-45,-33,26,-1,-.10],[-42,-19.8,19,-1,-.02],[-65,-18.7,13,-1,-.31],[-36,16.8,28,-1,-.107],[-8,-25.6,23,-1,-.10]]){
   for(let i=0;i<len*6;i++){
    const u=random()*len,x=px+u*dx,z=pz+u*dz-random()**2*1.3
@@ -331,7 +380,7 @@ async function vegetation(){
  const sprites=new T.PlaneGeometry(1,1);sprites.translate(0,.5,0)
  sprites.setAttribute('tile',new T.InstancedBufferAttribute(new Float32Array(tiles),1))
  sprites.setAttribute('mirrorLeaf',new T.InstancedBufferAttribute(new Float32Array(flips),1))
- const canopy=new T.MeshBasicMaterial({map:atlas,alphaTest:.32,side:T.DoubleSide})
+ const canopy=new T.MeshBasicMaterial({map:atlas,alphaTest:.22,side:T.DoubleSide})
  canopy.onBeforeCompile=s=>{
   s.vertexShader='attribute float tile,mirrorLeaf;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
     vMapUv=(vec2(mix(uv.x,1.-uv.x,mirrorLeaf),uv.y)+vec2(mod(tile,2.),1.-floor(tile*.5)))*.5;`)
@@ -343,7 +392,9 @@ async function vegetation(){
   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     // Atlas was rendered under overcast light. Lift the deep greens to the haze
     // level of the terrain, retaining holes between leaves at the silhouette.
-    diffuseColor.rgb=diffuseColor.rgb*1.15+vec3(.014,.020,.017);`)
+    float distanceBand=smoothstep(110.,330.,1./gl_FragCoord.w);
+    diffuseColor.rgb=diffuseColor.rgb*1.24+vec3(.018,.024,.019);
+    diffuseColor.rgb+=distanceBand*vec3(.013,.018,.009);`)
  }
  const shadeGeo=new T.BufferGeometry()
  shadeGeo.setAttribute('position',new T.Float32BufferAttribute(shadePos,3));shadeGeo.setAttribute('uv',new T.Float32BufferAttribute(shadeUv,2))

@@ -49,12 +49,29 @@ export async function siteYard(height:(x:number,z:number)=>number){
     block(x,.49,1.0,bay*.67,.59,.87,j%2?'blue':'ochre')
     block(x,.91,1.0,bay*.68,.15,.88,'steel')
    }else{
-    block(x,h*.44,.03,bay-.24,h*.87,.11,'shade')
-    block(x,h*.48,-.035,bay-.38,h*.78,.09,'blue')
-    for(let y=.33;y<h*.86;y+=.26)block(x,y,-.09,bay-.4,.015,.023,'steel')
+    // Continuous backing, recessed roll-up shutter, side channels and a ventilated transom.
+    block(x,h*.49,.055,bay+.02,h*.98,.11,'shade')
+    block(x,h*.47,-.035,bay-.38,h*.76,.09,'blue')
+    for(let y=.33;y<h*.83;y+=.182)block(x,y,-.09,bay-.4,.018,.028,'steel')
+    for(const side of [-1,1]){
+     block(x+side*(bay*.5-.137),h*.45,-.078,.102,h*.9,.11,'white')
+     block(x+side*(bay*.5-.22),h*.47,-.11,.026,h*.76,.055,'steel')
+    }
+    block(x,.266,-.12,bay-.38,.081,.083,'rubber')
+    block(x,h*.85,-.11,bay-.36,.084,.12,'steel')
+    for(let k=0;k<3;k++)block(x,h*.87+.065*k,-.025,bay-.31,.037,.107,'steel')
+    for(const y of [.82,1.10])block(x,y,-.137,.27,.034,.081,'steel')
+    block(x-.104,.96,-.16,.037,.27,.046,'steel')
+    block(x,h-.16,-.172,.77,.105,.13,'shade')
+    block(x,h-.186,-.233,.713,.054,.059,'white')
    }
   }
   const roofHeight=(x:number)=>barrel?.84*Math.sin(Math.PI*T.MathUtils.clamp(x/w,0,1)):.12*x/w
+  // Close the gable up to the corrugation instead of showing sky through the eaves.
+  for(let i=0;i<24;i++){
+   const x=(i+.5)*w/24,cap=roofHeight(x)
+   for(const z of [.04,l-.09])block(x,h+(cap-.09)/2,z,w/24+.003,cap+.125,.09,'roof')
+  }
   const vertices:number[]=[],tex:number[]=[]
   for(let i=0;i<Math.ceil(w/.16);i++){
    const spans=Math.ceil(w/.16),x0=-.18+i*(w+.36)/spans,x1=x0+(w+.36)/spans,xm=(x0+x1)/2
@@ -104,18 +121,65 @@ export async function siteYard(height:(x:number,z:number)=>number){
  for(const [key,list] of parts){
   const geo=mergeGeometries(list),metal=['roof','steel','blue'].includes(key)
   const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({color:colors[key],roughness:metal?.54:.85,metalness:metal?.32:.02,side:T.DoubleSide}))
-  if(key==='roof'||key==='wall'||key==='concrete'||key==='steel'){
+  if(key==='roof'||key==='wall'||key==='concrete'||key==='steel'||key==='blue'){
    mesh.material.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 stores;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nstores=position;')
     shader.fragmentShader='varying vec3 stores;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
       vec2 p=stores.xz;
       float weather=.5+.5*sin(dot(p,vec2(1.9,.61))+sin(p.y*2.8))*cos(dot(p,vec2(-.77,1.44)));
       float grit=fract(sin(dot(floor(p*220.+stores.y*53.),vec2(31.63,17.97)))*19743.15);
-      float weathered=.91+.12*weather+.05*grit;
+      float shadowToe=1.-smoothstep(1.56,2.45,stores.y+.18*weather);
+      float lineRun=.5+.5*sin(p.x*17.+p.y*43.+sin(p.x*1.94-p.y*2.17)+stores.y*.48);
+      float weathered=.83+.14*weather+.033*grit+.069*lineRun-.27*shadowToe;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.112,.061),.14*shadowToe*lineRun);
       diffuseColor.rgb*=vec3(weathered,weathered*.99,weathered*.965);`)
    }
   }
   mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);list.forEach(g=>g.dispose())
  }
  group.add(await yardSurvey(height),coastalTransit(height));cube.dispose();return group
+}
+/** The imported service range also contains the old barrel roof, a solid
+ * support block and part of its ribs. Preserve the podium, adjacent office
+ * and the seaward handrail which shares the same metal primitive. */
+export function removeOldSlipCover(body:T.Object3D){
+ const range=body.children.find(o=>o.name.startsWith('Slipway'))
+ if(!range)throw new Error('Missing slipway range in campus.glb')
+ for(const mesh of [...range.children]){
+  if(!(mesh instanceof T.Mesh))continue
+  const key=mesh.material.name
+  if(!['IOLR / facade','IOLR / panel','IOLR / metal'].includes(key))continue
+  const g=mesh.geometry,idx=g.index,pos=g.getAttribute('position')
+  const obsolete=(i:number)=>pos.getX(i)>=-46.1&&pos.getX(i)<-32.4&&pos.getZ(i)>.68&&
+   pos.getZ(i)<8.5&&pos.getY(i)>(key==='IOLR / metal'?3.48:1.65)
+  const kept:number[]=[]
+  for(let i=0;i<idx.count;i+=3){
+   const a=idx.getX(i),b=idx.getX(i+1),c=idx.getX(i+2)
+   if(!obsolete(a)||!obsolete(b)||!obsolete(c))kept.push(a,b,c)
+  }
+  if(!kept.length){mesh.removeFromParent();g.dispose()}
+  else if(kept.length<idx.count)g.setIndex(kept)
+ }
+}
+/** The 2 m map trace ends in the old yard coordinates and crosses the new
+ * slipway plinth. Retain the public path on the landward side of its last bend. */
+export function trimSlipPath(terrain:T.Group){
+ const angle=T.MathUtils.degToRad(38),c=Math.cos(angle),s=Math.sin(angle)
+ for(const item of terrain.children){
+  if(!(item instanceof T.Mesh))continue
+  const g=item.geometry as T.BufferGeometry
+  const widths=g.getAttribute('roadWidth')
+  if(!widths||g.index)continue
+  const pos=g.getAttribute('position'),keep:number[]=[]
+  for(let i=0;i<pos.count;i+=3){
+   if(widths.getX(i)===2){
+    const x=(pos.getX(i)+pos.getX(i+1)+pos.getX(i+2))/3-9
+    const z=(pos.getZ(i)+pos.getZ(i+1)+pos.getZ(i+2))/3-6
+    const u=x*c+z*s,v=z*c-x*s
+    if(u> -82.1&&u< -23&&v> -2&&v<23.6)continue
+   }
+   keep.push(i,i+1,i+2)
+  }
+  g.setIndex(keep)
+ }
 }
