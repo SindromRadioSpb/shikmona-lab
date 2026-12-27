@@ -23,6 +23,9 @@ with TemporaryDirectory() as temp:
         copy2(root / 'lab/tide/harbor' / name, credits / name)
     for name in ('WORLD-VEHICLES-RU.md','WORLD-FABRIC-RU.md','WORLD-TERRAIN-RU.md','WORLD-NATURE-RU.md','WORLD-RIDGE-RU.md','WORLD-GARDEN-RU.md','WORLD-BEACH-RU.md'):
         copy2(root / 'docs' / name, credits / name)
+    for name in ['world-process-results.json','world-nature-results.json']:
+        copy2(root / 'docs' / name, credits / name)
+    copytree(root / 'docs' / 'review-rc4', credits / 'review-rc4')
     copy2(root / 'lab/credits.txt', credits / 'Studio-Small-08.txt')
     for name in ('three','katex','@fontsource-variable/manrope','@fontsource/ibm-plex-mono'):
         destination = credits / name / 'LICENSE'

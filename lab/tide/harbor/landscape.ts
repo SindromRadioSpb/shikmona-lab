@@ -160,6 +160,10 @@ async function topography(signal:AbortSignal){
  geometry.setAttribute('storm',new T.Uint8BufferAttribute(
   Uint8Array.from(storm,u=>Math.round(255*T.MathUtils.clamp(u,0,1))),3,true))
  geometry.setAttribute('bank',new T.Float32BufferAttribute(bank,2));geometry.setIndex(indices);geometry.computeVertexNormals()
+ // The terrain shader closes over this scope. Keep its typed attributes
+ // and collision offsets, release the temporary welded mesh builder.
+ stitched.clear()
+ for(const a of [pos,indices,uv,bank,living,storm,boundary])a.length=0
  const current=triangleSurface(geometry,xs,zs,offsets)
  sampleTriangles=current
  const detach=()=>{if(sampleTriangles===current)sampleTriangles=undefined}

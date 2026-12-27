@@ -61,6 +61,10 @@ def package(source):
         files['licenses/OSM/'+name]=lab/'tide/harbor'/name
     for name in ['WORLD-VEHICLES-RU.md','WORLD-FABRIC-RU.md','WORLD-TERRAIN-RU.md','WORLD-NATURE-RU.md','WORLD-RIDGE-RU.md','WORLD-GARDEN-RU.md','WORLD-BEACH-RU.md']:
         files['licenses/'+name]=root/'docs'/name
+    for name in ['world-process-results.json','world-nature-results.json']:
+        files['licenses/'+name]=root/'docs'/name
+    for photo in (root/'docs'/'review-rc4').glob('*.webp'):
+        files['licenses/review-rc4/'+photo.name]=photo
     files['Фотосверка.html']=out/'Фотосверка.html'
     files['licenses/Harbor-3D.md']=lab/'tide/harbor/CREDITS.md'
     files['licenses/OSM/shikmona-geography.json']=lab/'tide/harbor/geography.json'

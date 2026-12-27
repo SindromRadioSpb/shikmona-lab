@@ -376,5 +376,8 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
   lod.addLevel(tile,0);lod.addLevel(new T.Group(),36)
   group.add(lod)
  }
+ // The wind uniforms outlive the staging matrices. InstancedMesh owns
+ // copies of their components, so these lists need not survive a walk.
+ salts.length=straw.length=shoots.length=tipTint.length=0
  return group
 }

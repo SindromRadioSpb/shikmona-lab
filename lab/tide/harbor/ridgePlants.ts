@@ -75,6 +75,8 @@ export class RidgePlants{
   const mesh=new T.InstancedMesh(g,m,this.tiles.length)
   mesh.instanceMatrix.array.set(this.transforms)
   mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(this.tint),3)
+  // Upload buffers above own their copies of the source numbers.
+  this.tiles.length=this.tint.length=this.transforms.length=0
   mesh.name=name
   return mesh
  }
