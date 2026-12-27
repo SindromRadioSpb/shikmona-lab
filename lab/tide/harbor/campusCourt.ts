@@ -9,6 +9,14 @@ export function cutRegisteredAtrium(object:T.Object3D){
 export function cutLandwardGallery(object:T.Object3D){
  clipOpening(object,new T.Box3(new T.Vector3(-32,5.12,-8.56),new T.Vector3(-21.52,15.42,.20)),'entranceCut')
 }
+// A cut into the low service block only. The adjacent approach and doorway
+// do not intersect this range. The glazing is built in facadeStudyEntrance.
+export function cutServiceLights(object:T.Object3D){
+ const recess=new T.Box3(new T.Vector3(-33.72,3.73,-5.64),new T.Vector3(-33.14,4.40,-.16))
+ object.traverse(m=>{
+  if(m instanceof T.Mesh&&m.material.name==='IOLR / spandrel')clipOpening(m,recess,'serviceCut')
+ })
+}
 function clipOpening(object:T.Object3D,bounds:T.Box3,mark:string){
  const planes=[[-1,0,0,bounds.max.x],[1,0,0,-bounds.min.x],[0,-1,0,bounds.max.y],[0,1,0,-bounds.min.y],[0,0,-1,bounds.max.z],[0,0,1,-bounds.min.z]]
  cutSiteVolume(object,bounds,planes,mark)

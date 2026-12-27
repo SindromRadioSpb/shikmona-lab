@@ -7,6 +7,14 @@ try {
  const ctx=await browser.newContext({viewport:{width:1280,height:820},reducedMotion:'reduce'})
  const page=await ctx.newPage(); page.on('pageerror',e=>errors.push(e.message)); page.on('console',m=>{if(m.type()==='warning'||m.type()==='error')console.log('console',m.text().slice(0,260))})
  page.setDefaultTimeout(100000)
+ await page.addInitScript(()=>{
+  const start=AudioBufferSourceNode.prototype.start
+  window.loops=new Set()
+  AudioBufferSourceNode.prototype.start=function(...args){
+   if(this.loop){window.loops.add(this);this.addEventListener('ended',()=>window.loops.delete(this))}
+   return start.apply(this,args)
+  }
+ })
  const live=page.locator('#harbor-live'),canvas=live.locator('canvas').first()
  const state=()=>live.evaluate(e=>({...e.dataset}))
  const shot=async name=>{console.log(name,await state());if(['world-passage-start','world-passage-turn','world-aerial','world-yard','world-gallery'].includes(name))await canvas.screenshot({path:name+'-gpu.jpg',type:'jpeg',quality:80,timeout:45000})}
@@ -35,12 +43,20 @@ try {
  await page.waitForTimeout(1400);assert.notEqual((await state()).visitorPosition,yard0.visitorPosition);console.log('tap ground',yard0.visitorPosition,(await state()).visitorPosition)
  await page.locator('#harbor-compare').click();await page.locator('#harbor-comparison[open]').waitFor();const beforePhoto=await state();await page.waitForTimeout(500);await page.locator('#harbor-comparison form button').click();console.log('photo comparison closed');assert.equal((await state()).visitorPosition,beforePhoto.visitorPosition);assert.equal((await state()).visitorHeading,beforePhoto.visitorHeading)
  // Course mastery stays independent of navigation, and world-off preference survives.
- await page.goto(base+'?lang=ru#/position');console.log('lesson opened')
- const fr=page.frameLocator('iframe.position-frame');await fr.locator('#chapter').waitFor();if(await page.locator('#lab-world').getAttribute('aria-pressed')==='true')await page.locator('#lab-world').click();await fr.locator('#chapter').selectOption('5');await fr.locator('#abc').fill('ABC');await fr.locator('#x').fill('40');await fr.locator('#y').fill('10');await fr.locator('#grade').click();await fr.locator('#x').waitFor();await fr.locator('#skipStep').click();await fr.locator('#e').waitFor();console.log('submitted first question, skipped second')
+ await page.goto(base+'?lang=ru#/position/study');console.log('lesson opened')
+ const fr=page.frameLocator('iframe.position-frame');await fr.locator('#chapter').waitFor();
+ const world=page.locator('#lab-world'),audio=page.locator('#lab-audio')
+ if(await world.getAttribute('aria-pressed')==='false')await world.click()
+ await page.waitForFunction(()=>window.loops.size>=1)
+ await audio.click();await page.waitForFunction(()=>window.loops.size===0)
+ await audio.click();await page.waitForFunction(()=>window.loops.size>=1)
+ await world.click();await page.waitForFunction(()=>window.loops.size===0)
+ assert.equal(await audio.isVisible(),false);console.log('world and sound toggles stopped loops')
+ await fr.locator('#chapter').selectOption('5');await fr.locator('#abc').fill('ABC');await fr.locator('#x').fill('40');await fr.locator('#y').fill('10');await fr.locator('#grade').click();await fr.locator('#x').waitFor();await fr.locator('#skipStep').click();await fr.locator('#e').waitFor();console.log('submitted first question, skipped second')
  const stateBefore=await page.evaluate(()=>({world:localStorage.getItem('marine.world'),saved:Object.fromEntries(Object.keys(localStorage).filter(k=>k.includes('position-lesson')||k.includes('.position@')).map(k=>[k,localStorage.getItem(k)]))}));assert.equal(stateBefore.world,'off')
- await page.evaluate(()=>{location.hash='#/tide/orbit/passage/day'});await live.locator('canvas').first().waitFor();await page.locator('#harbor-live[data-ready=true]').waitFor();assert.equal(await page.locator('#visitor-lesson').getAttribute('href'),'#/position')
- await page.locator('#visitor-lesson').click();await fr.locator('#e').waitFor();assert.equal(await page.evaluate(()=>localStorage.getItem('marine.world')),'off');assert.equal(await page.locator('body').getAttribute('data-world'),'off');console.log('lesson state and world-off restored')
- await page.evaluate(()=>{location.hash='#/tide/orbit/passage/day'});await page.locator('#harbor-live').waitFor();await page.evaluate(()=>{location.hash='#/position'});await fr.locator('#e').waitFor();await page.waitForTimeout(3500);assert.equal(await page.locator('#harbor-live').count(),0);assert.equal(await page.locator('body').getAttribute('data-world'),'off');console.log('aborted load: lesson unchanged')
+ await page.evaluate(()=>{location.hash='#/tide/orbit/passage/day'});await live.locator('canvas').first().waitFor();await page.locator('#harbor-live[data-ready=true]').waitFor();assert.equal(await page.locator('#visitor-lesson').getAttribute('href'),'#/position/study')
+ await page.locator('#visitor-lesson').click();await fr.locator('#e').waitFor();await page.waitForFunction(()=>window.loops.size===0);assert.equal(await page.evaluate(()=>localStorage.getItem('marine.world')),'off');assert.equal(await page.locator('body').getAttribute('data-world'),'off');console.log('lesson state and world-off restored')
+ await page.evaluate(()=>{location.hash='#/tide/orbit/passage/day'});await page.locator('#harbor-live').waitFor();await page.evaluate(()=>{location.hash='#/position/study'});await fr.locator('#e').waitFor();await page.waitForTimeout(3500);assert.equal(await page.locator('#harbor-live').count(),0);assert.equal(await page.locator('body').getAttribute('data-world'),'off');console.log('aborted load: lesson unchanged')
 
  console.log('desktop errors',errors)
  await ctx.close()

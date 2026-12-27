@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {groundHeight} from './landscape'
+import {apronRelief,registerLedge} from './shore-apron'
+import cappingUrl from './rock_face_03-diff.jpg'
 import {impactSpray} from './shore-spray'
 import {boulderRegion, selectedCoastMaps} from './shore-selection'
 import reliefUrl from './shore-relief.png'
@@ -26,13 +29,13 @@ export const projectPool=`
 
 export async function shelfMaps(){
  const loader=new T.TextureLoader()
- const [relief,poolShape,pool,kurkar,foam,observation,outcrop]=await Promise.all(
-  [reliefUrl,poolShapeUrl,poolUrl,kurkarUrl,foamUrl,observationUrl,outcropUrl].map(url=>loader.loadAsync(url)))
+ const [relief,poolShape,pool,kurkar,foam,observation,outcrop,capping]=await Promise.all(
+  [reliefUrl,poolShapeUrl,poolUrl,kurkarUrl,foamUrl,observationUrl,outcropUrl,cappingUrl].map(url=>loader.loadAsync(url)))
  for(const tex of [relief,poolShape,pool,observation,outcrop])tex.flipY=false
- for(const tex of [pool,kurkar]){tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8}
- for(const tex of [kurkar,foam]){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8}
+ for(const tex of [pool,kurkar,capping]){tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8}
+ for(const tex of [kurkar,foam,capping]){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8}
  const selected=await selectedCoastMaps(loader)
- return {relief,poolShape,pool,kurkar,foam,observation,outcrop,shoreTime:{value:0},shoreDay:{value:0},...selected}
+ return {apron:apronRelief(),capping,relief,poolShape,pool,kurkar,foam,observation,outcrop,shoreTime:{value:0},shoreDay:{value:0},...selected}
 }
 type ShelfMaps=Awaited<ReturnType<typeof shelfMaps>>
 
@@ -42,9 +45,13 @@ export const shelfCoordinates=`
  vec2 reliefUV(vec2 p){return (p-vec2(-80.,-150.))/300.;}
  vec2 poolUV(vec2 p){return (p-vec2(67.,-129.))/24.;}
  float validUV(vec2 uv){vec2 m=min(uv,1.-uv);return step(0.,min(m.x,m.y));}
+ float tidalConfidence(vec2 uv){
+  vec2 m=min(uv,1.-uv);
+  return smoothstep(.002,.043,min(m.x,m.y));
+ }
  vec3 readShelf(vec2 p){
   vec2 uv=reliefUV(p),local=poolUV(p);
-  vec3 world=texture2D(reefMask,uv).rgb*validUV(uv);
+  vec3 world=texture2D(reefMask,uv).rgb*tidalConfidence(uv);
   vec3 basin=texture2D(poolShape,local).rgb;
   float blend=basin.b*validUV(local);
   vec3 shelf=mix(world,vec3(basin.r,1.,max(.94,basin.g)),blend);
@@ -88,10 +95,10 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
  mat.normalScale.set(.46,.46)
  Object.assign(mat.userData,maps)
  mat.onBeforeCompile=s=>{
-  s.uniforms.poolShape={value:maps.poolShape};s.uniforms.poolColor={value:maps.pool};s.uniforms.outcrop={value:maps.outcrop}
+  s.uniforms.grains={value:maps.beachGrains};s.uniforms.poolShape={value:maps.poolShape};s.uniforms.poolColor={value:maps.pool};s.uniforms.outcrop={value:maps.outcrop}
   s.uniforms.face022={value:maps.face022};s.uniforms.selectedRock={value:maps.rockSurface};s.uniforms.selectedPores={value:maps.rockNormal};s.uniforms.selectedBank={value:maps.rockBank};s.uniforms.shoreTime=maps.shoreTime
   s.vertexShader='varying vec3 ledge;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nledge=position;')
-  s.fragmentShader='varying vec3 ledge;uniform sampler2D poolShape,poolColor,outcrop,selectedRock,selectedPores,selectedBank,face022;uniform float shoreTime;\n'+projectPool+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  s.fragmentShader='varying vec3 ledge;uniform sampler2D grains,poolShape,poolColor,outcrop,selectedRock,selectedPores,selectedBank,face022;uniform float shoreTime;\n'+projectPool+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    vec2 p=ledge.xz;
    vec2 uv=(p-vec2(67.,-129.))/24.;
    float blend=texture2D(poolShape,uv).g*step(0.,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
@@ -132,7 +139,15 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
    float saturated=1.-smoothstep(lastWash-.028,lastWash+.045,ledge.y);
    float dampHalo=1.-smoothstep(lastWash+.03,lastWash+.16,ledge.y);
    float film=1.-smoothstep(.005,.055,abs(ledge.y-lastWash-.024*sin(shoreTime*1.08+p.y*.93)));
-   vec3 nativeRock=fleck*vec3(.42,.40,.32)*(.89+.42*mineral);
+   // The shell and pore scales follow the ledge through every heading.
+   vec2 seamUV=vec2(ledge.x+.57*ledge.z,ledge.y+.26*ledge.x-.28*ledge.z);
+   vec3 granules=texture2D(grains,seamUV*2.85+.036*fleck.rg).rgb;
+   float bedding=seamUV.y+.09*mineral+.027*fleck.g;
+   float fracture=abs(fract(bedding*3.6+.43*mineral)-.5);
+   float split=(1.-smoothstep(.015,.088,fracture))*(1.-smoothstep(.005,.07,fwidth(bedding)));
+   float cavity=1.-smoothstep(.06,.23,fleck.g+.17*granules.r);
+   float patina=clamp(.70+.83*granules.r-.23*split-.28*cavity,.39,1.30);
+   vec3 nativeRock=fleck*vec3(.42,.36,.26)*(.72+.72*mineral);
    nativeRock*=mix(vec3(1.),vec3(.73,.75,.66),dampHalo);
    nativeRock*=mix(vec3(1.),vec3(.27,.33,.26),saturated);
    nativeRock*=1.-.22*cut;
@@ -148,21 +163,18 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
    float viewFace=smoothstep(-.12,.27,dot(surfaceN,normalize(-toPoint)));
    float coverage=observedFace.a*within*viewFace*(1.-smoothstep(4.6,6.8,hor))*nearStone;
    vec3 sampleRock=observedFace.rgb*vec3(.47,.47,.43)*mix(.25,.91,1.-saturated*.77);
-   nativeRock=mix(nativeRock,sampleRock,coverage*.93);
+   nativeRock=mix(nativeRock,sampleRock,coverage*.85)*patina;
    diffuseColor.rgb=mix(diffuseColor.rgb,nativeRock,nearStone);
    float reefGrain=clamp(dot(fleck,vec3(.30,.54,.16))*2.2+.49,.60,1.32);
-   diffuseColor.rgb*=mix(1.,reefGrain,(1.-nearStone)*(.21+.12*wet));
+   // Cross-cut faces otherwise inherit a stretched photographic top projection.
+   diffuseColor.rgb=mix(diffuseColor.rgb,nativeRock,cut*(1.-nearStone)*.74);
+   diffuseColor.rgb*=mix(1.,reefGrain*patina,(1.-nearStone)*(.28+.12*wet));
    roughnessFactor=mix(mix(mix(.86,.35,wet),.67,visibleRock),
     mix(.85,.34,saturated)-film*.08,nearStone);
   `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-   vec2 pickedUv=(ledge.xz-vec2(25.,-79.))/vec2(30.,29.);
-   float mask=texture2D(selectedBank,pickedUv).g*
-    step(0.,min(min(pickedUv.x,pickedUv.y),min(1.-pickedUv.x,1.-pickedUv.y)));
-   vec3 worldN=normalize(cross(dFdx(ledge),dFdy(ledge)));
-   vec2 normalUv=abs(worldN.y)>.64?ledge.xz:(abs(worldN.x)>abs(worldN.z)?ledge.zy:ledge.xy);
-   vec2 gritTilt=texture2D(selectedPores,normalUv*1.12).rg*2.-1.;
-   vec3 dx=normalize(dFdx(vViewPosition)),dy=normalize(dFdy(vViewPosition));
-   normal=normalize(normal+mask*.42*(dx*gritTilt.x+dy*gritTilt.y));`)
+   vec2 gritTilt=texture2D(selectedPores,seamUV*2.85).rg*2.-1.;
+   mat3 poreFrame=getTangentFrame(-vViewPosition,normal,seamUV);
+   normal=normalize(poreFrame*vec3(gritTilt*(.19+.40*nearStone),1.));`)
  }
  const root=new T.Group()
  function patch(x0:number,z0:number,x1:number,z1:number,step:number,selected=false){
@@ -176,7 +188,24 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
    if(indices[k]>=0)return indices[k]
    const x=x0+(k%row)*dx,z=z0+Math.floor(k/row)*dz,y=heights[k]
    indices[k]=pos.length/3
-   pos.push(x,y,z);uv.push((x+.24*y)*1.28,(z+.41*y)*1.28)
+   // The height map saturates at +0.8 m. Round off the clipped crowns and
+   // weather the exposed edges in 3D. Keep the surveyed water contact fixed.
+   let rise=0,drift=0
+   if(step<.10&&y>.012){
+    const dry=Math.min(1,(y-.012)*9)
+    const u=x+.58*z,v=z-.41*x
+    const bed=Math.sin(u*12+v*3)+.55*Math.sin(v*23-u*9)+.34*Math.sin(43*u-32*v)
+    const cut=Math.max(0,Math.cos(15*v+2*Math.sin(u*5)+y*6)-.75)
+    const crown=Math.max(0,y-.66)
+    rise=dry*((selected?.018:.011)*bed-.14*cut)
+    if(selected&&crown>0){
+     // A clipped plateau on the selected bank slopes away towards exposed edges.
+     const rim=Math.min(chosen(x-.17,z,0),chosen(x+.17,z,0),chosen(x,z-.17,0),chosen(x,z+.17,0))
+     rise+=crown*(.67+.35*Math.sin(u*2+v*2)-1.02*(1-T.MathUtils.smoothstep(rim,.40,.96)))
+    }
+    drift=dry*(.017*Math.sin(22*y+5*u)+.012*Math.sin(v*27+y*17))
+   }
+   pos.push(x+drift,y+rise,z-drift*.67);uv.push((x+.24*y)*1.28,(z+.41*y)*1.28)
    return indices[k]
   }
   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
@@ -210,20 +239,80 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
   const south=rand()<.27,z=south?-139+rand()*66:-126+rand()*249
   const edge=south?76-(z+117)*.47+3*Math.sin((z+117)*.09):-6.4+.022*z+4.9*Math.sin((111-z)*.105+.38)+2.5*Math.sin((111-z)*.34+.15)
   const x=edge+(rand()-.49)*20,y=getHeight(x,z)
-  if(y<-.22||y>.33||(!south&&Math.abs(z)<19)||local(x,z,1)>.05)continue
+  if(y<-.22||y>.33||(!south&&Math.abs(z)<19)||local(x,z,2)>.05)continue
   const length=.035+.26*rand()**3,width=length*(.42+.48*rand()),height=length*(.23+.32*rand())
   const orientation=new T.Quaternion().setFromEuler(new T.Euler((rand()-.5)*.23,rand()*Math.PI,(rand()-.5)*.31))
   stones.push(new T.Matrix4().compose(new T.Vector3(x,y+height*.26,z),orientation,new T.Vector3(length,height,width)))
   const pale=rand()**1.5
   tones.push(new T.Color().setRGB(.079+.27*pale,.074+.21*pale,.057+.13*pale).multiplyScalar(y<.08?.68:1.))
  }
+ // Low, broken ledge by the seaward piles (144 and 152). No walk surface.
+ // Keep its long axis parallel to the return wall, with two tidal channels.
+ const ledge:T.Matrix4[]=[],shades:T.Color[]=[]
+ for(let i=0;i<327;i++){
+  const z=-19+rand()*32
+  if(Math.abs(z+4.7)<1.2||Math.abs(z-4)<.82)continue
+  const offset=rand()**1.8*3.8
+  // The 149/152 panoramas show a clear channel before the offshore ridge.
+  // A few chips break the waterline at the ends of the passage.
+  const rubble=i%6===0&&Math.abs(z+3.)>7.
+  const x=(rubble?11.9:19.5)-.145*z+.64*Math.sin(z*.74)+offset
+  const r=.07+.69*rand()**2
+  const q=new T.Quaternion().setFromEuler(new T.Euler(rand()*.24-.12,rand()*2.1,rand()*.26-.13))
+  ledge.push(new T.Matrix4().compose(new T.Vector3(x,-.078-.032*offset,z),q,new T.Vector3(r,.074+r*(.20+.18*rand()),r*(.48+.43*rand()))))
+  shades.push(new T.Color(0xe6e3d8).multiplyScalar(.68+rand()*.40))
+ }
+ // Use the porous rock scan instead of beach grains for the larger stones.
+ // The lip is salt-bleached but its submerged foot stays dark.
+ const fragment=new T.IcosahedronGeometry(1,2)
+ const points=fragment.getAttribute('position')
+ for(let i=0;i<points.count;i++){
+  const x=points.getX(i),y=points.getY(i),z=points.getZ(i)
+  const edge=1+.13*Math.sin(13*x+4*z)*Math.cos(9*y-3*z)
+  points.setXYZ(i,x*edge,Math.min(y*edge,.78+.22*x)+.16*Math.sin(z*17+x*4),z*edge)
+ }
+ // Blend the fracture normals with the weathered envelope.
+ const envelope=fragment.getAttribute('normal').clone()
+ fragment.computeVertexNormals()
+ const facets=fragment.getAttribute('normal'),n=new T.Vector3(),round=new T.Vector3()
+ for(let i=0;i<facets.count;i++){
+  n.fromBufferAttribute(facets,i).lerp(round.fromBufferAttribute(envelope,i),.42).normalize()
+  facets.setXYZ(i,n.x,n.y,n.z)
+ }
+ // Register the same geometry for foam runoff and shade.
+ const at=new T.Vector3()
+ for(const matrix of ledge)for(let i=0;i<points.count;i+=3){
+  at.fromBufferAttribute(points,i).applyMatrix4(matrix)
+  registerLedge(maps.apron,at.x,at.y,at.z)
+ }
+ maps.apron.needsUpdate=true
+ const wet=new T.MeshStandardMaterial({map:maps.capping,normalMap:normal,roughness:.62})
+ wet.normalScale.setScalar(.88)
+ wet.onBeforeCompile=s=>{
+  s.uniforms.ledgeTime=maps.shoreTime
+  s.vertexShader='varying vec3 rockP;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+   rockP=(instanceMatrix*vec4(position,1.)).xyz;
+   vMapUv=rockP.xz*1.16+rockP.y*vec2(.42,.67);vNormalMapUv=vMapUv;`)
+  s.fragmentShader='varying vec3 rockP;uniform float ledgeTime;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   float surge=sin(rockP.x*.58+rockP.z*.13+ledgeTime*1.15+.46*sin(rockP.z*.18+rockP.x*.05));
+   float wetFilm=1.-smoothstep(.025,.18,rockP.y-.03*surge+.09*diffuseColor.g);
+   diffuseColor.rgb*=mix(vec3(.91,.94,.86),vec3(.26,.37,.30),wetFilm);
+   roughnessFactor=mix(.78,.34,wetFilm);`)
+ }
+ const outcrops=new T.InstancedMesh(fragment,wet,ledge.length)
+ ledge.forEach((m,i)=>{outcrops.setMatrixAt(i,m);outcrops.setColorAt(i,shades[i])})
+ outcrops.receiveShadow=outcrops.castShadow=true;root.add(outcrops)
  const chip=new T.IcosahedronGeometry(1,1),p=chip.getAttribute('position')
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),scale=.96+.12*Math.sin(x*13+z*2+y*4)
   p.setXYZ(i,x*scale,Math.max(-.79,y*scale),z*scale)
  }
  chip.computeVertexNormals()
- const stoneMat=new T.MeshStandardMaterial({roughness:.67,metalness:.035})
+ const stoneMat=new T.MeshStandardMaterial({roughness:.85,map:maps.beachGrains})
+ stoneMat.onBeforeCompile=s=>{
+  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   diffuseColor.rgb*=2.1;`)
+ }
  const pebbles=new T.InstancedMesh(chip,stoneMat,stones.length)
  stones.forEach((m,i)=>{pebbles.setMatrixAt(i,m);pebbles.setColorAt(i,tones[i])})
  pebbles.receiveShadow=true;root.add(pebbles)
@@ -242,10 +331,16 @@ export async function beachScrub(source:T.BufferGeometry){
  const plant=new T.PlaneGeometry(1,1);plant.translate(0,.5,0)
  const material=new T.MeshBasicMaterial({map:atlas,alphaTest:.35,side:T.DoubleSide,color:0xc3c3a8})
  const pos=source.getAttribute('position'),sites=new Map<string,T.Vector3>()
+ const angle=T.MathUtils.degToRad(38),cs=Math.cos(angle),sn=Math.sin(angle)
  for(let i=0;i<pos.count;i+=21){
   const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
   if(y<.64||y>2.48||Math.abs(z)>150)continue
-  sites.set(Math.floor(x/1.35)+','+Math.floor(z/1.35),new T.Vector3(x,y-.24,z))
+  if(x< -22&&x> -85&&z> -17&&z<14)continue // service road and car park
+  // Old Blender grass included the former berm, now beneath the surf.
+  // Register each root against the same dry ground as the walking mesh.
+  const floor=groundHeight(x*cs-z*sn+9,x*sn+z*cs+6)
+  if(floor<.73||Math.abs(y-floor)>.72)continue
+  sites.set(Math.floor(x/1.35)+','+Math.floor(z/1.35),new T.Vector3(x,floor-.064,z))
  }
  const mesh=new T.InstancedMesh(plant,material,sites.size)
  let i=0

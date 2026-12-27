@@ -1,0 +1,156 @@
+import * as T from 'three'
+import type {Terrain} from './landscapeHabitat'
+import shoreline from './landscapeShoreline.json'
+
+/** Fractured high points on the shell bank of photograph 162. The crest
+ * uses the same offsets as beachSurface.ts. Each 6 m tile has a bounded
+ * near-field draw. A worn flank remains darker than the sunlit edge. */
+function clastShape(){
+ const g=new T.BufferGeometry()
+ const pos:number[]=[],colour:number[]=[],index:number[]=[]
+ const point=(x:number,y:number,z:number,lum:number)=>{
+  pos.push(x,y,z);colour.push(lum,lum,lum)
+ }
+ for(let i=0;i<5;i++){
+  const a=i*2*Math.PI/5
+  const radius=1+.11*Math.sin(i*3.9)
+  point(radius*Math.cos(a),-.39,radius*Math.sin(a),.19)
+ }
+ for(let i=0;i<5;i++){
+  const a=i*2*Math.PI/5+.34
+  const radius=.71+.12*Math.sin(i*8.5)
+  point(radius*Math.cos(a),.46+.27*Math.cos(a),radius*Math.sin(a),.69+.13*Math.cos(i*4.9))
+  const next=(i+1)%5
+  index.push(i,i+5,next,next,i+5,next+5,i+5,10,next+5)
+ }
+ point(.29,.88,-.15,1.16)
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(colour,3))
+ g.setIndex(index);g.computeVertexNormals()
+ return g
+}
+
+// Irregular valves caught between the larger stones. Alternate radial
+// ridges run from a narrow hinge to the broad weathered edge.
+function valve(){
+ const geom=new T.BufferGeometry(),p:number[]=[],tint:number[]=[],tri:number[]=[]
+ for(let ring=0;ring<=2;ring++)for(let j=0;j<=10;j++){
+  const a=(j-5)*.205,raised=j%2===0
+  const r=[.19,1.19,1.96][ring]*(1-.28*a*a+(raised?.018:-.018))
+  const arch=[.27,.88,-.09][ring]*(1.-.89*a*a)
+  const b=[.68,1.08,.67][ring]*(raised?1:.71)
+  p.push(-.93+Math.cos(a)*r,arch+(raised?.065:-.07),Math.sin(a)*r*.80)
+  tint.push(b,b*(ring===0?.74:.96),b*(ring===0?.53:.88))
+  if(j>0&&ring>0){
+   const k=ring*11+j
+   tri.push(k-12,k-11,k-1,k-1,k-11,k)
+  }
+ }
+ geom.setAttribute('position',new T.Float32BufferAttribute(p,3))
+ geom.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+ geom.setIndex(tri);geom.computeVertexNormals()
+ return geom
+}
+
+export function shellBank(height:Terrain,rock:T.Texture){
+ const root=new T.Group()
+ root.name='Broken shell and pebble strand'
+ const cs=Math.cos(38*Math.PI/180),sn=Math.sin(38*Math.PI/180)
+ const mobile=matchMedia('(pointer: coarse)').matches||innerWidth<650
+ const stop=mobile?8:14
+ const geom=clastShape(),ribs=valve()
+ const mat=new T.MeshStandardMaterial({vertexColors:true,map:rock,roughness:.88})
+ mat.name='Calcite pocket'
+ mat.onBeforeCompile=s=>{
+  s.uniforms.shellLimit={value:stop}
+  s.vertexShader='uniform float shellLimit;varying vec3 grainPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   float split=fract(instanceMatrix[3].x*10.53+instanceMatrix[3].z*14.67);
+   float curl=smoothstep(.37,.94,split);
+   // Mix chipped pebbles and concave flakes. Only the protruding cap
+   // bends. The underside continues into the actual sloped gravel.
+   transformed.y-=curl*max(0.,1.-length(position.xz)*1.48)*1.42;
+   transformed.z+=curl*.24*position.x*position.x;
+   grainPoint=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+   vec3 anchor=(modelMatrix*instanceMatrix[3]).xyz;
+   float dist=length(anchor-cameraPosition);
+   transformed*=1.-smoothstep(.51*shellLimit,shellLimit,dist);`)
+  s.fragmentShader='varying vec3 grainPoint;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+   vec3 grit=texture2D(map,grainPoint.xz*6.2+grainPoint.y*vec2(2.43,1.37)).rgb;
+   float value=clamp(.44+3.65*dot(grit,vec3(.33,.49,.18)),.43,1.37);
+   diffuseColor.rgb*=value*vec3(1.,.975,.913);`)
+ }
+ const shell=mat.clone()
+ shell.name='Weathered shell valves';shell.side=T.DoubleSide
+ shell.onBeforeCompile=(s,renderer)=>{
+  mat.onBeforeCompile.call(mat,s,renderer)
+  s.vertexShader=s.vertexShader.replace('float curl=smoothstep(.37,.94,split);','float curl=.0;')
+ }
+ const pos=new T.Vector3(),size=new T.Vector3(),spin=new T.Quaternion(),matrix=new T.Matrix4(),angle=new T.Euler()
+ const rgb=new T.Color()
+ const colours=[0x413932,0x695343,0x796858,0x8d6e51,0xba976a,0xb5a68c,0xe5c79e,0xdaaf7f,0xe5d4b7,0xf3e8d3,0xfaf0df]
+ let state=168435
+ const rand=()=>((state=Math.imul(1664525,state)+1013904223|0)>>>0)/4294967296
+ const edge=(z:number)=>{
+  const u=(z+132)*2,i=Math.floor(u)
+  return T.MathUtils.lerp(shoreline[i],shoreline[i+1],u-i)
+ }
+ for(let start=-112;start< -34;start+=6){
+  const origin=new T.Vector3()
+  const z0=start+3,x0=edge(z0)-5
+  origin.set(9+x0*cs-z0*sn,1,6+x0*sn+z0*cs)
+  const rows:number[]=[],tints:number[]=[],valves:number[]=[],pales:number[]=[]
+  for(let j=0;j<7100;j++){
+   const z=start+6*rand(),t=z+60
+   const peak=5.14+.58*Math.sin(t*.22-.5)+.21*Math.sin(t*.66+1.)
+   const spread=1.86+.28*Math.sin(t*.44+.31)+.19*Math.sin(t*.15+2.)
+   const u=(rand()-.5)*2.46
+   const d=peak+spread*u,x=edge(z)-d
+   const drifts=.5+.5*Math.sin(.89*t+d*4.13+1.31*Math.sin(.85*t-1.4*d)+.55*Math.cos(d*11.+z*4.13))
+   const pockets=.5+.5*Math.sin(z*2.15+d*3.64+drifts*3.7)
+   const fill=(.42+.53*drifts+.22*pockets)*(1.-T.MathUtils.smoothstep(Math.abs(u),.55,1.26))
+   const run=T.MathUtils.smoothstep(-z,29,43)*(1-T.MathUtils.smoothstep(-z,97,112))
+   if(rand()>fill*run||mobile&&j%3===2)continue
+   const X=9+cs*x-sn*z,Z=6+sn*x+cs*z
+   const r=.013+.039*rand()**1.64
+   const rise=r*(.32+.53*rand())
+   pos.set(X,height(X,Z)+rise*(.02+.20*drifts),Z).sub(origin)
+   spin.setFromEuler(angle.set((rand()-.5)*1.18,6.28*rand(),(rand()-.5)*1.21,'YXZ'))
+   size.set(r,rise,r*(.43+.58*rand()))
+   matrix.compose(pos,spin,size)
+   const isShell=j%11===3
+   if(isShell){
+    size.set(1.17*r,.54*r,r)
+    matrix.compose(pos,spin,size)
+    valves.push(...matrix.elements)
+   }else rows.push(...matrix.elements)
+   const bleached=rand()+.28*(pockets-.5)+.12*u+.045
+   const index=Math.min(colours.length-1,Math.max(0,Math.floor(colours.length*bleached)))
+   rgb.setHex(colours[index]).multiplyScalar(.64+.51*rand())
+   if(isShell){
+    rgb.lerp(new T.Color(0xffedc9),.64)
+    pales.push(rgb.r,rgb.g,rgb.b)
+   }else tints.push(rgb.r,rgb.g,rgb.b)
+  }
+  if(!rows.length)continue
+  const bed=new T.InstancedMesh(geom,mat,rows.length/16)
+  bed.name='Mixed shell crown'
+  bed.instanceMatrix.array.set(rows)
+  bed.instanceColor=new T.InstancedBufferAttribute(new Float32Array(tints),3)
+  bed.computeBoundingSphere()
+  const lod=new T.LOD()
+  lod.position.copy(origin)
+  const level=new T.Group()
+  level.add(bed)
+  if(valves.length){
+   const detail=new T.InstancedMesh(ribs,shell,valves.length/16)
+   detail.name='Weathered shell valves'
+   detail.instanceMatrix.array.set(valves)
+   detail.instanceColor=new T.InstancedBufferAttribute(new Float32Array(pales),3)
+   level.add(detail)
+  }
+  lod.addLevel(level,0)
+  lod.addLevel(new T.Group(),stop+bed.boundingSphere!.radius+bed.boundingSphere!.center.length())
+  root.add(lod)
+ }
+ return root
+}

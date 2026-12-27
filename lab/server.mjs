@@ -10,7 +10,7 @@ const entry=resolve(site,'index.html')
 const verify=process.argv.includes('--verify')
 if(!existsSync(entry))throw new Error('Missing build/lab/index.html. Run node lab/build.mjs or extract the entire archive.')
 const ident=()=> 'metrology-'+createHash('sha256').update(readFileSync(entry)).digest('hex').slice(0,20)
-const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf','.png':'image/png','.mp4':'video/mp4','.mp3':'audio/mpeg','.jpg':'image/jpeg','.svg':'image/svg+xml','.glb':'model/gltf-binary','.hdr':'application/octet-stream'}
+const types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf','.png':'image/png','.webp':'image/webp','.mp4':'video/mp4','.mp3':'audio/mpeg','.jpg':'image/jpeg','.svg':'image/svg+xml','.glb':'model/gltf-binary','.hdr':'application/octet-stream'}
 const ip='127.0.0.1'
 let port=verify?0:tide?52349:52345
 const server=createServer((req,res)=>{

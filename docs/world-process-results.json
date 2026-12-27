@@ -1,0 +1,66 @@
+{
+  "base": {
+    "entry": {
+      "count": 7,
+      "privateBytes": 1903185920,
+      "workingSetSum": 1555271680,
+      "liveJS": 67314636,
+      "backingStorage": 128206546
+    },
+    "walk": {
+      "count": 8,
+      "privateBytes": 1679904768,
+      "workingSetSum": 1401819136,
+      "liveJS": 67508012,
+      "backingStorage": 154596444
+    }
+  },
+  "rc3": {
+    "entry": {
+      "count": 7,
+      "privateBytes": 2082037760,
+      "workingSetSum": 1603244032,
+      "liveJS": 105339716,
+      "backingStorage": 146325787
+    },
+    "walk": {
+      "count": 8,
+      "privateBytes": 1983373312,
+      "workingSetSum": 1548742656,
+      "liveJS": 106595596,
+      "backingStorage": 172716068
+    }
+  },
+  "rc4-before-cleanup": {
+    "entry": {
+      "count": 7,
+      "privateBytes": 2289414144,
+      "workingSetSum": 1755246592,
+      "liveJS": 137235032,
+      "backingStorage": 176722734
+    },
+    "walk": {
+      "count": 8,
+      "privateBytes": 2251997184,
+      "workingSetSum": 1713393664,
+      "liveJS": 139236404,
+      "backingStorage": 203113200
+    }
+  },
+  "rc4": {
+    "entry": {
+      "count": 7,
+      "privateBytes": 2166743040,
+      "workingSetSum": 1565392896,
+      "liveJS": 78042616,
+      "backingStorage": 176722883
+    },
+    "walk": {
+      "count": 8,
+      "privateBytes": 2179346432,
+      "workingSetSum": 1570914304,
+      "liveJS": 79507288,
+      "backingStorage": 203113349
+    }
+  }
+}

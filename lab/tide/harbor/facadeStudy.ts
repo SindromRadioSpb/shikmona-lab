@@ -110,15 +110,36 @@ export function facadeFittings(){
    metals.push(c.toNonIndexed());c.dispose()
   }
  }
- for(const [cx,cz,w,d,y] of [[8.6,.30,33.,20.,8.63],[8.7,.15,33.10,20.20,15.49],[-15.2,.65,15.03,19.,9.65]]){
+ // Brackets terminate on the actual metal sill and on the folded lip of
+ // each sunshade. Values are the unsurveyed GLB dimensions, not a guess
+ // from the projected screen width. The hinge transformation is applied
+ // to the stays together with the glazing and its corresponding panels.
+ for(const [cx,cz,w,d,sill,lip,root,tipX,tipZ] of [
+  [8.6,.30,32.10,19.10,7.416,8.363,8.863,25.83,11.03],
+  [8.7,.15,32.60,19.50,14.507,15.223,15.728,25.98,10.98]
+ ]){
   for(const end of [false,true]){
-   const span=end?d:w,extent=end?w:d,count=Math.max(2,Math.round(span/2.65))
-   const face=(u:number,dist:number,height:number)=>end?p(cx+extent/2+dist,height,cz+u):p(cx+u,height,cz+extent/2+dist)
-   for(let j=0;j<count;j++){
-    const u=span*((j+.50)/count-.5)
-    bar(face(u,-.18,y-.82),face(u,.67,y-.235),.027,metals)
-    bar(face(u,-.13,y+.16),face(u,.68,y-.233),.021,metals)
-    if((j+Number(end))%5===2)curve([face(u+.26,-.10,y+.16),face(u+.31,.03,y-.55),face(u+.31,.12,y-1.13),face(u+.20,.13,y-1.29),face(u+.06,.08,y-1.22)],.015,oxidized)
+   const half=(end?d:w)/2,count=Math.round(2*half/1.46)
+   const front=end?tipX:tipZ,wall=end?cx+w/2:cz+d/2
+   const pt=(u:number,r:number,y:number)=>end?p(r,y,cz+u):p(cx+u,y,r)
+   const reach=end?d/2+.41:w/2+.42
+   // Thin hem along the lower edge, interrupted at the original pan joints.
+   const panels=Math.round(reach*2/2.75)
+   for(let k=0;k<panels;k++){
+    const a=-reach+2*reach*k/panels,b=-reach+2*reach*(k+1)/panels
+    bar(pt(a+.02,front,lip-.038),pt(b-.02,front,lip-.038),.028,metals,4)
+   }
+   for(let j=0;j<=count;j++){
+    const u=half*(j*2/count-1)
+    const toe=pt(u,wall+.026,sill+.026),nose=pt(u,front-.047,lip-.038)
+    bar(toe,nose,.032,metals,4)
+    bar(pt(u,wall+.026,root-.08),toe,.025,metals,4)
+    bar(pt(u,wall+.026,root-.08),pt(u,front-.78,root+.003),.028,metals,4)
+    if(j%2===0)bar(pt(u,front-.78,root+.003),nose,.027,metals,4)
+    if((j+Number(end))%8===3)curve([
+     pt(u+.06,front-.77,root+.045),pt(u+.11,front-.76,lip-.14),
+     pt(u+.16,front-.80,sill-.11),pt(u+.07,front-.84,sill-.24),
+     pt(u-.075,front-.84,sill-.16)],.014,oxidized)
    }
   }
  }

@@ -1,5 +1,7 @@
 import * as T from 'three'
-import {cutLandwardGallery} from './campusCourt'
+import {sculptApron} from './shore-apron'
+import {fabricMaps,marineFinish} from './campusFabric'
+import {cutLandwardGallery,cutServiceLights} from './campusCourt'
 import {applyFacadeStudy,marineAtlas,rememberFacadeFrame} from './facadeStudy'
 import {beachScrub,shelfMaps,tidalShelf} from './shore-shelf'
 import stoneUrl from './shore-kurkar.jpg'
@@ -13,9 +15,10 @@ async function surfaces(name:string){
  for(const tex of [albedo,normal,roughness]){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8}
  return {albedo,normal,roughness}
 }
-export async function inspectMaterials(model:T.Object3D,gust:{value:number}){
- const [concrete,stone,study]=await Promise.all([surfaces('concrete_wall_006'),new T.TextureLoader().loadAsync(stoneUrl),marineAtlas()])
+export async function inspectMaterials(model:T.Object3D,gust:{value:number},coast?:Awaited<ReturnType<typeof shelfMaps>>){
+ const [fabric,concrete,stone,study]=await Promise.all([fabricMaps(),surfaces('concrete_wall_006'),coast?.capping??new T.TextureLoader().loadAsync(stoneUrl),marineAtlas()])
  cutLandwardGallery(model)
+ cutServiceLights(model)
  model.updateWorldMatrix(true,true)
  stone.colorSpace=T.SRGBColorSpace;stone.wrapS=stone.wrapT=T.RepeatWrapping;stone.anisotropy=8
  concrete.albedo.repeat.set(1.9,1.9);concrete.normal.repeat.copy(concrete.albedo.repeat);concrete.roughness.repeat.copy(concrete.albedo.repeat)
@@ -27,15 +30,33 @@ export async function inspectMaterials(model:T.Object3D,gust:{value:number}){
    if(m.userData.coastal)continue
    m.userData.coastal=true
    if(/rockDry|rockWet|limestone/i.test(m.name)){
-    m.map=stone;m.roughness=.82;m.metalness=.015;m.color.set(0xc1b8a7)
+    if(m.name==='rockWet shore stone'&&o.geometry.index){
+     const block=o.geometry
+     o.geometry=sculptApron(block,coast?.apron)
+     block.dispose()
+     m.vertexColors=true
+    }
+    m.map=stone;m.roughness=.82;m.metalness=0;m.color.set(0xe8f3ee)
+    if(coast){m.normalMap=coast.rockNormal;m.normalScale.setScalar(.92)}
     m.onBeforeCompile=s=>{
+     s.uniforms.shoreClock=gust
      s.vertexShader='varying vec3 localShelf;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalShelf=(modelMatrix*vec4(position,1.)).xyz;')
-     s.fragmentShader='varying vec3 localShelf;\n'+s.fragmentShader.replace('#include <map_fragment>',`vec2 q=localShelf.xz+localShelf.y*vec2(.35,.74);
-      vec3 stoneColor=texture2D(map,q*.81).rgb;
-      float dry=smoothstep(-.05,.58,localShelf.y+.06*sin(localShelf.z));
-      float patchiness=.5+.5*sin(localShelf.x*1.43+.72*sin(localShelf.z*2.77))*cos(localShelf.z*1.19);
-      vec3 deposit=mix(vec3(.61,.66,.61),vec3(.94,.88,.73),patchiness);
-      diffuseColor.rgb*=stoneColor*deposit*mix(vec3(.29,.36,.30),vec3(.92),dry);`)
+     s.fragmentShader='varying vec3 localShelf;uniform float shoreClock;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      vec3 point=localShelf;
+      vec3 n=normalize(cross(dFdx(point),dFdy(point)));
+      vec3 w=pow(abs(n),vec3(3.));
+      w/=max(.01,dot(w,vec3(1.)));
+      vec3 rock=texture2D(map,point.zy*.68).rgb*w.x+texture2D(map,point.xz*.68).rgb*w.y+texture2D(map,point.xy*.68).rgb*w.z;
+      float salt=texture2D(map,point.xz*.25+point.y*.41).g;
+      float poolPhase=point.x*.58+point.z*.13+shoreClock*1.15+.46*sin(point.z*.18+point.x*.05);
+      float waterLine=.076+.057*sin(poolPhase)+.16*salt;
+      float soaked=1.-smoothstep(waterLine-.018,waterLine+.15,point.y+.10*rock.g);
+      float sprayBelt=smoothstep(.14,.51,point.y+salt*.27);
+      float grain=dot(rock,vec3(.30,.59,.11));
+      vec3 limestone=mix(rock,vec3(grain),.48)*vec3(1.22,1.14,1.06);
+      diffuseColor.rgb*=limestone*mix(vec3(.37,.46,.39),vec3(1.),sprayBelt)*mix(1.,.54,soaked);
+     `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      roughnessFactor=mix(.89,.36+.17*salt,soaked);`)
     }
     continue
    }
@@ -60,6 +81,30 @@ export async function inspectMaterials(model:T.Object3D,gust:{value:number}){
     applyFacadeStudy(m,study,'hood');continue
    }
    if(!glass&&!wall)continue
+   if(/yard/i.test(m.name)){
+    // The access slab is horizontal. Wall UVs collapse into long stripes
+    // here and make every drain and palm appear to float.
+    m.map=concrete.albedo;m.roughness=.86;m.metalness=.01
+    m.color.set(0xd2d2d0);m.bumpMap=concrete.roughness;m.bumpScale=.025
+    m.onBeforeCompile=s=>{
+     s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+      vec2 slab=(modelMatrix*vec4(position,1.)).xz;
+      vMapUv=slab*.47;vBumpMapUv=slab*.58;`)
+     s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      vec2 slab=vMapUv/.47;
+      float wear=texture2D(map,slab.yx*.127).g;
+      vec2 joint=abs(fract(slab/vec2(3.5,3.1)+.17)-.5);
+      float gap=max(joint.x,joint.y);
+      float line=smoothstep(.495-max(.001,fwidth(gap)),.5,gap);
+      float bed=length(slab-vec2(-29.6,-12.6));
+      float rim=smoothstep(.69,.72,bed)*(1.-smoothstep(.82,.84,bed));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.25,.24,.22),.24);
+      diffuseColor.rgb*=.88+.56*wear-.32*line;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.29,.27,.22),rim);
+      diffuseColor.rgb*=mix(vec3(.28,.23,.16),vec3(1.),smoothstep(.50,.76,bed));`)
+    }
+    continue
+   }
    if(wall){
     m.normalMap=concrete.normal;m.normalScale.setScalar(.25)
     m.userData.albedo=concrete.albedo
@@ -119,6 +164,7 @@ export async function inspectMaterials(model:T.Object3D,gust:{value:number}){
      `).replace('#include <opaque_fragment>',`\n      vec3 pp=portPos;float edgeShadow=exp(-max(0.,pp.y-3.85)*1.4);\n      float underside=1.-smoothstep(-.72,.05,normalize(portN).y);\n      outgoingLight*=1.-.44*underside;outgoingLight*=1.-.24*edgeShadow*(1.-smoothstep(2.8,5.,pp.y));\n      ${glass?'float upperEdge=min(abs(pp.y-8.8),min(abs(pp.y-12.55),abs(pp.y-15.62)));outgoingLight*=.68+.30*smoothstep(.0,.63,upperEdge);':''}\n      #include <opaque_fragment>`)
    }
    applyFacadeStudy(m,study,glass?'glass':'wall')
+   if(glass||!/roof|rock/i.test(m.name))marineFinish(m,fabric,glass?'pane':'original')
   }
  })
 }

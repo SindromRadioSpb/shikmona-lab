@@ -7,10 +7,9 @@ import {cutRegisteredAtrium,cutLandwardGallery} from './campusCourt'
 import aerialReference from './campus-aerial-roof.jpg'
 import wholeRoofReference from './campus-registered-roof.jpg'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import concreteColor from './facadeStudyCladding.jpg'
+import {fabricMaps,marineFinish} from './campusFabric'
 import wingGlassUrl from './facadeStudyWingGlass.jpg'
 import concreteNormal from './concrete_wall_006-nor_gl.jpg'
-import concreteRough from './concrete_wall_006-rough.jpg'
 import membraneColor from './campus-bitumen-diff.jpg'
 import membraneNormal from './campus-bitumen-nor_gl.jpg'
 import membraneRough from './campus-bitumen-rough.jpg'
@@ -68,22 +67,23 @@ class Fabric {
 
 async function finishMaps(){
  const loader=new T.TextureLoader()
- const [wall,nw,rw,roof,nr,rr,upper,lower,gallery,wingMap,inlandMap]=await Promise.all(
-  [concreteColor,concreteNormal,concreteRough,membraneColor,membraneNormal,membraneRough,upperReference,lowerReference,galleryReference,wingGlassUrl,inlandReference].map(u=>loader.loadAsync(u)))
- for(const tex of [wall,nw,rw,roof,nr,rr]){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8}
- inlandMap.colorSpace=wingMap.colorSpace=wall.colorSpace=roof.colorSpace=T.SRGBColorSpace;wingMap.anisotropy=8
+ const [maps,[nw,roof,nr,rr,upper,lower,gallery,wingMap,inlandMap]]=await Promise.all([fabricMaps(),Promise.all(
+  [concreteNormal,membraneColor,membraneNormal,membraneRough,upperReference,lowerReference,galleryReference,wingGlassUrl,inlandReference].map(u=>loader.loadAsync(u)))])
+ for(const tex of [nw,roof,nr,rr]){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8}
+ inlandMap.colorSpace=wingMap.colorSpace=roof.colorSpace=T.SRGBColorSpace;wingMap.anisotropy=8
  const interiors=[upper,lower,gallery].map((map,i)=>{
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
   return new T.MeshStandardMaterial({name:'Interior behind photographed bay '+i,map,roughness:.85})
  })
  return {
-  interiors,wingMap,inlandMap,precast:new T.MeshStandardMaterial({name:'Marine aggregate precast',map:wall,normalMap:nw,roughnessMap:rw,normalScale:new T.Vector2(.17,.17),roughness:.91}),
+  maps,interiors,wingMap,inlandMap,precast:new T.MeshStandardMaterial({name:'Marine aggregate precast',map:maps.cast,normalMap:nw,normalScale:new T.Vector2(.27,.27),roughness:.91}),
   membrane:new T.MeshStandardMaterial({name:'Granulated roofing',map:roof,normalMap:nr,roughnessMap:rr,normalScale:new T.Vector2(.20,.20),roughness:.89})
  }
 }
 
 export async function campusArchitecture(){
- const {precast,membrane,interiors,wingMap,inlandMap}=await finishMaps()
+ const {maps,precast,membrane,interiors,wingMap,inlandMap}=await finishMaps()
+ marineFinish(precast,maps,'precast')
  // Shallow wet patches are concentrated around the four roof drains.
  membrane.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec2 roofLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroofLocal=position.xz;')
@@ -115,7 +115,10 @@ export async function campusArchitecture(){
  const canopies=finish('Pale raised roof covers',0xbbbdb5,.42,.26)
  const glass=[0x6b7b7e,0x526167,0x849097,0x49565a].map((color,i)=>
   new T.MeshPhysicalMaterial({name:'Window bay '+i,color,metalness:.23,roughness:.21,
-   clearcoat:.66,clearcoatRoughness:.20,envMapIntensity:.95,transparent:true,opacity:.35,depthWrite:false}))
+   clearcoat:.32,clearcoatRoughness:.22,envMapIntensity:.75,transparent:true,opacity:.35,depthWrite:false}))
+ for(const m of glass)marineFinish(m,maps,'screen')
+ marineFinish(fascia,maps,'canopy')
+ marineFinish(sill,maps,'aluminium')
  const box=f.box.bind(f),tube=f.tube.bind(f)
  function wall(x0:number,x1:number,y0:number,y1:number,z:number,depth:number){
   box(precast,(x0+x1)/2,(y0+y1)/2,z+depth/2,x1-x0,y1-y0,depth)
@@ -144,6 +147,9 @@ export async function campusArchitecture(){
   const count=Math.ceil((x1-x0)/width),pitch=(x1-x0)/count
   box(deep,(x0+x1)/2,(y0+y1)/2,z+depth*.6,x1-x0,y1-y0,depth*.77)
   for(let i=0;i<count;i++)wall(x0+i*pitch+.008,x0+(i+1)*pitch-.008,y0+.012,y1-.012,z,depth*.68)
+  // Return the exposed edge over the dark backing. At oblique angles the
+  // former ribbon showed a black rectangle at the end of each storey.
+  for(const edge of [x0,x1])box(precast,edge,(y0+y1)/2,z+depth*.533,.046,y1-y0,depth*.941)
  }
  // A recessed window assembly, with a spandrel and selective opaque replacement panels.
  const faceSouth=(z:number)=>z<-11.49&&z>-12
@@ -161,6 +167,8 @@ export async function campusArchitecture(){
   if(facing>0)back.rotateY(Math.PI)
   f.place(interiors[entry],back.translate(center,y0+h/2,z+.26*facing),1,true)
   box(deep,center,y0+h/2,z+.45*facing,total,h,.08)
+  for(const end of [x0,x1])box(deep,end,y0+h/2,z+.205*facing,.045,h,.48)
+  for(const edge of [y0,y1])box(deep,center,edge,z+.206*facing,total,.048,.49)
   box(seal,center,y0+.038,z,total,.079,.14);box(sill,center,y1-.045,z,total,.085,.12)
   box(sill,center,y0-.035,z-.055*facing,total+.09,.060,.27)
   for(let i=0;i<count;i++){
@@ -189,16 +197,56 @@ export async function campusArchitecture(){
    tube(sill,point(mid-strip*.43,y-.69,z+.01),point(mid-strip*.43,y-.21,z-reach+.13),.026)
   }
  }
+ // The dark under-slab of the low glass storey stops at a concrete
+ // upstand in 144 and 157. Follow the surveyed footprint of that slab,
+ // keeping the passage soffit and the dry head clearance underneath.
+ const fasciaCorner=22.50,fasciaZ=8.10
+ for(const [ax,bx] of [[4.60,10.51],[10.51,16.43],[16.43,fasciaCorner]]){
+  const cx=(ax+bx)/2,width=bx-ax
+  box(precast,cx,4.075,fasciaZ+.044,width-.014,.675,.205)
+  box(coping,cx,4.417,fasciaZ+.045,width,.026,.223)
+  box(seal,cx,3.738,fasciaZ+.106,width,.014,.029)
+ }
+ for(let i=0;i<5;i++){
+  const dz=2*fasciaZ/5,z=fasciaZ-(i+.5)*dz
+  box(precast,fasciaCorner+.05,4.075,z,.222,.675,dz-.014)
+  box(coping,fasciaCorner+.05,4.417,z,.239,.026,dz)
+  box(seal,fasciaCorner+.11,3.738,z,.025,.014,dz)
+ }
  // The south end seen from the tidal pools has two window rows divided by broad precast walls.
  const east0=-1.8,east1=25.16,face=-11.95
  box(deep,(east0+east1)/2,11.5,face+.83,east1-east0,10.98,.07)
+ // Close the stepped gap between the corrected south and marine elevations.
+ box(precast,east1-.061,11.465,face+1.35,.152,11.05,1.897)
+ for(const y of [7.38,10.75,14.47])box(seal,east1+.022,y,face+1.35,.021,.018,1.82)
  for(const [bottom,top] of [[5.85,8.20],[10.32,12.06],[14.08,16.97]])ribbon(east0,east1,bottom,top,face,1.1)
  for(const [bottom,top] of [[8.20,10.32],[12.06,14.08]]){
   windows(east0+.20,10.60,bottom,top,face+.28,7,2)
   wall(10.6,11.17,bottom,top,face,.77)
   windows(11.17,east1-.16,bottom,top,face+.28,8,5)
+  for(const edge of [east0+.10,east1-.08])box(precast,edge,(bottom+top)/2,face+.41,.20,top-bottom,.82)
  }
  hood(4.6,east1,10.58,face,.97)
+ // A white box leader and a pair of narrow service risers cross the
+ // alternating belts at the bright corner of 125. Keep them outside
+ // the projecting apron and return over the existing parapet.
+ const drainX=8.16,drainZ=face-.31
+ box(fascia,drainX,11.83,drainZ,.294,10.87,.195)
+ box(fascia,drainX,17.27,face+.018,.294,.207,.853)
+ tube(fascia,point(drainX,6.42,drainZ),point(drainX,6.09,face+.10),.115,8)
+ for(const level of [7.61,10.67,11.86,14.69,16.68]){
+  box(coping,drainX,level,drainZ,.319,.067,.22)
+  box(sill,drainX,level,face-.15,.12,.058,.32)
+ }
+ for(const x of [12.05,12.53]){
+  tube(coping,point(x,17.37,face+.22),point(x,17.37,face-.177),.068,8)
+  tube(coping,point(x,17.37,face-.177),point(x,13.81,face-.177),.064,8)
+  tube(coping,point(x,13.81,face-.177),point(x,13.67,face+.29),.062,8)
+  for(const level of [14.5,16.02])box(sill,x,level,face-.098,.163,.037,.294)
+ }
+ for(const [x,y] of [[9.01,5.29],[24.87,5.48]])box(sill,x,y,face-.502,.076,.094,.116)
+ const slack=new T.CatmullRomCurve3([point(9.01,5.29,face-.55),point(15,4.76,face-.64),point(19.82,4.85,face-.64),point(24.87,5.48,face-.51)])
+ f.place(seal,new T.TubeGeometry(slack,19,.019,5,false))
  ribbon(8.95,24.94,3.78,5.84,face-.47,1.36)
  windows(8.99,24.90,5.84,7.11,face-.19,8,9)
  // Set the lower row in a genuinely recessed bay. Short triangular brackets carry the cantilever.
@@ -246,9 +294,55 @@ export async function campusArchitecture(){
  windows(lower0+.17,lower1-.16,6.88,8.33,lower+.33,12,7)
  hood(lower0,lower1,8.5,lower,.9)
  ribbon(lower0,lower1,5.73,6.89,lower,2.74)
- box(deep,(lower0+lower1)/2,4.33,lower+1.95,lower1-lower0,2.78,.14)
- for(const x of [lower0+.35,-17.45,-9.28,lower1-.35])box(precast,x,4.05,lower+.69,.55,3.45,1.31)
+ // Fascia, end returns and rainwater pipe at the exposed corner in 037/125.
+ for(const edge of [lower0+.075,lower1-.075]){
+  box(precast,edge,7.59,lower+1.22,.17,1.47,2.44)
+  box(precast,edge,7.89,lower+2.81,.21,4.29,1.14)
+ }
+ for(const x of [-19.6,-3.5]){
+  tube(coping,point(x,10.20,lower+.41),point(x,10.20,lower-.19),.079,8)
+  tube(coping,point(x,10.20,lower-.19),point(x,8.59,lower-.19),.079,8)
+  tube(coping,point(x,8.59,lower-.19),point(x,8.36,lower+.12),.079,8)
+  for(const level of [8.85,9.64])box(sill,x,level,lower-.11,.183,.037,.19)
+ }
+ // Short sections of the roof guard visible above the concrete in 037.
+ for(const x of [-20.4,-8.2,-4.20]){
+  const z=front+.42
+  for(const xx of [x-1.34,x,x+1.34])tube(sill,point(xx,16.84,z),point(xx,17.88,z),.023,6)
+  tube(sill,point(x-1.34,17.88,z),point(x+1.34,17.88,z),.027,6)
+ }
+ // The underside of the old terrace used to end on a dark vertical
+ // plane suspended above the yard. The service return now reaches grade.
+ box(precast,(lower0+lower1)/2,3.03,lower+1.95,lower1-lower0,5.48,.27)
+ box(precast,lower0+.23,3.61,lower+1.49,.413,4.29,1.71)
+ box(precast,lower0+.21,5.80,lower+1.68,.49,.29,3.38)
+ for(const x of [-23.63,-20.2,-14.92,-10.82,-7.05]){
+  box(deep,x,4.49,lower+1.793,2.63,1.14,.07)
+  for(const y of [3.905,5.075])box(sill,x,y,lower+1.76,2.71,.058,.141)
+  for(const dx of [-1.304,0,1.304])box(coping,x+dx,4.48,lower+1.75,.05,1.165,.09)
+  for(let i=0;i<5;i++)box(sill,x,4.17+i*.171,lower+1.732,2.54,.033,.09,-.48)
+ }
+ // The low plant bank in 026 is visible from under the return and from above.
+ for(const x of [-23.31,-22.16]){
+  const z=-12.44
+  box(covered,x,10.73,z,.99,1.06,1.22)
+  box(coping,x,11.287,z,1.05,.055,1.28)
+  box(deep,x-.504,10.73,z,.04,.82,.99)
+  for(let i=0;i<7;i++)box(sill,x-.542,10.39+.111*i,z,.055,.036,.98)
+  for(const dx of [-.27,.27])box(vent,x+dx,10.187,z,.069,.167,1.26)
+ }
+ for(const z of [-11.17,-10.44]){
+  f.place(vent,new T.CylinderGeometry(.164,.231,.91,12).translate(-23.25,10.60,z))
+  f.place(coping,new T.CylinderGeometry(.273,.284,.075,12).translate(-23.25,11.07,z))
+ }
+ for(const x of [lower0+.35,-17.45,-9.28,lower1-.35])box(precast,x,3.64,lower+.69,.55,4.27,1.31)
  box(precast,-24.40,8.12,-14.25,3.28,3.92,8.40)
+ // Narrow vents at the end of the service wing sit over the dark panel reveals.
+ for(const [base,h] of [[5.73,1.16],[8.30,1.74]]){
+  const x=lower1+.035,z=lower+1.56
+  for(let i=1;i<6;i++)box(sill,x,base+h*i/6,z,.057,.038,1.58)
+  for(const edge of [-.81,.81])box(sill,x,base+h*.5,z+edge,.061,h,.052)
+ }
  roof((lower0+lower1)/2,-13.88,lower1-lower0,9.04,10.09,.18)
  // The low arrival building and the screened equipment pad below the canopy.
  box(precast,12.82,1.98,-7.93,20.66,3.71,4.18)
@@ -274,7 +368,19 @@ export async function campusArchitecture(){
   pos.setY(i,y+.11-sag+.065*Math.sin(4*Math.PI*localX)*Math.sin(Math.PI*localZ))
  }
  strip.computeVertexNormals();f.place(canvas,strip.translate(shadeX,0,shadeZ))
- for(const x of [shadeX-w/2,shadeX+w/2])tube(tan,point(x,4.8,shadeZ-d/2),point(x+.69*Math.sign(shadeX-x),5.61,shadeZ-d/2),.05)
+ for(const x of [shadeX-w/2,shadeX+w/2]){
+  for(const z of [shadeZ-d/2,shadeZ+d/2]){
+   tube(tan,point(x,4.65,z),point(x+.97*Math.sign(shadeX-x),5.53,z),.066,6)
+   tube(tan,point(x,4.70,z),point(x,5.53,z+.92*Math.sign(shadeZ-z)),.066,6)
+   box(tan,x,5.50,z,.29,.46,.27)
+   for(const level of [5.35,5.62])box(sill,x,level,z-.145,.047,.047,.035)
+  }
+ }
+ for(let i=1;i<5;i++){
+  const x=shadeX-w/2+i*w/5
+  box(tan,x,5.18,shadeZ,.116,.165,d+.11)
+  for(const z of [shadeZ-d/2,shadeZ+d/2])box(tan,x,5.37,z,.119,.34,.129)
+ }
 
  // On the 2025 southern view a front valance hangs over two bays; a lower shade runs towards the yard.
  for(const [cx,width,drop] of [[-7.15,4.60,1.65],[-11.00,2.93,1.36]]){
@@ -335,17 +441,7 @@ export async function campusArchitecture(){
  principal.map=wholeRoof;principal.name='Registered photographic surface on four roof corners'
  principal.onBeforeCompile=surveyMaterial.onBeforeCompile
  const wingGlass=new T.MeshStandardMaterial({name:'Cloud reflections between gallery frames',map:wingMap,roughness:.24,metalness:.16,envMapIntensity:.73})
- wingGlass.onBeforeCompile=s=>{
-  s.vertexShader='varying vec3 wingP,wingN;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwingP=position;wingN=normal;')
-  s.fragmentShader='varying vec3 wingP,wingN;\n'+s.fragmentShader.replace('#include <map_fragment>',`vec3 nWing=normalize(wingN);
-   float run=abs(nWing.x)>.6?-wingP.z:wingP.x;
-   float cell=floor(run/1.59);float phase=fract(run/1.59);
-   float variant=mod(cell+(wingP.y>10.?3.:0.),8.);
-   float level=wingP.y>14.?14.05:wingP.y>10.?10.31:wingP.y>6.8?6.91:3.78;
-   bool clearPane=level==10.31||level==3.78;
-   vec2 coord=vec2((variant+clamp(phase,.03,.97))/8.,.5*((clearPane?0.:1.)+clamp((wingP.y-level)/1.51,.07,.93)));
-   diffuseColor.rgb*=texture2D(map,coord).rgb;`)
- }
+ marineFinish(wingGlass,maps,'pane')
  const built=new Fabric(),plan=surveyWings(built,{
   concrete:precast,roof:surveyMaterial,principal,dark:deep,metal:sill,light:fascia,glass:wingGlass,cover:covered,back:interiors[2]
  })
@@ -366,10 +462,11 @@ export async function campusArchitecture(){
  for(let i=0;i<2;i++)built.place(vent,new T.CylinderGeometry(.19,.23,1.0,16).translate(-13.05+i*.69,19.10,1.42))
  for(const x of [.4,3.1])built.box(canopies,x,17.36,-11.56,1.97,.88,1.32)
  const inlandGlass=new T.MeshStandardMaterial({name:'Milky and clear landward glazing',map:inlandMap,roughness:.23,metalness:.18,envMapIntensity:.9})
+ marineFinish(inlandGlass,maps,'pane')
  const surveyed=built.finish()
  cutLandwardGallery(surveyed);cutLandwardGallery(existing)
  const entrance=new Fabric()
- const entranceBadge=landwardGallery(entrance,{wall:precast,shade:deep,frame:sill,light:fascia,seal,roof:membrane,inland:inlandGlass,inner:interiors[2],reflect:glass[0]})
+ const entranceBadge=landwardGallery(entrance,{wall:precast,cover:covered,shade:deep,frame:sill,light:fascia,seal,roof:membrane,inland:inlandGlass,inner:interiors[2],reflect:glass[0]})
  existing.add(surveyed,entrance.finish(),entranceBadge)
  // The blank core between the lower shoulder and the high marine wing carries the blue emblem in 006/046.
  const badge=emblem(3.27)

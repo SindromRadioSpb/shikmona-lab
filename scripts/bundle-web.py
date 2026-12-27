@@ -21,6 +21,11 @@ with TemporaryDirectory() as temp:
     credits.mkdir()
     for name in ('CREDITS.md','campus-source.md','landscapeSources.md','shore-credits.md','field-sources.md','facadeStudySources.md','yardSurveySources.md','yardSurveyTransit.json','geography.json','landscapeCity.json','landscapePlants.json'):
         copy2(root / 'lab/tide/harbor' / name, credits / name)
+    for name in ('WORLD-VEHICLES-RU.md','WORLD-FABRIC-RU.md','WORLD-TERRAIN-RU.md','WORLD-NATURE-RU.md','WORLD-RIDGE-RU.md','WORLD-GARDEN-RU.md','WORLD-BEACH-RU.md'):
+        copy2(root / 'docs' / name, credits / name)
+    for name in ['world-process-results.json','world-nature-results.json']:
+        copy2(root / 'docs' / name, credits / name)
+    copytree(root / 'docs' / 'review-rc4', credits / 'review-rc4')
     copy2(root / 'lab/credits.txt', credits / 'Studio-Small-08.txt')
     for name in ('three','katex','@fontsource-variable/manrope','@fontsource/ibm-plex-mono'):
         destination = credits / name / 'LICENSE'

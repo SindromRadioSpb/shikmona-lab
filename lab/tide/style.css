@@ -134,3 +134,9 @@
 #visitor-lesson{padding:9px 12px;border-radius:8px;border:1px solid #739a9b;color:#c6e9e2;text-decoration:none;font-size:14px;font-weight:650}
 #visitor-lesson:hover{background:#234951;color:white}
 @media(max-width:650px){#visitor-lesson{min-height:44px;display:flex;align-items:center}}
+@media(max-width:420px){
+ .harbor-stage{width:100%;max-width:100%}
+ #harbor-spots .visitor-picker{order:3;flex-basis:100%}
+ #harbor-spots #visitor-help[open]{order:4}
+ #harbor-spots .visitor-location{flex:1;min-width:0}
+}

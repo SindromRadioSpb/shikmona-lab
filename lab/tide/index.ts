@@ -16,6 +16,8 @@ function field(file:string,number:number):Reference{
  return {image,credit:'Избранное №'+number+' · '+file+'.jpg',url:image}
 }
 const references:Partial<Record<Landmark,Reference[]>>={
+ strand:[field('162',23),field('140_panorama',20),field('143',18)],
+ lane:[field('106',15),field('031',6)],
  pools:[{image:referencePools,credit:'Ор Бялик, 2025 · CC0',url:shot('pools').source!},field('143',18),field('162',23)],
  facade:[field('006',3),field('001',2),field('046',9),field('041',8),field('095',13)],
  gallery:[field('031',6),field('026',5),field('106',15),field('150_panorama',20)],
@@ -27,7 +29,7 @@ const references:Partial<Record<Landmark,Reference[]>>={
  aerial:[{image:referenceRoof,credit:'Элдар Эльдади, 2021 · CC BY-SA 4.0',url:shot('aerial').source!},field('065',11)]
 }
 const shots:Record<SiteView,{name:string,poster:string,notes:string}>={
- room:{name:'Зал',poster:hall,notes:'Осмотрите мастерскую. За остеклением виден институт у Тель-Шикмоны.'},
+ room:{name:'Зал',poster:hall,notes:'Интерьер мастерской — художественная реконструкция. За окном виден институт у Тель-Шикмоны.'},
  bench:{name:'Верстак',poster:bench,notes:'Приблизьте наконечник и поверните вал, чтобы проследить движение стрелки.'},
  detail:{name:'Институт',poster:institute,notes:'Вид от окна. Колесо или кнопки масштаба приближают фасад.'},
  orbit:{name:'Прогулка',poster:institute,notes:'Перетаскивайте изображение, чтобы осмотреться, и двигайтесь по площадке.'}
@@ -37,7 +39,7 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  let mode:SiteView=Object.hasOwn(shots,locationKey)?locationKey:'room',paused=reduced,rotating=false
  const hashParts=location.hash.split('/')
  let selected:Landmark=Object.hasOwn(viewpoints,hashParts[3])?hashParts[3] as Landmark:'passage'
- let lampOn=true,day=mode==='orbit'&&hashParts.includes('day'),observing=hashParts.includes('photo')||!['passage','yard','gallery'].includes(selected)||!!hashParts[3]&&selected!=='passage'&&!hashParts.includes('walk')
+ let lampOn=true,day=mode==='orbit'&&hashParts.includes('day'),observing=hashParts.includes('photo')||!['passage','yard','gallery','lane','strand'].includes(selected)&&!(selected==='facade'&&hashParts.includes('walk'))||!!hashParts[3]&&selected!=='passage'&&!hashParts.includes('walk')
  const resumeInitial=!hashParts[3]||performance.getEntriesByType('navigation').some(e=>(e as PerformanceNavigationTiming).type==='reload')&&!observing
  let app:Awaited<ReturnType<typeof import('./exterior').openSiteView>>=null
  host.innerHTML=`<article class="tide"><header class="tide-head"><div><small>Шикмона · Хайфа</small><h1>Приливная станция</h1></div><a id="visitor-lesson" hidden>Вернуться к занятию</a></header>
@@ -47,7 +49,7 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  <div id="visitor-pad" hidden aria-label="Управление движением"><button data-move="w" aria-label="Вперёд">↑</button><button data-move="a" aria-label="Влево">←</button><button data-move="s" aria-label="Назад">↓</button><button data-move="d" aria-label="Вправо">→</button></div>
  <div class="harbor-zoom"><button id="harbor-plus" aria-label="Приблизить">+</button><button id="harbor-minus" aria-label="Отдалить">−</button><button id="harbor-home" aria-label="Вернуть исходный ракурс">↺</button></div></section>
  <nav id="harbor-bench-spots" aria-label="Детали стенда" hidden><button data-close="stand">Весь стенд</button><button data-close="dial">Циферблат</button><button data-close="tip">Точка касания</button></nav>
- <section id="harbor-spots" hidden><div class="visitor-location"><small id="visitor-kind"></small><strong id="visitor-place"></strong></div><label class="visitor-picker">Места <select id="visitor-places" aria-label="Выбрать место"><optgroup label="Прогулка"><option value="walk:passage">Под корпусом</option><option value="walk:yard">У служебного двора</option><option value="walk:gallery">Подход с суши</option></optgroup><optgroup label="Наблюдение">${Object.entries(viewpoints).map(([k,p])=>'<option value="observe:'+k+'">'+p.title+'</option>').join('')}</optgroup></select></label><button id="visitor-return" hidden>Вернуться к прогулке</button><details id="visitor-help"><summary>Управление</summary><p>Мышь или свайп поворачивают взгляд. WASD или стрелки движения перемещают вас. Нажмите на доступную землю, чтобы пройти к ней. Стрелки клавиатуры поворачивают голову.</p><p>Наблюдение не меняет положение прогулки. Переход между местами может перенести вас в другую доступную часть модели.</p></details></section>
+ <section id="harbor-spots" hidden><div class="visitor-location"><small id="visitor-kind"></small><strong id="visitor-place"></strong></div><label class="visitor-picker">Места <select id="visitor-places" aria-label="Выбрать место"><optgroup label="Прогулка"><option value="walk:passage">Под корпусом</option><option value="walk:yard">У служебного двора</option><option value="walk:gallery">Подход с суши</option><option value="walk:facade">Входная лестница</option><option value="walk:lane">Служебный проезд</option><option value="walk:strand">Береговая тропа</option></optgroup><optgroup label="Наблюдение">${Object.entries(viewpoints).map(([k,p])=>'<option value="observe:'+k+'">'+p.title+'</option>').join('')}</optgroup></select></label><button id="visitor-return" hidden>Вернуться к прогулке</button><details id="visitor-help"><summary>Управление</summary><p>Мышь или свайп поворачивают взгляд. WASD или стрелки движения перемещают вас. Нажмите на доступную землю, чтобы пройти к ней. Стрелки клавиатуры поворачивают голову.</p><p>Наблюдение не меняет положение прогулки. Переход между местами может перенести вас в другую доступную часть модели.</p></details></section>
  <div id="visitor-notice" role="status" hidden>Здесь нет проверенного прохода. Открыт исходный обзорный ракурс.</div>
  <div class="tide-toolbar"><button id="harbor-day" aria-pressed="false" hidden>Дневной свет</button><button id="harbor-waves"></button><button id="harbor-lamp" aria-pressed="true">Погасить лампу</button><button id="harbor-turn" hidden></button><button id="tide-fullscreen">Во весь экран</button>
  <label>Громкость <input type="range" id="tide-level" aria-label="Громкость окружения" min="0" max="100"></label></div>
@@ -61,7 +63,7 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  <p>Фрагменты двора, кровли, воды и растительности адаптированы из <a href="https://commons.wikimedia.org/wiki/File:Haifa_Oceanographic_Institute_air_dec_2021.jpg">аэрофотографии Элдара Эльдади, 2021</a>. Для этих текстур действует <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
  <p>Земная поверхность <a href="https://registry.opendata.aws/sentinel-2-l2a-cogs/">Contains modified Copernicus Sentinel data (2023)</a> · Рельеф <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> · Картография <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> · <a href="#" id="harbor-data" download="shikmona-geography.json">Данные карты</a> · Текстуры <a href="https://polyhaven.com/">Poly Haven</a> (CC0).</p></details></footer></article>`
  const get=<T extends HTMLElement=HTMLElement>(id:string)=>host.querySelector<T>('#'+id)!
- try{const route=sessionStorage.getItem('shikmona.visitor.lesson')??'';const match=route.match(/^#\/([A-Za-z][A-Za-z0-9]*)(?:\/(explore|check))?$/);if(match&&catalog.some(d=>d.id===match[1])){const link=get<HTMLAnchorElement>('visitor-lesson');link.href=route;link.hidden=false}}catch{}
+ try{const route=sessionStorage.getItem('shikmona.visitor.lesson')??'';const match=route.match(/^#\/([A-Za-z][A-Za-z0-9]*)(?:\/(explore|study|check))?$/);if(match&&catalog.some(d=>d.id===match[1])){const link=get<HTMLAnchorElement>('visitor-lesson');link.href=route;link.hidden=false}}catch{}
  get('harbor-data').onclick=async e=>{
   e.preventDefault()
   const [map,city,plants,transit]=await Promise.all([import('./harbor/geography.json'),import('./harbor/landscapeCity.json'),import('./harbor/landscapePlants.json'),import('./harbor/yardSurveyTransit.json')])
@@ -89,7 +91,7 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
   const note=get('tide-description'),point=shot(selected)
   note.textContent=observing?point.description:'Вы находитесь в едином мире. Осматривайтесь на месте или двигайтесь по доступной поверхности.'
   get('visitor-kind').textContent=observing?'Наблюдение':'Прогулка'
-  get('visitor-place').textContent=!observing&&selected==='gallery'?'Подход с суши':point.title
+  get('visitor-place').textContent=!observing&&selected==='gallery'?'Подход с суши':!observing&&selected==='facade'?'Входная лестница':point.title
   get<HTMLSelectElement>('visitor-places').value=(observing?'observe:':'walk:')+selected
   get('visitor-return').hidden=!observing
   get('visitor-pad').hidden=mode!=='orbit'||observing||!app

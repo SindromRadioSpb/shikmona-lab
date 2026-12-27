@@ -1,4 +1,5 @@
 import * as T from 'three'
+import lettering from './entrance-name.json'
 import {emblem} from './facadeStudy'
 
 type Fabric={
@@ -6,7 +7,7 @@ type Fabric={
  box:(m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,tilt?:number)=>void
  tube:(m:T.Material,a:T.Vector3,b:T.Vector3,r:number,sides?:number)=>void
 }
-type Finish={wall:T.Material;shade:T.Material;frame:T.Material;light:T.Material;seal:T.Material;roof:T.Material;inland:T.Material;inner:T.Material;reflect:T.Material}
+type Finish={wall:T.Material;cover:T.Material;shade:T.Material;frame:T.Material;light:T.Material;seal:T.Material;roof:T.Material;inland:T.Material;inner:T.Material;reflect:T.Material}
 const P=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 
 /** The landward court seen across the palms in files 026 and 031.
@@ -29,19 +30,30 @@ export function landwardGallery(f:Fabric,m:Finish){
  function parapet(x:number,z0:number,z1:number,y:number){
   f.box(m.frame,x-.02,y+.027,(z0+z1)/2,.22,.053,z1-z0+.14)
  }
- function shade(x:number,z0:number,z1:number,y:number,reach:number){
-  const panels=Math.max(2,Math.round((z1-z0)/1.85))
-  const rootX=x-.09,tipX=x-reach,tipY=y-.43
+ function shade(x:number,z0:number,z1:number,y:number,reach:number,slope=0){
+  const panels=Math.max(2,Math.round((z1-z0)/1.28))
+  const tipY=y-.43
   for(let j=0;j<panels;j++){
    const z=z0+(z1-z0)*j/panels,zEnd=z0+(z1-z0)*(j+1)/panels-.017
+   const rootX=x+(z-z0)*slope,tipX=rootX-reach,shift=(zEnd-z)*slope
    const g=new T.BufferGeometry()
    g.setAttribute('position',new T.Float32BufferAttribute([
-    rootX,y,z, tipX,tipY,z, tipX,tipY,zEnd, rootX,y,z, tipX,tipY,zEnd, rootX,y,zEnd,
-    rootX,y-.036,z, tipX,tipY-.036,zEnd, tipX,tipY-.036,z, rootX,y-.036,z,rootX,y-.036,zEnd,tipX,tipY-.036,zEnd
+    rootX,y,z, tipX,tipY,z, tipX+shift,tipY,zEnd, rootX,y,z, tipX+shift,tipY,zEnd, rootX+shift,y,zEnd,
+    rootX,y-.036,z, tipX+shift,tipY-.036,zEnd, tipX,tipY-.036,z, rootX,y-.036,z,rootX+shift,y-.036,zEnd,tipX+shift,tipY-.036,zEnd
    ],3))
    g.computeVertexNormals();f.place(m.light,g)
-   f.tube(m.frame,P(x,y-1.10,z+.07),P(tipX+.03,tipY-.05,z+.07),.027)
-   f.box(m.frame,tipX,tipY-.04,(z+zEnd)/2,.064,.066,zEnd-z)
+   // Folded hem and a second flashing on short projecting clips in 026.
+   f.tube(m.frame,P(rootX-.13,y-.04,z),P(tipX,tipY-.015,z),.029,4)
+   f.tube(m.frame,P(rootX+.042,y+.28,z),P(rootX-.23,y+.035,z),.039,4)
+   f.tube(m.light,P(rootX-.029,y+.25,z),P(rootX+shift-.029,y+.25,zEnd),.05,4)
+   const stay=z+.14
+   f.box(m.frame,rootX+.178,y-.99,stay,.54,.059,.067)
+   f.box(m.frame,rootX+.307,y-.69,stay,.068,1.45,.05)
+   f.box(m.frame,rootX+.212,y-1.408,stay,.384,.068,.067)
+   f.tube(m.frame,P(rootX-.05,y-.99,stay),P(tipX+.046,tipY-.03,stay),.031,8)
+   f.tube(m.frame,P(rootX-.05,y-.99,stay),P(rootX-.05,y-.035,stay),.024,8)
+   f.box(m.frame,rootX+.057,y-.04,stay,.304,.084,.089)
+   f.tube(m.frame,P(tipX,tipY-.024,z),P(tipX+shift,tipY-.024,zEnd),.037,6)
   }
  }
 
@@ -49,19 +61,72 @@ export function landwardGallery(f:Fabric,m:Finish){
  for(const z of [left,right])band(face,z-.30,z+.30,1.95,16.79,rear-face+.52)
  band(face,left-.31,right+.31,15.43,16.79,rear-face+.58)
  parapet(face,left-.31,right+.31,16.79)
- for(const z of [left+.65,left+3.32,right-.68])f.box(m.frame,rear-.13,8.96,z,.19,12.95,.088)
- for(const [lo,hi] of [[2.03,5.60],[5.87,10.54],[10.84,15.50]]){
-  glazing(rear,left+.26,right-.26,lo,hi,6,m.inner)
-  skin(m.reflect,rear-.052,left+.26,right-.26,lo,hi)
+ // 031 shows an offset head, stair silhouettes behind the glazing and a solid pier.
+ // Keep both flights behind the screen. Their exact runs and intermediate landings
+ // are inferred, with no visitor connection through the curtain wall.
+ const screen=face+.61
+ f.box(m.wall,face+.54,14.93,left+2.11,1.09,1.16,3.66)
+ f.box(m.wall,face+.224,10.33,left+3.92,.59,10.33,.245)
+ f.box(m.wall,face+.224,13.12,right-2.53,.59,4.86,.26)
+ for(const [lo,hi] of [[2.03,5.60],[5.87,10.54],[10.84,15.43]]){
+  skin(m.inner,rear,left+.26,right-.26,lo,hi)
+  skin(m.reflect,screen,left+.26,right-.26,lo,hi)
+  // A gasket behind each extruded mullion catches ambient shade. The
+  // outer channel stops at the beam, inside the stepped head.
+  for(let j=0;j<=8;j++){
+   const z=left+.29+(right-left-.58)*j/8
+   f.box(m.seal,screen-.008,(lo+hi)/2,z,.057,hi-lo,.087)
+   f.box(m.frame,screen-.063,(lo+hi)/2,z,.117,hi-lo,.053)
+  }
+  for(const y of [lo,lo+.39*(hi-lo),hi-.52,hi]){
+   f.box(m.seal,screen-.034,y,(left+right)/2,.061,.088,right-left-.56)
+   f.box(m.frame,screen-.073,y,(left+right)/2,.092,.047,right-left-.56)
+  }
  }
  f.box(m.shade,rear+.14,8.73,(left+right)/2,.12,13.55,right-left)
- for(const [level,setBack] of [[5.72,.94],[10.69,.54]]){
-  const outer=face+setBack,span=right-left-.36
-  f.box(m.wall,(rear+outer)/2,level,(left+right)/2,rear-outer,.27,span)
-  f.box(m.frame,outer,level+.014,(left+right)/2,.11,.23,span)
-  for(const y of [level+.42,level+1.04])
-   f.tube(m.frame,P(outer+.09,y,left+.18),P(outer+.09,y,right-.18),y===level+.42?.021:.035)
-  for(let z=left+.22;z<right-.17;z+=.29)f.tube(m.frame,P(outer+.09,level+.15,z),P(outer+.09,level+1.04,z),.016)
+ for(const level of [5.72,10.69,15.43]){
+  f.box(m.wall,(rear+screen)/2,level,(left+right)/2,rear-screen,.27,right-left-.36)
+  f.box(m.frame,screen,level+.014,(left+right)/2,.11,.23,right-left-.36)
+ }
+ // The external walkway has two rails, separately framed sections and
+ // closely spaced pickets on the half-level visible through the palms in 026.
+ function balcony(a:number,b:number,level:number){
+  const x=face-.38,mid=(a+b)*.5,w=b-a
+  f.box(m.wall,(x+screen)/2,level-.093,mid,screen-x,.19,w)
+  f.box(m.frame,x,level-.079,mid,.071,.197,w+.04)
+  f.box(m.seal,x+.041,level-.194,mid,.065,.023,w)
+  for(const y of [level+.083,level+.83,level+1.01])f.box(m.frame,x+.081,y,mid,.048,.041,w)
+  const bays=Math.ceil(w/1.09)
+  for(let j=0;j<=bays*7;j++){
+   const z=a+j*w/(bays*7),size=j%7===0?.047:.015
+   f.box(m.frame,x+.081,level+.513,z,size,1.029,size)
+  }
+  for(const z of [a,b]){
+   f.box(m.frame,(x+screen)/2,level+1.01,z,screen-x,.042,.042)
+   for(let j=1;j<7;j++)f.box(m.frame,x+.08+j*.125,level+.505,z,.014,1.01,.014)
+  }
+ }
+ balcony(left+4.04,right-.26,10.827)
+ balcony(right-2.405,right-.26,8.34)
+ for(const z of [right-2.21,right-.46]){
+  f.box(m.frame,face+.018,8.124,z,.963,.137,.066)
+  f.tube(m.frame,P(face-.31,8.121,z),P(screen-.035,7.62,z),.049,5)
+  f.box(m.frame,screen-.107,7.67,z,.185,.804,.084)
+ }
+ const z0=-6.56,z1=-2.08,cx=screen+1.08
+ for(const [lo,hi] of [[5.855,10.825],[10.825,15.565]]){
+  const half=(lo+hi)/2,run=z1-z0,steps=15,h=(half-lo)/steps
+  f.box(m.wall,cx,half-.091,z1+.725,2.10,.182,1.45)
+  for(const side of [1,-1]){
+   const x=cx-side*.523,start=side>0?lo:half,z=side>0?z0:z1
+   f.box(m.shade,x,start+(half-lo)/2-.093,(z0+z1)/2,1.03,.15,Math.hypot(run,half-lo),-side*Math.atan2(half-lo,run))
+   for(let j=0;j<steps;j++)f.box(m.wall,x,start+(j+.5)*h,z+side*(j+.5)*run/steps,1.034,h,run/steps)
+   const rail=x-.494
+   for(const lift of [.48,.95])f.tube(m.frame,P(rail,start+lift,z),P(rail,start+half-lo+lift,z+side*run),.029,6)
+   for(let j=0;j<=steps;j+=3)f.tube(m.frame,P(rail,start+j*h,z+side*j*run/steps),P(rail,start+j*h+.95,z+side*j*run/steps),.022,6)
+  }
+  f.tube(m.frame,P(cx-1.014,half,z1+1.4),P(cx-1.014,half+.95,z1+1.4),.024,6)
+  f.tube(m.frame,P(cx-1.014,half+.95,z1),P(cx-1.014,half+.95,z1+1.4),.03,6)
  }
 
  // South return: upper strip with pale opaque panes; its parapet is mottled salts and peeled coating.
@@ -72,19 +137,172 @@ export function landwardGallery(f:Fabric,m:Finish){
  for(const z of [zSouth+.11,left-.45])f.box(m.wall,fSouth+.93,12.91,z,1.9,2.03,.20)
  f.box(m.wall,fSouth+1.01,13.42,zSouth+.04,2.02,6.27,.17)
  parapet(fSouth,zSouth,left-.31,16.48)
+ // Two rainwater leaders return over the high parapet. Their offsets
+ // and rectangular collars are visible at the left end of 026.
+ for(const z of [-14.19,-12.62]){
+  const x=fSouth-.152
+  f.box(m.light,x,13.38,z,.19,6.33,.223)
+  f.box(m.light,x+.16,16.57,z,.50,.195,.223)
+  f.box(m.seal,x+.105,13.34,z,.078,6.17,.236)
+  for(const y of [10.83,12.71,14.36,16.09])f.box(m.frame,x,y,z,.206,.042,.254)
+  f.tube(m.light,P(x,10.29,z),P(x+.18,10.09,z),.116,8)
+ }
  // The projecting lower office is one of the steps at the courtyard. Its edge shares
  // the historical slab datum, while the veranda stops short of the central opening.
- shade(-27.84,-16.01,-7.95,8.05,.88)
+ shade(-27.20,-15.85,-8.56,8.05,.88,-.101)
+ // Close the cut edge of the wedge behind the entrance canopy. There is
+ // no inferred doorway through the side of the lower gallery.
+ f.box(m.wall,-25.76,7.35,-8.59,4.39,4.35,.164)
+ f.box(m.seal,-25.71,9.469,-8.604,4.41,.035,.21)
+ // A blind sliver closes the exterior jamb under the low office.
+ f.box(m.wall,-26.42,3.178,-14.761,.45,3.06,.18)
+ for(const z of [-15.45,-11.2,-9.19]){
+  const x=-27.20-.101*(z+15.85)
+  f.box(m.seal,x-.016,8.866,z,.021,1.069,.015)
+  f.box(m.frame,x-.06,9.27,z,.16,.088,.109)
+  const bracket=new T.TubeGeometry(new T.CatmullRomCurve3([
+   P(x-.09,9.26,z),P(x-.20,9.35,z-.09),P(x-.138,9.07,z-.157),
+   P(x-.16,8.59,z-.10),P(x-.24,8.41,z-.06),P(x-.104,8.37,z+.03)
+  ]),14,.014,5,false)
+  f.place(m.seal,bracket)
+ }
 
- // North return with a blind upper pier alongside a glazed bay, stepped down at the terrace.
- const fNorth=-23.75,zNorth=9.78
- band(fNorth,right+.30,right+4.10,10.31,16.91,5.94)
- band(fNorth,right+4.10,zNorth,10.31,12.23,5.94)
- glazing(fNorth+.37,right+4.10,zNorth-.14,12.23,14.96,3,m.inner)
- band(fNorth,right+4.10,zNorth,14.96,16.91,5.94)
- f.box(m.wall,fNorth+2.72,13.52,zNorth-.09,5.44,6.80,.18)
- parapet(fNorth,right+.30,zNorth,16.91)
- shade(fNorth,right+4.10,zNorth,15.04,.80)
+ // The roof edge and clerestory of the low service block stop below the gallery.
+ // Cladding is attached to the existing GLB faces x=-33.55 and z=-6.15.
+ const end=-33.55,side=-6.15
+ // Roof flashing terminates the service wall, hiding the dark underside
+ // of the old flat cap at grazing angles from the handrail.
+ f.box(m.wall,end-.019,4.798,-2.788,.073,.123,6.74)
+ f.box(m.wall,-29.17,4.798,side-.019,8.77,.123,.073)
+ f.box(m.frame,end-.121,5.061,-2.814,.057,.046,6.953)
+ f.box(m.frame,-29.22,5.061,side-.128,8.90,.046,.048)
+ f.box(m.seal,end-.065,4.788,-2.788,.035,.023,6.74)
+ f.box(m.seal,-29.17,4.788,side-.065,8.77,.023,.035)
+ f.box(m.shade,end-.015,1.87,-2.79,.042,.32,6.72)
+ f.box(m.shade,-29.17,1.87,side-.015,8.75,.32,.042)
+ for(const x of [-31.74,-28.89,-26.04]){
+  f.box(m.seal,x,4.06,side-.027,2.33,.78,.057)
+  f.box(m.wall,x,4.512,side-.093,2.57,.106,.235)
+  f.box(m.seal,x,3.626,side-.099,2.49,.031,.077)
+  for(const sign of [-1,1])f.box(m.wall,x+sign*1.197,4.065,side-.071,.067,.835,.149)
+  f.box(m.frame,x,3.69,side-.087,2.44,.056,.17)
+  for(const dx of [-1.12,0,1.12])f.box(m.frame,x+dx,4.06,side-.079,.049,.78,.067)
+  f.box(m.frame,x,4.45,side-.066,2.42,.058,.108)
+  for(let i=0;i<7;i++){
+   const y=3.798+i*.093
+   f.box(m.frame,x,y,side-.104,2.201,.021,.112,-.544)
+   f.box(m.cover,x,y-.029,side-.15,2.212,.019,.018)
+  }
+  for(const dx of [-1.12,0,1.12]){
+   f.box(m.frame,x+dx,4.061,side-.152,.043,.757,.031)
+   for(const y of [3.82,4.34])f.tube(m.seal,P(x+dx,y,side-.17),P(x+dx,y,side-.176),.012,6)
+  }
+ }
+ // Pair a deep reveal with the aperture in the service block. The
+ // light horizontal vent strip has its own head, sill, back and gaskets.
+ const nearZ=-5.64,farZ=-.16,midZ=(nearZ+farZ)/2
+ for(const z of [nearZ,farZ])f.box(m.wall,end+.145,4.065,z,.326,.734,.058)
+ f.box(m.wall,end+.141,4.404,midZ,.32,.073,5.55)
+ f.box(m.wall,end+.103,3.726,midZ,.425,.076,5.58)
+ f.box(m.frame,end-.098,3.759,midZ,.085,.046,5.64)
+ f.box(m.seal,end-.083,3.681,midZ,.026,.022,5.52)
+ f.box(m.shade,end+.328,4.063,midZ,.04,.74,5.53)
+ glazing(end+.172,nearZ,farZ,3.79,4.36,5,m.reflect)
+ for(const i of [0,1,3,4]){
+  const z=nearZ+(i+.5)*(farZ-nearZ)/5
+  f.box(i===1?m.cover:m.shade,end+.283,4.042,z,.034,.516,1.06)
+  if(i===3)for(let j=0;j<6;j++)f.box(m.frame,end+.25,4.002+j*.037,z,.04,.012,1.03)
+ }
+ for(let i=0;i<5;i++){
+  const z=nearZ+(i+.5)*(farZ-nearZ)/5
+  f.box(m.seal,end+.144,4.273,z,.027,.022,1.05)
+  f.box(m.frame,end+.104,4.293,z,.056,.148,1.049)
+  for(const side of [-1,1])f.box(m.seal,end+.134,4.016,z+side*.509,.044,.41,.018)
+ }
+ for(const z of [side+.14,-.02]){
+  f.tube(m.frame,P(end-.12,1.74,z),P(end-.12,4.98,z),.073,12)
+  f.tube(m.seal,P(end-.12,4.93,z),P(end-.12,4.978,z),.079,12)
+  f.tube(m.frame,P(end-.12,4.63,z),P(end-.12,4.79,z),.082,12)
+  for(const y of [2.14,3.05,4.57])f.tube(m.seal,P(end-.12,y,z),P(end-.12,y+.027,z),.079,10)
+  for(const y of [2.11,3.08,4.62])f.box(m.frame,end-.095,y,z,.22,.052,.171)
+ }
+ // A deep concrete jamb grounds the end of the stepped wing.
+ f.box(m.wall,-26.64,3.05,-15.04,.52,3.11,.78)
+ band(-26.45,-15.18,-14.96,1.65,4.50,2.41)
+ glazing(-26.48,-14.81,-12.64,2.10,4.41,2,m.reflect)
+ f.box(m.shade,-26.24,3.251,-13.76,.088,2.32,2.26)
+ for(let i=0;i<8;i++)f.box(m.frame,-26.337,3.801+.07*i,-13.726,.054,.025,2.096)
+ for(const z of [-14.7,-13.71,-12.73])f.box(m.seal,-26.411,3.27,z,.05,2.36,.054)
+ f.box(m.wall,-26.39,3.26,-12.58,.411,2.47,.138)
+ f.box(m.wall,-26.39,4.43,-13.69,.411,.174,2.184)
+ band(-26.46,-14.85,-12.52,1.58,2.13,.26)
+
+ // Low return above the delivery yard (031 and 106). The apron remains
+ // open and the window ribbon is set back behind the steel stays.
+ const office=-29.7,from=-4.66,to=4.12
+ band(office,from,to,6.03,7.7,6.24)
+ band(office,from,to,9.03,10.55,6.24)
+ glazing(office+.29,from+.095,to-.095,7.68,9.05,7,m.reflect)
+ skin(m.inner,office+.54,from+.11,to-.11,7.67,9.06)
+ for(const side of [from+.051,to-.051]){
+  f.box(m.wall,office+3.14,8.37,side,6.28,1.42,.117)
+  f.box(m.frame,office+3.14,10.575,side,6.28,.05,.162)
+ }
+ f.box(m.roof,office+3.12,10.54,(from+to)/2,6.23,.042,to-from)
+ f.box(m.wall,office+3.1,5.965,(from+to)/2,6.15,.153,to-from-.18)
+ f.box(m.shade,office+1.28,5.48,(from+to)/2,.21,.91,to-from-.5)
+ for(let i=0;i<7;i++){
+  const zz=from+.53+i*1.262
+  f.box(m.frame,office+1.105,5.47,zz,.14,.87,.078)
+  f.box(m.wall,office+.48,5.97,zz,.95,.184,.09)
+ }
+ f.box(m.frame,office+1.11,5.2,(from+to)/2,.164,.077,to-from-.44)
+ parapet(office,from,to,10.55)
+ shade(office,from,to,9.27,.93)
+ for(const zz of [from+.26,to-.26])f.box(m.wall,office+1.05,5.57,zz,.67,1.08,.51)
+ for(const zz of [-4.14,-1.77,.74,3.18]){
+  f.box(m.seal,office-.012,9.76,zz,.018,1.54,.018)
+  f.box(m.frame,office+.14,10.58,zz,.34,.09,.086)
+  f.tube(m.frame,P(office+.05,10.55,zz),P(office-.22,10.95,zz),.024,6)
+  f.box(m.cover,office-.24,10.97,zz,.16,.108,.233)
+ }
+ // The clear end of the upper ribbon is visible in 031 and along the
+ // service road in 106. Both tiers turn behind the blank relief pier.
+ const fNorth=-23.75,zNorth=15.25,front=-22.18,inside=4.54
+ band(fNorth,right+.30,inside,10.31,16.91,5.94)
+ parapet(fNorth,right+.30,inside,16.91)
+ for(const [low,high] of [[10.32,10.69],[12.04,13.68],[14.94,16.91]])
+  band(front,inside,zNorth,low,high,4.11)
+ for(const [low,high] of [[10.68,12.05],[13.67,14.95]]){
+  const sill=low<11?front+.77:front+.33
+  glazing(sill,inside,zNorth-.10,low,high,8,m.reflect)
+  for(let i=0;i<8;i++){
+   const z=inside+1.33*(i+.5)
+   f.box(i%3===1?m.shade:m.cover,sill+.26,(low+high)/2,z,.05,high-low,1.34)
+   if((i+Math.round(low))%5===0)for(let j=0;j<7;j++)
+    f.box(m.frame,sill+.10,high-.065-j*.073,z,.088,.025,1.21)
+  }
+  f.box(m.frame,sill-.06,low+.03,(inside+zNorth)/2,.14,.074,zNorth-inside)
+  f.box(m.wall,-20.1,(low+high)/2,zNorth-.10,4.15,high-low,.21)
+ }
+ f.box(m.roof,-20.1,16.932,(inside+zNorth)*.5,4.18,.066,zNorth-inside)
+ parapet(front,inside,zNorth,16.91)
+ shade(front,inside,zNorth,15.07,.92,0)
+ const signMid=9.97
+ f.box(m.light,front-.126,16.51,signMid,.126,1.014,8.84)
+ const blue=new T.MeshStandardMaterial({name:'Marine laboratory lettering',color:0x14466a,roughness:.52,metalness:.16})
+ for(const [outline,...holes] of lettering){
+  const vertices=(a:number[][])=>a.map(([u,v])=>new T.Vector2((u-.5)*8.45,(v-.5)*.777))
+  const shape=new T.Shape(vertices(outline))
+  for(const h of holes)shape.holes.push(new T.Path(vertices(h)))
+  const letter=new T.ExtrudeGeometry(shape,{depth:.058,bevelEnabled:false})
+  f.place(blue,letter.rotateY(-Math.PI/2).translate(front-.197,16.51,signMid))
+ }
+ for(const z of [5.12,7.76,10.55,13.29]){
+  f.tube(m.frame,P(front,16.98,z),P(front-.54,17.29,z),.022,8)
+  f.box(m.frame,front-.54,17.26,z,.133,.089,.27)
+ }
+ f.tube(m.frame,P(-20.44,16.93,13.41),P(-20.44,18.79,13.41),.022,8)
  // The second side of the blue relief is visible from this approach in 031.
  const badge=emblem(2.30);badge.position.set(fNorth-.067,15.40,right+1.04)
  badge.rotation.y=-Math.PI/2

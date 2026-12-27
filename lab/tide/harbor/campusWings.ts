@@ -19,11 +19,18 @@ function inner(q:Quad,meters:number):Quad{
 /** Approximate roof footprints from the 2021 aerial photograph, registered to the site map.
  * Keep the camera-independent plan, offsets and enclosed light court under every lighting state. */
 export function surveyWings(f:Structure,m:Surfaces){
- function band(a:PlanPoint,b:PlanPoint,y:number,h:number,d:number,mat:T.Material,offset=0){
+ function band(a:PlanPoint,b:PlanPoint,y:number,h:number,d:number,mat:T.Material,offset=0,pane=-1){
   const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
   const angle=-Math.atan2(dz,dx),x=(a[0]+b[0])/2+dz/len*offset,z=(a[1]+b[1])/2-dx/len*offset
   const geom=new T.BoxGeometry(len+.006,h,d).rotateY(angle).translate(x,y,z)
-  f.place(mat,geom)
+  if(pane<0){f.place(mat,geom);return}
+  // Register a sample to each pane. Using world X or Z for a stepped or
+  // skewed return cuts the frame into the middle of its own glass.
+  const uv=geom.getAttribute('uv')
+  for(let i=0;i<uv.count;i++){
+   uv.setXY(i,((pane%8)+.11+.78*uv.getX(i))/8,(Math.floor(pane/8)+.09+.82*uv.getY(i))*.5)
+  }
+  f.place(mat,geom,1,true)
  }
  function slab(q:Quad,y:number,h:number,mat:T.Material){
   const vertices:number[]=[]
@@ -51,7 +58,8 @@ export function surveyWings(f:Structure,m:Surfaces){
    for(let k=0;k<count;k++){
     const u=k/count,v=(k+1)/count,s=lerp(a,b,u),e=lerp(a,b,v),mid=lerp(s,e,.5)
     const mat=blindCore&&i===1?m.concrete:(i*5+k)%13===7?m.light:m.glass
-    band(lerp(s,e,.025),lerp(s,e,.975),y+h*.5,h-.055,.038,mat)
+    const pane=(5*k+i*3+Math.floor(y))%8+((i+k*5+Math.floor(y))%7===2?8:0)
+    band(lerp(s,e,.025),lerp(s,e,.975),y+h*.5,h-.055,.038,mat,0,mat===m.glass?pane:-1)
     band(lerp(s,e,.03),lerp(s,e,.97),y+h*.41,.040,.095,m.metal)
     f.box(m.metal,s[0],y+h/2,s[1],.074,h,.074)
     if((k*7+i)%9===2)f.box(m.light,mid[0],y+h*.54,mid[1],.098,.029,.095)
@@ -99,7 +107,7 @@ export function surveyWings(f:Structure,m:Surfaces){
  // In ground-level 006/046 the outboard end of the low wing is clearly visible in
  // front of the stair core. The upper footprint therefore sets back behind the lower parapet.
  paving(north,10.33)
- const upper:Quad=[[-.45,1.0],[-.72,9.37],[-18.5,5.52],[-18.55,-3.30]]
+ const upper:Quad=[[-.45,1.0],[-.86,18.63],[-18.5,15.245],[-18.55,-3.30]]
  gallery(inner(upper,.42),10.31,1.94,true);precast(upper,14.05,1.83)
  gallery(inner(upper,.28),14.05,1.29,true);precast(upper,16.89,1.56)
  paving(upper,16.94,true)
