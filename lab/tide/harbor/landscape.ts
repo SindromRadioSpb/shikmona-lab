@@ -174,8 +174,21 @@ async function topography(){
     diffuseColor.rgb*=mix(vec3(1.),vec3(.48,.54,.53),wet*.83);
     float grit=texture2D(soilNormal,land*.52).g;
     diffuseColor.rgb*=.73+.48*grit+.22*texture2D(groundGrain,land*.329).r;
-    diffuseColor.rgb*=.80+.23*min(1.2,grass.g*8.+.2);`)
+    diffuseColor.rgb*=.80+.23*min(1.2,grass.g*8.+.2);
+    // Below the resolution of the orthophoto, retain the gravel apron.
+    float apron=smoothstep(3.,12.,beachEdge.x)*(1.-smoothstep(75.,127.,length(local)));
+    float sandCourt=apron*smoothstep(22.,30.,-local.y);
+    float hillside=smoothstep(150.,340.,-land.x);
+    vec3 pebbles=texture2D(groundGrain,land*.79+grass.rg*.013).rgb;
+    float loose=texture2D(understory,land*.11).r;
+    vec3 gravel=vec3(.184,.146,.106)+vec3(.52,.45,.34)*pebbles;
+    gravel*=.66+.37*grit+.41*loose+.36*groundPatch;
+    diffuseColor.rgb=mix(diffuseColor.rgb,gravel,sandCourt*.76);
+    diffuseColor.rgb*=1.+apron*(.45*(grit-.5)+.48*(pebbles.r-.32));
+    diffuseColor.rgb=mix(diffuseColor.rgb,grass*vec3(.75,.87,.61),.53*hillside);`)
  }
+ earth.bumpMap=soilNormal;earth.bumpScale=.023
+ soilNormal.repeat.set(2140,2700)
  const ground=new T.Mesh(geometry,earth);ground.receiveShadow=true
  return {ground,court}
 }
@@ -260,6 +273,30 @@ async function vegetation(){
   crowns.push(new T.Matrix4().makeScale(h*(tile<2?.83+random()*.37:1.12+random()*.67),h,1).setPosition(x,ground-.12,z))
   contact(x,z,h*(tile<2?.55:.76));tiles.push(tile);flips.push(random()<.5?1:0)
   tints.push(new T.Color(.91+random()*.20,.99+random()*.17,.88+random()*.13))
+ }
+ // Illustrative clumps below Carmel and along the landward verge.
+ function clump(x:number,z:number,h:number){
+  const y=elevation(x,z)
+  if(y<.62)return
+  crowns.push(new T.Matrix4().makeScale(h*(1.36+random()),h,1).setPosition(x,y-.14*h,z))
+  tiles.push(random()<.45?2:3);flips.push(random()<.5?1:0)
+  tints.push(new T.Color(.65+.35*random(),.69+.23*random(),.46+.25*random()))
+  if(h>.42)contact(x,z,h*.84)
+ }
+ for(let i=0;i<125;i++){
+  const x=-180-random()*355,z=-445+random()*845
+  for(let j=0;j<20;j++)clump(x+random()*34,z+random()*28,2+random()*5)
+ }
+ for(const [px,pz,len,dx,dz] of [[-45,-33,26,-1,-.10],[-42,-19.8,19,-1,-.02],[-65,-4.6,13,-1,-.31],[-36,15.7,28,-1,-.26],[-8,-25.6,23,-1,-.10]]){
+  for(let i=0;i<len*6;i++){
+   const u=random()*len,x=px+u*dx,z=pz+u*dz-random()**2*1.3
+   clump(9+x*cs+z*sn,6-x*sn+z*cs,(.24+.79*random())*(px===-8?.45:1))
+  }
+ }
+ // Vegetated bank in front of the access yard seen from inland (026, 031).
+ for(let i=0;i<95;i++){
+  const x=-79-random()*9,z=-24+random()*21
+  clump(9+x*cs+z*sn,6-x*sn+z*cs,1.3+random()*2.8)
  }
  // Alternate two independently scanned crown/branch architectures among the surveyed trees.
  const leaning=(i:number)=>(i*7+3)%11<5

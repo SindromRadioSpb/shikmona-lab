@@ -29,19 +29,20 @@ export function landwardGallery(f:Fabric,m:Finish){
  function parapet(x:number,z0:number,z1:number,y:number){
   f.box(m.frame,x-.02,y+.027,(z0+z1)/2,.22,.053,z1-z0+.14)
  }
- function shade(x:number,z0:number,z1:number,y:number,reach:number){
+ function shade(x:number,z0:number,z1:number,y:number,reach:number,slope=0){
   const panels=Math.max(2,Math.round((z1-z0)/1.85))
-  const rootX=x-.09,tipX=x-reach,tipY=y-.43
+  const tipY=y-.43
   for(let j=0;j<panels;j++){
    const z=z0+(z1-z0)*j/panels,zEnd=z0+(z1-z0)*(j+1)/panels-.017
+   const rootX=x+(z-z0)*slope,tipX=rootX-reach,shift=(zEnd-z)*slope
    const g=new T.BufferGeometry()
    g.setAttribute('position',new T.Float32BufferAttribute([
-    rootX,y,z, tipX,tipY,z, tipX,tipY,zEnd, rootX,y,z, tipX,tipY,zEnd, rootX,y,zEnd,
-    rootX,y-.036,z, tipX,tipY-.036,zEnd, tipX,tipY-.036,z, rootX,y-.036,z,rootX,y-.036,zEnd,tipX,tipY-.036,zEnd
+    rootX,y,z, tipX,tipY,z, tipX+shift,tipY,zEnd, rootX,y,z, tipX+shift,tipY,zEnd, rootX+shift,y,zEnd,
+    rootX,y-.036,z, tipX+shift,tipY-.036,zEnd, tipX,tipY-.036,z, rootX,y-.036,z,rootX+shift,y-.036,zEnd,tipX+shift,tipY-.036,zEnd
    ],3))
    g.computeVertexNormals();f.place(m.light,g)
-   f.tube(m.frame,P(x,y-1.10,z+.07),P(tipX+.03,tipY-.05,z+.07),.027)
-   f.box(m.frame,tipX,tipY-.04,(z+zEnd)/2,.064,.066,zEnd-z)
+   f.tube(m.frame,P(rootX+.39,y-1.10,z+.07),P(tipX+.03,tipY-.05,z+.07),.027)
+   f.tube(m.frame,P(tipX,tipY-.024,z),P(tipX+shift,tipY-.024,zEnd),.037,6)
   }
  }
 
@@ -49,19 +50,41 @@ export function landwardGallery(f:Fabric,m:Finish){
  for(const z of [left,right])band(face,z-.30,z+.30,1.95,16.79,rear-face+.52)
  band(face,left-.31,right+.31,15.43,16.79,rear-face+.58)
  parapet(face,left-.31,right+.31,16.79)
- for(const z of [left+.65,left+3.32,right-.68])f.box(m.frame,rear-.13,8.96,z,.19,12.95,.088)
- for(const [lo,hi] of [[2.03,5.60],[5.87,10.54],[10.84,15.50]]){
-  glazing(rear,left+.26,right-.26,lo,hi,6,m.inner)
-  skin(m.reflect,rear-.052,left+.26,right-.26,lo,hi)
+ // 031 shows an offset head, stair silhouettes behind the glazing and a solid pier.
+ // Keep both flights behind the screen. Their exact runs and intermediate landings
+ // are inferred, with no visitor connection through the curtain wall.
+ const screen=face+.24
+ f.box(m.wall,face+.54,14.93,left+2.11,1.09,1.16,3.66)
+ f.box(m.wall,face+.11,10.52,left+3.92,.29,9.86,.25)
+ f.box(m.wall,face+.11,13.17,right-2.53,.29,4.64,.26)
+ for(const [lo,hi] of [[2.03,5.60],[5.87,10.54],[10.84,15.43]]){
+  skin(m.inner,rear,left+.26,right-.26,lo,hi)
+  skin(m.reflect,screen,left+.26,right-.26,lo,hi)
+  for(let j=0;j<=8;j++){
+   const z=left+.29+(right-left-.58)*j/8
+   f.box(m.frame,screen-.041,(lo+hi)/2,z,.115,hi-lo,.052)
+  }
+  for(const y of [lo,(lo+hi)/2,hi])f.box(m.frame,screen-.045,y,(left+right)/2,.122,.065,right-left-.56)
  }
  f.box(m.shade,rear+.14,8.73,(left+right)/2,.12,13.55,right-left)
- for(const [level,setBack] of [[5.72,.94],[10.69,.54]]){
-  const outer=face+setBack,span=right-left-.36
-  f.box(m.wall,(rear+outer)/2,level,(left+right)/2,rear-outer,.27,span)
-  f.box(m.frame,outer,level+.014,(left+right)/2,.11,.23,span)
-  for(const y of [level+.42,level+1.04])
-   f.tube(m.frame,P(outer+.09,y,left+.18),P(outer+.09,y,right-.18),y===level+.42?.021:.035)
-  for(let z=left+.22;z<right-.17;z+=.29)f.tube(m.frame,P(outer+.09,level+.15,z),P(outer+.09,level+1.04,z),.016)
+ for(const level of [5.72,10.69,15.43]){
+  f.box(m.wall,(rear+screen)/2,level,(left+right)/2,rear-screen,.27,right-left-.36)
+  f.box(m.frame,screen,level+.014,(left+right)/2,.11,.23,right-left-.36)
+ }
+ const z0=-6.56,z1=-2.08,cx=screen+1.25
+ for(const [lo,hi] of [[5.855,10.825],[10.825,15.565]]){
+  const half=(lo+hi)/2,run=z1-z0,steps=15,h=(half-lo)/steps
+  f.box(m.wall,cx,half-.091,z1+.725,2.40,.182,1.45)
+  for(const side of [1,-1]){
+   const x=cx-side*.60,start=side>0?lo:half,z=side>0?z0:z1
+   f.box(m.shade,x,start+(half-lo)/2-.093,(z0+z1)/2,1.15,.15,Math.hypot(run,half-lo),-side*Math.atan2(half-lo,run))
+   for(let j=0;j<steps;j++)f.box(m.wall,x,start+(j+.5)*h,z+side*(j+.5)*run/steps,1.16,h,run/steps)
+   const rail=x-.56
+   for(const lift of [.48,.95])f.tube(m.frame,P(rail,start+lift,z),P(rail,start+half-lo+lift,z+side*run),.029,6)
+   for(let j=0;j<=steps;j+=3)f.tube(m.frame,P(rail,start+j*h,z+side*j*run/steps),P(rail,start+j*h+.95,z+side*j*run/steps),.022,6)
+  }
+  f.tube(m.frame,P(cx-1.16,half,z1+1.4),P(cx-1.16,half+.95,z1+1.4),.024,6)
+  f.tube(m.frame,P(cx-1.16,half+.95,z1),P(cx-1.16,half+.95,z1+1.4),.03,6)
  }
 
  // South return: upper strip with pale opaque panes; its parapet is mottled salts and peeled coating.
@@ -74,7 +97,30 @@ export function landwardGallery(f:Fabric,m:Finish){
  parapet(fSouth,zSouth,left-.31,16.48)
  // The projecting lower office is one of the steps at the courtyard. Its edge shares
  // the historical slab datum, while the veranda stops short of the central opening.
- shade(-27.84,-16.01,-7.95,8.05,.88)
+ shade(-27.20,-15.85,-8.56,8.05,.88,-.101)
+
+ // The roof edge and clerestory of the low service block stop below the gallery.
+ // Cladding is attached to the existing GLB faces x=-33.55 and z=-6.15.
+ const end=-33.55,side=-6.15
+ f.box(m.shade,end-.015,1.87,-2.79,.042,.32,6.72)
+ f.box(m.shade,-29.17,1.87,side-.015,8.75,.32,.042)
+ for(const x of [-31.74,-28.89,-26.04]){
+  f.box(m.shade,x,4.06,side-.027,2.33,.78,.057)
+  f.box(m.frame,x,3.69,side-.087,2.44,.056,.17)
+  for(const dx of [-1.12,0,1.12])f.box(m.frame,x+dx,4.06,side-.079,.049,.78,.067)
+  f.box(m.frame,x,4.45,side-.066,2.42,.058,.108)
+  for(let i=0;i<4;i++)f.box(m.frame,x,3.84+i*.162,side-.052,2.19,.028,.088,.3)
+ }
+ glazing(end-.036,-5.64,-.16,3.73,4.40,5,m.inland)
+ for(const z of [side+.14,-.02]){
+  f.tube(m.frame,P(end-.12,1.74,z),P(end-.12,4.98,z),.073,8)
+  for(const y of [2.11,3.08,4.62])f.box(m.frame,end-.095,y,z,.22,.052,.171)
+ }
+ // A deep concrete jamb grounds the end of the stepped wing.
+ f.box(m.wall,-26.64,3.05,-15.04,.52,3.11,.78)
+ band(-26.45,-15.18,-14.96,1.65,4.50,2.41)
+ glazing(-26.48,-14.81,-12.64,2.10,4.41,2,m.inner)
+ band(-26.46,-14.85,-12.52,1.58,2.13,.26)
 
  // North return with a blind upper pier alongside a glazed bay, stepped down at the terrace.
  const fNorth=-23.75,zNorth=9.78

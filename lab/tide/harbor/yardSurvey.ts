@@ -34,13 +34,27 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
    shader.vertexShader='varying vec3 yardPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nyardPoint=position;')
    shader.fragmentShader='varying vec3 yardPoint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     vec3 p=yardPoint;
-    float run=.5+.5*sin(p.x*8.37+p.z*4.13+.37*sin(p.y*1.54));
+    vec2 faceUv=vec2(p.x*.71+p.z*.89,p.y);
+    float run=texture2D(map,faceUv*vec2(.45,.084)).r;
+    float drip=texture2D(map,faceUv*vec2(1.13,.094)).g;
+    float joint=min(fract(p.y/.59),1.-fract(p.y/.59));
+    float line=1.-smoothstep(.004,.019+fwidth(joint),joint);
+    diffuseColor.rgb*=.70+.39*run+.19*drip-.075*line;
     float low=1.-smoothstep(1.04,2.48,p.y+.2*sin(p.x*1.02));
     diffuseColor.rgb*=vec3(1.)-low*(vec3(.15,.14,.16)+.14*vec3(run));
     `)
   }
  }
  for(const m of [materials.white,materials.blue,materials.galvanized,materials.glazing])m.side=T.DoubleSide
+ materials.paving.onBeforeCompile=s=>{
+  s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   vec2 pavingUV=vMapUv*vec2(1.23,1.65);
+   float wear=texture2D(map,pavingUV*.21).r;
+   vec2 joint=abs(fract(pavingUV)-.5);
+   float gap=.008+fwidth(max(joint.x,joint.y));
+   float mortar=smoothstep(.5-gap,.5,max(joint.x,joint.y));
+   diffuseColor.rgb*=.72+.32*wear-.24*mortar;`)
+ }
  materials.screen.side=materials.hoop.side=materials.paint.side=T.DoubleSide
 
  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256
@@ -108,7 +122,7 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
    const p=between(a,b,j/spans),q=between(a,b,(j+1)/spans)
    const foot=Math.max(.21,ground((p[0]+q[0])*.5,(p[1]+q[1])*.5))-.12
    const cap=sill+(solid?.035*(random()-.5):0)
-   const toe=Math.min(cap-.04,foot)
+   const toe=Math.min(cap-.04,foot,ground(...p)-.32,ground(...q)-.32)
    if(height>0&&height<1.2){
     const courses=Math.max(1,Math.round((cap-toe)/.61))
     for(let k=0;k<courses;k++){

@@ -84,6 +84,23 @@ async function finishMaps(){
 
 export async function campusArchitecture(){
  const {precast,membrane,interiors,wingMap,inlandMap}=await finishMaps()
+ // Scuffed formwork, run-off and salt bloom in physical metres. Reuse the
+ // concrete scan for broad mottling, separately from its high-frequency relief.
+ precast.color.set(0xdadad1)
+ precast.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 pourPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npourPoint=position;')
+  shader.fragmentShader='varying vec3 pourPoint;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   vec2 panel=vec2(pourPoint.x+pourPoint.z,pourPoint.y);
+   float patina=texture2D(roughnessMap,panel*vec2(.161,.085)).g;
+   float stain=texture2D(roughnessMap,panel*vec2(.89,.073)+.33).g;
+   float film=smoothstep(.44,.69,.52*patina+.48*stain);
+   float base=1.-smoothstep(.28,1.54,pourPoint.y+.37*stain);
+   float joint=abs(fract(pourPoint.y*.93)-.5);
+   float groove=1.-smoothstep(.006,.018+fwidth(joint),joint);
+   diffuseColor.rgb*=mix(vec3(.74,.72,.68),vec3(1.10),film)*(1.-.19*groove);
+   diffuseColor.rgb*=mix(vec3(1.),vec3(.40,.42,.36),base);
+   roughnessFactor=clamp(roughnessFactor+.21-.28*base,.38,.96);`)
+ }
  // Shallow wet patches are concentrated around the four roof drains.
  membrane.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec2 roofLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroofLocal=position.xz;')
@@ -161,6 +178,8 @@ export async function campusArchitecture(){
   if(facing>0)back.rotateY(Math.PI)
   f.place(interiors[entry],back.translate(center,y0+h/2,z+.26*facing),1,true)
   box(deep,center,y0+h/2,z+.45*facing,total,h,.08)
+  for(const end of [x0,x1])box(deep,end,y0+h/2,z+.205*facing,.045,h,.48)
+  for(const edge of [y0,y1])box(deep,center,edge,z+.206*facing,total,.048,.49)
   box(seal,center,y0+.038,z,total,.079,.14);box(sill,center,y1-.045,z,total,.085,.12)
   box(sill,center,y0-.035,z-.055*facing,total+.09,.060,.27)
   for(let i=0;i<count;i++){
@@ -197,6 +216,7 @@ export async function campusArchitecture(){
   windows(east0+.20,10.60,bottom,top,face+.28,7,2)
   wall(10.6,11.17,bottom,top,face,.77)
   windows(11.17,east1-.16,bottom,top,face+.28,8,5)
+  for(const edge of [east0+.10,east1-.08])box(precast,edge,(bottom+top)/2,face+.41,.20,top-bottom,.82)
  }
  hood(4.6,east1,10.58,face,.97)
  ribbon(8.95,24.94,3.78,5.84,face-.47,1.36)
@@ -246,9 +266,32 @@ export async function campusArchitecture(){
  windows(lower0+.17,lower1-.16,6.88,8.33,lower+.33,12,7)
  hood(lower0,lower1,8.5,lower,.9)
  ribbon(lower0,lower1,5.73,6.89,lower,2.74)
+ // Fascia, end returns and rainwater pipe at the exposed corner in 037/125.
+ for(const edge of [lower0+.075,lower1-.075]){
+  box(precast,edge,7.59,lower+1.22,.17,1.47,2.44)
+  box(precast,edge,7.89,lower+2.81,.21,4.29,1.14)
+ }
+ for(const x of [-19.6,-3.5]){
+  tube(coping,point(x,10.20,lower+.41),point(x,10.20,lower-.19),.079,8)
+  tube(coping,point(x,10.20,lower-.19),point(x,8.59,lower-.19),.079,8)
+  tube(coping,point(x,8.59,lower-.19),point(x,8.36,lower+.12),.079,8)
+  for(const level of [8.85,9.64])box(sill,x,level,lower-.11,.183,.037,.19)
+ }
+ // Short sections of the roof guard visible above the concrete in 037.
+ for(const x of [-20.4,-8.2,-4.20]){
+  const z=front+.42
+  for(const xx of [x-1.34,x,x+1.34])tube(sill,point(xx,16.84,z),point(xx,17.88,z),.023,6)
+  tube(sill,point(x-1.34,17.88,z),point(x+1.34,17.88,z),.027,6)
+ }
  box(deep,(lower0+lower1)/2,4.33,lower+1.95,lower1-lower0,2.78,.14)
- for(const x of [lower0+.35,-17.45,-9.28,lower1-.35])box(precast,x,4.05,lower+.69,.55,3.45,1.31)
+ for(const x of [lower0+.35,-17.45,-9.28,lower1-.35])box(precast,x,3.64,lower+.69,.55,4.27,1.31)
  box(precast,-24.40,8.12,-14.25,3.28,3.92,8.40)
+ // Narrow vents at the end of the service wing sit over the dark panel reveals.
+ for(const [base,h] of [[5.73,1.16],[8.30,1.74]]){
+  const x=lower1+.035,z=lower+1.56
+  for(let i=1;i<6;i++)box(sill,x,base+h*i/6,z,.057,.038,1.58)
+  for(const edge of [-.81,.81])box(sill,x,base+h*.5,z+edge,.061,h,.052)
+ }
  roof((lower0+lower1)/2,-13.88,lower1-lower0,9.04,10.09,.18)
  // The low arrival building and the screened equipment pad below the canopy.
  box(precast,12.82,1.98,-7.93,20.66,3.71,4.18)
@@ -274,7 +317,19 @@ export async function campusArchitecture(){
   pos.setY(i,y+.11-sag+.065*Math.sin(4*Math.PI*localX)*Math.sin(Math.PI*localZ))
  }
  strip.computeVertexNormals();f.place(canvas,strip.translate(shadeX,0,shadeZ))
- for(const x of [shadeX-w/2,shadeX+w/2])tube(tan,point(x,4.8,shadeZ-d/2),point(x+.69*Math.sign(shadeX-x),5.61,shadeZ-d/2),.05)
+ for(const x of [shadeX-w/2,shadeX+w/2]){
+  for(const z of [shadeZ-d/2,shadeZ+d/2]){
+   tube(tan,point(x,4.65,z),point(x+.97*Math.sign(shadeX-x),5.53,z),.066,6)
+   tube(tan,point(x,4.70,z),point(x,5.53,z+.92*Math.sign(shadeZ-z)),.066,6)
+   box(tan,x,5.50,z,.29,.46,.27)
+   for(const level of [5.35,5.62])box(sill,x,level,z-.145,.047,.047,.035)
+  }
+ }
+ for(let i=1;i<5;i++){
+  const x=shadeX-w/2+i*w/5
+  box(tan,x,5.18,shadeZ,.116,.165,d+.11)
+  for(const z of [shadeZ-d/2,shadeZ+d/2])box(tan,x,5.37,z,.119,.34,.129)
+ }
 
  // On the 2025 southern view a front valance hangs over two bays; a lower shade runs towards the yard.
  for(const [cx,width,drop] of [[-7.15,4.60,1.65],[-11.00,2.93,1.36]]){

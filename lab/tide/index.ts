@@ -27,7 +27,7 @@ const references:Partial<Record<Landmark,Reference[]>>={
  aerial:[{image:referenceRoof,credit:'Элдар Эльдади, 2021 · CC BY-SA 4.0',url:shot('aerial').source!},field('065',11)]
 }
 const shots:Record<SiteView,{name:string,poster:string,notes:string}>={
- room:{name:'Зал',poster:hall,notes:'Осмотрите мастерскую. За остеклением виден институт у Тель-Шикмоны.'},
+ room:{name:'Зал',poster:hall,notes:'Интерьер мастерской — художественная реконструкция. За окном виден институт у Тель-Шикмоны.'},
  bench:{name:'Верстак',poster:bench,notes:'Приблизьте наконечник и поверните вал, чтобы проследить движение стрелки.'},
  detail:{name:'Институт',poster:institute,notes:'Вид от окна. Колесо или кнопки масштаба приближают фасад.'},
  orbit:{name:'Прогулка',poster:institute,notes:'Перетаскивайте изображение, чтобы осмотреться, и двигайтесь по площадке.'}
@@ -61,7 +61,7 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  <p>Фрагменты двора, кровли, воды и растительности адаптированы из <a href="https://commons.wikimedia.org/wiki/File:Haifa_Oceanographic_Institute_air_dec_2021.jpg">аэрофотографии Элдара Эльдади, 2021</a>. Для этих текстур действует <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
  <p>Земная поверхность <a href="https://registry.opendata.aws/sentinel-2-l2a-cogs/">Contains modified Copernicus Sentinel data (2023)</a> · Рельеф <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> · Картография <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> · <a href="#" id="harbor-data" download="shikmona-geography.json">Данные карты</a> · Текстуры <a href="https://polyhaven.com/">Poly Haven</a> (CC0).</p></details></footer></article>`
  const get=<T extends HTMLElement=HTMLElement>(id:string)=>host.querySelector<T>('#'+id)!
- try{const route=sessionStorage.getItem('shikmona.visitor.lesson')??'';const match=route.match(/^#\/([A-Za-z][A-Za-z0-9]*)(?:\/(explore|check))?$/);if(match&&catalog.some(d=>d.id===match[1])){const link=get<HTMLAnchorElement>('visitor-lesson');link.href=route;link.hidden=false}}catch{}
+ try{const route=sessionStorage.getItem('shikmona.visitor.lesson')??'';const match=route.match(/^#\/([A-Za-z][A-Za-z0-9]*)(?:\/(explore|study|check))?$/);if(match&&catalog.some(d=>d.id===match[1])){const link=get<HTMLAnchorElement>('visitor-lesson');link.href=route;link.hidden=false}}catch{}
  get('harbor-data').onclick=async e=>{
   e.preventDefault()
   const [map,city,plants,transit]=await Promise.all([import('./harbor/geography.json'),import('./harbor/landscapeCity.json'),import('./harbor/landscapePlants.json'),import('./harbor/yardSurveyTransit.json')])

@@ -88,10 +88,10 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
  mat.normalScale.set(.46,.46)
  Object.assign(mat.userData,maps)
  mat.onBeforeCompile=s=>{
-  s.uniforms.poolShape={value:maps.poolShape};s.uniforms.poolColor={value:maps.pool};s.uniforms.outcrop={value:maps.outcrop}
+  s.uniforms.grains={value:maps.beachGrains};s.uniforms.poolShape={value:maps.poolShape};s.uniforms.poolColor={value:maps.pool};s.uniforms.outcrop={value:maps.outcrop}
   s.uniforms.face022={value:maps.face022};s.uniforms.selectedRock={value:maps.rockSurface};s.uniforms.selectedPores={value:maps.rockNormal};s.uniforms.selectedBank={value:maps.rockBank};s.uniforms.shoreTime=maps.shoreTime
   s.vertexShader='varying vec3 ledge;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nledge=position;')
-  s.fragmentShader='varying vec3 ledge;uniform sampler2D poolShape,poolColor,outcrop,selectedRock,selectedPores,selectedBank,face022;uniform float shoreTime;\n'+projectPool+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  s.fragmentShader='varying vec3 ledge;uniform sampler2D grains,poolShape,poolColor,outcrop,selectedRock,selectedPores,selectedBank,face022;uniform float shoreTime;\n'+projectPool+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    vec2 p=ledge.xz;
    vec2 uv=(p-vec2(67.,-129.))/24.;
    float blend=texture2D(poolShape,uv).g*step(0.,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));
@@ -132,7 +132,15 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
    float saturated=1.-smoothstep(lastWash-.028,lastWash+.045,ledge.y);
    float dampHalo=1.-smoothstep(lastWash+.03,lastWash+.16,ledge.y);
    float film=1.-smoothstep(.005,.055,abs(ledge.y-lastWash-.024*sin(shoreTime*1.08+p.y*.93)));
-   vec3 nativeRock=fleck*vec3(.42,.40,.32)*(.89+.42*mineral);
+   // The shell and pore scales follow the ledge through every heading.
+   vec2 seamUV=vec2(ledge.x+.57*ledge.z,ledge.y+.26*ledge.x-.28*ledge.z);
+   vec3 granules=texture2D(grains,seamUV*2.85+.036*fleck.rg).rgb;
+   float bedding=seamUV.y+.09*mineral+.027*fleck.g;
+   float fracture=abs(fract(bedding*3.6+.43*mineral)-.5);
+   float split=(1.-smoothstep(.015,.088,fracture))*(1.-smoothstep(.005,.07,fwidth(bedding)));
+   float cavity=1.-smoothstep(.06,.23,fleck.g+.17*granules.r);
+   float patina=clamp(.70+.83*granules.r-.23*split-.28*cavity,.39,1.30);
+   vec3 nativeRock=fleck*vec3(.42,.36,.26)*(.72+.72*mineral);
    nativeRock*=mix(vec3(1.),vec3(.73,.75,.66),dampHalo);
    nativeRock*=mix(vec3(1.),vec3(.27,.33,.26),saturated);
    nativeRock*=1.-.22*cut;
@@ -148,21 +156,18 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
    float viewFace=smoothstep(-.12,.27,dot(surfaceN,normalize(-toPoint)));
    float coverage=observedFace.a*within*viewFace*(1.-smoothstep(4.6,6.8,hor))*nearStone;
    vec3 sampleRock=observedFace.rgb*vec3(.47,.47,.43)*mix(.25,.91,1.-saturated*.77);
-   nativeRock=mix(nativeRock,sampleRock,coverage*.93);
+   nativeRock=mix(nativeRock,sampleRock,coverage*.85)*patina;
    diffuseColor.rgb=mix(diffuseColor.rgb,nativeRock,nearStone);
    float reefGrain=clamp(dot(fleck,vec3(.30,.54,.16))*2.2+.49,.60,1.32);
-   diffuseColor.rgb*=mix(1.,reefGrain,(1.-nearStone)*(.21+.12*wet));
+   // Cross-cut faces otherwise inherit a stretched photographic top projection.
+   diffuseColor.rgb=mix(diffuseColor.rgb,nativeRock,cut*(1.-nearStone)*.74);
+   diffuseColor.rgb*=mix(1.,reefGrain*patina,(1.-nearStone)*(.28+.12*wet));
    roughnessFactor=mix(mix(mix(.86,.35,wet),.67,visibleRock),
     mix(.85,.34,saturated)-film*.08,nearStone);
   `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-   vec2 pickedUv=(ledge.xz-vec2(25.,-79.))/vec2(30.,29.);
-   float mask=texture2D(selectedBank,pickedUv).g*
-    step(0.,min(min(pickedUv.x,pickedUv.y),min(1.-pickedUv.x,1.-pickedUv.y)));
-   vec3 worldN=normalize(cross(dFdx(ledge),dFdy(ledge)));
-   vec2 normalUv=abs(worldN.y)>.64?ledge.xz:(abs(worldN.x)>abs(worldN.z)?ledge.zy:ledge.xy);
-   vec2 gritTilt=texture2D(selectedPores,normalUv*1.12).rg*2.-1.;
-   vec3 dx=normalize(dFdx(vViewPosition)),dy=normalize(dFdy(vViewPosition));
-   normal=normalize(normal+mask*.42*(dx*gritTilt.x+dy*gritTilt.y));`)
+   vec2 gritTilt=texture2D(selectedPores,seamUV*2.85).rg*2.-1.;
+   mat3 poreFrame=getTangentFrame(-vViewPosition,normal,seamUV);
+   normal=normalize(poreFrame*vec3(gritTilt*(.19+.40*nearStone),1.));`)
  }
  const root=new T.Group()
  function patch(x0:number,z0:number,x1:number,z1:number,step:number,selected=false){
@@ -176,7 +181,24 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
    if(indices[k]>=0)return indices[k]
    const x=x0+(k%row)*dx,z=z0+Math.floor(k/row)*dz,y=heights[k]
    indices[k]=pos.length/3
-   pos.push(x,y,z);uv.push((x+.24*y)*1.28,(z+.41*y)*1.28)
+   // The height map saturates at +0.8 m. Round off the clipped crowns and
+   // weather the exposed edges in 3D. Keep the surveyed water contact fixed.
+   let rise=0,drift=0
+   if(step<.10&&y>.012){
+    const dry=Math.min(1,(y-.012)*9)
+    const u=x+.58*z,v=z-.41*x
+    const bed=Math.sin(u*12+v*3)+.55*Math.sin(v*23-u*9)+.34*Math.sin(43*u-32*v)
+    const cut=Math.max(0,Math.cos(15*v+2*Math.sin(u*5)+y*6)-.75)
+    const crown=Math.max(0,y-.66)
+    rise=dry*((selected?.018:.011)*bed-.14*cut)
+    if(selected&&crown>0){
+     // A clipped plateau on the selected bank slopes away towards exposed edges.
+     const rim=Math.min(chosen(x-.17,z,0),chosen(x+.17,z,0),chosen(x,z-.17,0),chosen(x,z+.17,0))
+     rise+=crown*(.67+.35*Math.sin(u*2+v*2)-1.02*(1-T.MathUtils.smoothstep(rim,.40,.96)))
+    }
+    drift=dry*(.017*Math.sin(22*y+5*u)+.012*Math.sin(v*27+y*17))
+   }
+   pos.push(x+drift,y+rise,z-drift*.67);uv.push((x+.24*y)*1.28,(z+.41*y)*1.28)
    return indices[k]
   }
   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
@@ -210,12 +232,24 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
   const south=rand()<.27,z=south?-139+rand()*66:-126+rand()*249
   const edge=south?76-(z+117)*.47+3*Math.sin((z+117)*.09):-6.4+.022*z+4.9*Math.sin((111-z)*.105+.38)+2.5*Math.sin((111-z)*.34+.15)
   const x=edge+(rand()-.49)*20,y=getHeight(x,z)
-  if(y<-.22||y>.33||(!south&&Math.abs(z)<19)||local(x,z,1)>.05)continue
+  if(y<-.22||y>.33||(!south&&Math.abs(z)<19)||local(x,z,2)>.05)continue
   const length=.035+.26*rand()**3,width=length*(.42+.48*rand()),height=length*(.23+.32*rand())
   const orientation=new T.Quaternion().setFromEuler(new T.Euler((rand()-.5)*.23,rand()*Math.PI,(rand()-.5)*.31))
   stones.push(new T.Matrix4().compose(new T.Vector3(x,y+height*.26,z),orientation,new T.Vector3(length,height,width)))
   const pale=rand()**1.5
   tones.push(new T.Color().setRGB(.079+.27*pale,.074+.21*pale,.057+.13*pale).multiplyScalar(y<.08?.68:1.))
+ }
+ // Low, broken ledge by the seaward piles (144 and 152). No walk surface.
+ // Keep its long axis parallel to the return wall, with two tidal channels.
+ for(let i=0;i<327;i++){
+  const z=-15+rand()*24
+  if(Math.abs(z+4.7)<1.2||Math.abs(z-4)<.82)continue
+  const offset=rand()**1.8*3.8
+  const x=13.15-.145*z+.46*Math.sin(z*1.4)+offset
+  const r=.07+.69*rand()**2
+  const q=new T.Quaternion().setFromEuler(new T.Euler(rand()*.32,rand()*1.2,rand()*.34))
+  stones.push(new T.Matrix4().compose(new T.Vector3(x,-.072-.032*offset,z),q,new T.Vector3(r,.068+r*.32,r*.73)))
+  tones.push(new T.Color(0x877458).multiplyScalar(.57+rand()*.41))
  }
  const chip=new T.IcosahedronGeometry(1,1),p=chip.getAttribute('position')
  for(let i=0;i<p.count;i++){
@@ -223,7 +257,11 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
   p.setXYZ(i,x*scale,Math.max(-.79,y*scale),z*scale)
  }
  chip.computeVertexNormals()
- const stoneMat=new T.MeshStandardMaterial({roughness:.67,metalness:.035})
+ const stoneMat=new T.MeshStandardMaterial({roughness:.85,map:maps.beachGrains})
+ stoneMat.onBeforeCompile=s=>{
+  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   diffuseColor.rgb*=2.1;`)
+ }
  const pebbles=new T.InstancedMesh(chip,stoneMat,stones.length)
  stones.forEach((m,i)=>{pebbles.setMatrixAt(i,m);pebbles.setColorAt(i,tones[i])})
  pebbles.receiveShadow=true;root.add(pebbles)

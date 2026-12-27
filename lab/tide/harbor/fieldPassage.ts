@@ -81,10 +81,35 @@ export async function fieldPassage(){
  const wetPost=surface(pier,.72),chalk=new T.MeshStandardMaterial({color:0xcecfc4,roughness:.84}),dark=new T.MeshStandardMaterial({color:0x26322f,roughness:.66})
  const glass=new T.MeshStandardMaterial({color:0x56736e,roughness:.20,metalness:.38})
  const steel=new T.MeshStandardMaterial({color:0x6b5c4a,roughness:.77,metalness:.38})
- // Sky and surf illuminate these shaded walls from the open end of the bay.
+ // Local bounce beneath the slab fades at the wall/slab and wall/curb junctions.
+ // A thinner film persists on the exposed outer edge of the tread after spray.
  for(const m of [north,sea,soffit,form,walkway,wetPost]){
-  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-   reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.34,.39,.40);`)}
+  m.normalMap=normal
+  m.normalScale.setScalar(m===walkway?.25:.17)
+  m.onBeforeCompile=s=>{
+   s.vertexShader='varying vec3 passageP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npassageP=position;')
+   s.fragmentShader='varying vec3 passageP;\n'+s.fragmentShader
+    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+     vec2 delta=passageP.xz-vec2(11.90,2.65);
+     vec2 st=vec2(dot(delta,vec2(.145,-.98943)),dot(delta,vec2(-.98943,-.145)));
+     float stone=texture2D(normalMap,passageP.xz*.83+passageP.y*vec2(.31,.91)).r;
+     float clearOfWall=length(max(max(vec2(4.60,2.02)-st,st-vec2(13.80,7.50)),0.));
+     float junction=min(abs(passageP.y-.32),abs(passageP.y-3.728));
+     float shade=.58+.42*smoothstep(0.,.34,junction+clearOfWall);
+     float wash=1.-smoothstep(.13,.44,passageP.y+.30*(stone-.5));
+     diffuseColor.rgb*=mix(vec3(1.),vec3(.46,.51,.45),wash);
+     roughnessFactor=mix(roughnessFactor,.29,wash);
+    ${m===walkway?`
+     float fringe=1.-smoothstep(.33,.84,st.y+.85*(stone-.5));
+     diffuseColor.rgb*=1.-.20*fringe;
+     roughnessFactor=mix(.38,.13,fringe);
+    `:''}`)
+    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+     reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.43,.44,.45);
+     reflectedLight.indirectDiffuse*=shade;
+     reflectedLight.indirectSpecular*=shade;`)
+  }
+  m.customProgramCacheKey=()=>m===walkway?'passage-spray':'passage-wall'
  }
  const batches=new Map<T.Material,T.BufferGeometry[]>()
  const store=(m:T.Material,g:T.BufferGeometry)=>{
@@ -92,7 +117,17 @@ export async function fieldPassage(){
   const part=g.index?g.toNonIndexed():g;batches.get(m)!.push(part);if(part!==g)g.dispose()
  }
  function box(s:number,y:number,t:number,l:number,h:number,w:number,m:T.Material){
-  store(m,new T.BoxGeometry(l,h,w).applyMatrix4(rotation).translate(...pos(s,y,t).toArray()))
+  const g=new T.BoxGeometry(l,h,w)
+  // Metre-scale UVs avoid stretching one square of exposed aggregate over 15 m.
+  if(m===walkway||m===form){
+   const {position,normal,uv}=g.attributes
+   for(let i=0;i<position.count;i++){
+    const u=Math.abs(normal.getX(i))>.5?t+position.getZ(i):s+position.getX(i)
+    const v=Math.abs(normal.getY(i))>.5?t-position.getZ(i):y+position.getY(i)
+    uv.setXY(i,u/2.81+v*.14,v/2.81-u*.14)
+   }
+  }
+  store(m,g.applyMatrix4(rotation).translate(...pos(s,y,t).toArray()))
  }
  function quad(a:T.Vector3,b:T.Vector3,c:T.Vector3,d:T.Vector3,m:T.Material,uv=[0,0,1,1]){
   const g=new T.BufferGeometry(),[u0,v0,u1,v1]=uv
@@ -111,6 +146,13 @@ export async function fieldPassage(){
   const mid=t1-(l+r)*.5*(t1-t0),w=(r-l)*(t1-t0),low=bottom+(top-bottom)*.4,high=bottom+(top-bottom)*.74
   for(const t of [mid-w/2,mid+w/2])box(sn+.095,(low+high)/2,t,.24,high-low+.09,.09,chalk)
   for(const h of [low,high])box(sn+.095,h,mid,.28,.095,w+.09,chalk)
+  // The forward sill sits proud of the reveal. A weather seal, a thin
+  // glazing bead and the smaller vent cast independent shadows into it.
+  box(sn-.049,low-.018,mid,.183,.074,w+.14,chalk)
+  box(sn-.125,low-.051,mid,.014,.029,w+.11,dark)
+  for(const edge of [mid-w/2+.066,mid+w/2-.066])box(sn+.166,(low+high)/2,edge,.045,high-low-.08,.039,steel)
+  for(const h of [low+.068,high-.068,high-.314])box(sn+.163,h,mid,.052,.042,w-.088,steel)
+  box(sn+.163,(low+high)/2,mid-(w>.9?.12:.0),.052,high-low-.13,.041,steel)
   box(sn+.225,(low+high)/2,mid,.045,high-low,w,dark)
   box(sn+.195,(low+high)/2,mid,.021,high-low-.13,w-.13,glass)
  }
@@ -119,12 +161,24 @@ export async function fieldPassage(){
  quad(pos(ss,bottom,t1),pos(sn,bottom,t1),pos(sn,top,t1),pos(ss,top,t1),form,[0,0,3,1])
  // Raised, wet curb returns around the corner of the enclosed bay.
  box(6.90,.12,1.19,15.05,.40,1.72,walkway)
- box(sn-.77,.12,4.76,1.57,.40,5.64,walkway)
+ box(sn-.785,.12,4.815,1.57,.40,5.53,walkway)
+ // Exposed rebar follows the vertical spalls in the registered return, 152.
+ for(const [s,lo,hi] of [[4.66,.53,2.05],[6.89,.37,1.64],[8.34,1.77,2.32]]){
+  const bar=new T.CylinderGeometry(.009,.014,hi-lo,6)
+  store(steel,bar.translate(...pos(s,(lo+hi)/2,t0-.005).toArray()))
+ }
+ // Lighter worn concrete on the seaward arris, with a narrow recessed joint.
+ for(let k=0;k<5;k++){
+  const a=k*2.9+.01
+  box(a+1.42,.284,.324,2.82,.069,.024,form)
+ }
  for(let s=1.20;s<14;s+=2.9)box(s,.323,1.19,.012,.009,1.72,dark)
  // Cross beam and short pier at the far end frame daylight beyond the passage.
  box(13.68,2.99,1.03,.78,1.49,2.56,wetPost)
+ box(13.25,3.61,1.08,.21,.242,2.34,wetPost)
+ box(13.86,.09,.25,1.18,.51,1.19,wetPost)
  box(13.86,2.61,.25,1.09,6.18,1.11,wetPost)
- box(16.42,.08,1.49,5.57,.43,2.28,walkway)
+ box(16.815,.08,1.49,4.78,.43,2.28,walkway)
  box(14.67,1.23,.756,1.87,2.0,.08,sea)
  box(14.67,2.27,1.41,1.87,.08,1.29,soffit)
  // Follow the underside of the original, skewed slab, including the plan hinge.

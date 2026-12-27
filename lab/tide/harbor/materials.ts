@@ -60,6 +60,30 @@ export async function inspectMaterials(model:T.Object3D,gust:{value:number}){
     applyFacadeStudy(m,study,'hood');continue
    }
    if(!glass&&!wall)continue
+   if(/yard/i.test(m.name)){
+    // The access slab is horizontal. Wall UVs collapse into long stripes
+    // here and make every drain and palm appear to float.
+    m.map=concrete.albedo;m.roughness=.86;m.metalness=.01
+    m.color.set(0xd2d2d0);m.bumpMap=concrete.roughness;m.bumpScale=.025
+    m.onBeforeCompile=s=>{
+     s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+      vec2 slab=(modelMatrix*vec4(position,1.)).xz;
+      vMapUv=slab*.47;vBumpMapUv=slab*.58;`)
+     s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      vec2 slab=vMapUv/.47;
+      float wear=texture2D(map,slab.yx*.127).g;
+      vec2 joint=abs(fract(slab/vec2(3.5,3.1)+.17)-.5);
+      float gap=max(joint.x,joint.y);
+      float line=smoothstep(.495-max(.001,fwidth(gap)),.5,gap);
+      float bed=length(slab-vec2(-29.6,-12.6));
+      float rim=smoothstep(.69,.72,bed)*(1.-smoothstep(.82,.84,bed));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.25,.24,.22),.24);
+      diffuseColor.rgb*=.88+.56*wear-.32*line;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.29,.27,.22),rim);
+      diffuseColor.rgb*=mix(vec3(.28,.23,.16),vec3(1.),smoothstep(.50,.76,bed));`)
+    }
+    continue
+   }
    if(wall){
     m.normalMap=concrete.normal;m.normalScale.setScalar(.25)
     m.userData.albedo=concrete.albedo

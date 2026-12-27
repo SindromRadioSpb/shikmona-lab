@@ -64,21 +64,24 @@ function strandFragments(){
  const rand=()=>((state=Math.imul(state,1664525)+1013904223|0)>>>0)/4294967296
  const positions:T.Matrix4[]=[],shades:T.Color[]=[]
  const angle=T.MathUtils.degToRad(38),cs=Math.cos(angle),sn=Math.sin(angle)
- for(let site=0;site<770;site++){
+ for(let site=0;site<1420;site++){
   const z=-131+rand()*207,idx=(z+132)*2,k=Math.floor(idx)
   const edge=T.MathUtils.lerp(shoreTrace[k],shoreTrace[k+1],idx-k)
   const x=edge-.32-rand()**1.55*13
-  if(Math.hypot(x,z)<28)continue
+  // Loose shingle gathered in patches beyond the beach, along the yard fence.
+  const apron=site>=770
+  const cx=apron?-29+rand()*45:x,cz=apron?-28-rand()**1.4*24:z
+  if(Math.hypot(cx,cz)<28)continue
   const pale=rand(),count=1+Math.floor(rand()**2*11)
   for(let i=0;i<count;i++){
-   const xx=x+(rand()-.5)*1.13,zz=z+(rand()-.5)*.76,X=xx*cs-zz*sn+9,Z=xx*sn+zz*cs+6
+   const xx=cx+(rand()-.5)*1.13,zz=cz+(rand()-.5)*.76,X=xx*cs-zz*sn+9,Z=xx*sn+zz*cs+6
    const floor=groundHeight(X,Z)
    if(floor<.025||floor>1.56)continue
-   const size=.015+.075*rand()**2.2
+   const size=.015+(apron?.063:.075)*rand()**2.2
    const q=new T.Quaternion().setFromEuler(new T.Euler(rand()*.57-.31,rand()*6.283,rand()*.52-.26))
-   positions.push(new T.Matrix4().compose(new T.Vector3(X,floor+.005,Z),q,
+   positions.push(new T.Matrix4().compose(new T.Vector3(X,floor+(apron?-.003:.005),Z),q,
     new T.Vector3(size,size*(.23+.29*rand()),size*(.40+.43*rand()))))
-   shades.push(new T.Color(0x948b75).lerp(new T.Color(0xe0d3b1),.17+.77*(.55*pale+.45*rand())).multiplyScalar(floor<.26?.64:.91))
+   shades.push(new T.Color(0x948b75).lerp(new T.Color(0xe0d3b1),.17+.77*(.55*pale+.45*rand())).multiplyScalar(floor<.26?.64:apron?.53:.91))
   }
  }
  const geom=new T.IcosahedronGeometry(1,1),p=geom.getAttribute('position')
