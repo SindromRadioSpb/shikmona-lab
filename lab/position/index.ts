@@ -4,6 +4,9 @@ import {attemptMeta} from '../../app/attempts'
 // The selected example survives navigation, but a request to open a particular
 // chapter only applies on the next mount. The lesson stores its own values.
 const activeExample='metrology.position.example'
+const courseKey='position-lesson-26.12.steps.1.lab'
+const validTime=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0&&v<=1e12
+const time=(v:unknown)=>validTime(v)?v:0
 let requestedChapter:number|undefined
 let step:number|undefined
 
@@ -13,11 +16,18 @@ export const mount:Mount=(root,ctx)=>{
  frame.title='Позиционный допуск · практикум из десяти разделов'
  frame.className='position-frame'
  const query=new URLSearchParams({lab:'1',lang:document.documentElement.lang})
+ const restored=ctx.saved&&typeof ctx.saved==='object'?ctx.saved as {count?:number;summary?:string;positionState?:unknown;positionModel?:unknown;positionModels?:Record<string,unknown>;positionStateAt?:number;positionModelTimes?:Record<string,number>;example?:number}:{}
+ let saved={...restored}
+ let epoch='initial'
+ try{epoch=localStorage.getItem('metrology.v2.epoch')??'initial'}catch{}
  if(ctx.mode==='explore'){
   query.set('study','')
   try{
-   const key=sessionStorage.getItem(activeExample)
-   if(key!==null&&/^[0-7]$/.test(key))step=Number(key)
+   if(step===undefined&&Number.isInteger(restored.example)&&restored.example!>=0&&restored.example!<8)step=restored.example
+   else if(step===undefined){
+    const key=sessionStorage.getItem(activeExample)
+    if(key!==null&&/^[0-7]$/.test(key))step=Number(key)
+   }
   }catch{}
   if(step!==undefined)query.set('step',String(step))
  }else if(location.hash==='#/position/mmc'){
@@ -27,14 +37,69 @@ export const mount:Mount=(root,ctx)=>{
   query.set('chapter',String(requestedChapter))
   requestedChapter=undefined
  }
- const previous=ctx.saved as {count?:number}|null
- let count=typeof previous?.count==='number'?previous.count:0
+ const modelKey=courseKey+'.model?'+query.toString()
+ const modelId=step===undefined?'default':String(step)
+ if(ctx.mode==='explore'){
+  const legacyId=restored.example===undefined?'default':String(restored.example)
+  saved={...saved,positionModels:{...(restored.positionModel?{[legacyId]:restored.positionModel}:{}),...restored.positionModels}}
+  saved.positionModelTimes=Object.fromEntries(Object.keys(saved.positionModels??{}).map(id=>[id,time(restored.positionModelTimes?.[id])]))
+ }
+ let count=Number.isInteger(restored.count)&&restored.count!>=0?restored.count!:0
+ const persist=(patch:typeof saved)=>{saved={...saved,...patch};ctx.save(saved)}
+ const persistModel=(value:unknown,at:number)=>{
+  if(at<time(saved.positionModelTimes?.[modelId]))return
+  persist({positionModels:{...saved.positionModels,[modelId]:value},positionModelTimes:{...saved.positionModelTimes,[modelId]:at},...(modelId==='default'?{}:{example:Number(modelId)})})
+ }
+ const persistState=(value:unknown,at:number)=>{
+  if(at<time(saved.positionStateAt))return
+  persist({positionState:value,positionStateAt:at,count})
+ }
+ const storageKey=ctx.mode==='study'?courseKey:modelKey
+ const readSession=()=>{
+  try{
+   const meta=JSON.parse(sessionStorage.getItem(storageKey+'.meta')??'null')
+   const value=JSON.parse(sessionStorage.getItem(storageKey)??'null')
+   if(meta?.epoch===epoch&&validTime(meta.at)&&value&&typeof value==='object')return {value,at:meta.at as number}
+  }catch{}
+ }
+ const persistSession=()=>{
+  const draft=readSession()
+  if(!draft)return
+  if(ctx.mode==='study')persistState(draft.value,draft.at)
+  else persistModel(draft.value,draft.at)
+ }
+ const seedSession=()=>{
+  const value=ctx.mode==='study'?saved.positionState:saved.positionModels?.[modelId]
+  const at=ctx.mode==='study'?time(saved.positionStateAt):time(saved.positionModelTimes?.[modelId])
+  const draft=readSession()
+  if(draft&&draft.at>at){persistSession();return}
+  try{
+   if(value){
+    sessionStorage.setItem(storageKey,JSON.stringify(value))
+    sessionStorage.setItem(storageKey+'.meta',JSON.stringify({epoch,at}))
+   }else{
+    sessionStorage.removeItem(storageKey)
+    sessionStorage.removeItem(storageKey+'.meta')
+   }
+  }catch{}
+ }
+ seedSession()
+ const checkpoint=()=>{
+  if(ctx.mode==='explore')frame.contentDocument?.dispatchEvent(new Event('position-checkpoint'))
+  persistSession()
+ }
+ window.addEventListener('shikmona-course-flush',checkpoint,{signal:ctx.signal})
  frame.addEventListener('load',()=>{
   frame.contentWindow?.postMessage({labMotion:ctx.reducedMotion},location.origin)
  },{signal:ctx.signal})
  window.addEventListener('message',event=>{
   if(ctx.signal.aborted||event.origin!==location.origin||event.source!==frame.contentWindow)return
   const d=event.data
+  if(d?.kind==='position-snapshot'&&d.state&&typeof d.state==='object'&&d.epoch===epoch&&validTime(d.at)){
+   if(ctx.mode==='study'&&d.channel==='study')persistState(d.state,d.at)
+   if(ctx.mode==='explore'&&d.channel==='model')persistModel(d.state,d.at)
+   return
+  }
   if(d?.kind==='position-mode'&&typeof d.explore==='boolean'&&d.explore!==(ctx.mode==='explore')){
    if(d.explore){
     step=Number.isInteger(d.step)&&d.step>=0&&d.step<8?d.step:undefined
@@ -57,7 +122,7 @@ export const mount:Mount=(root,ctx)=>{
     outcome:attemptMeta(r).outcome})
   }
   count=d.attempts.length
-  ctx.save({count,summary})
+  persist({count,summary})
  },{signal:ctx.signal})
  frame.src='./position/index.html?'+query
  if(ctx.mode==='explore'){
@@ -67,7 +132,7 @@ export const mount:Mount=(root,ctx)=>{
   root.replaceChildren(note,frame)
  }else root.replaceChildren(frame)
  return ()=>{
-  if(ctx.mode==='explore')frame.contentDocument?.dispatchEvent(new Event('position-checkpoint'))
+  checkpoint()
   frame.remove()
  }
 }

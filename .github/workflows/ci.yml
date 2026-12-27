@@ -17,5 +17,6 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npx tsc --noEmit
+      - run: python lab/teacher/verify-guides.py
       - run: npm run build
       - run: node lab/server.mjs --verify

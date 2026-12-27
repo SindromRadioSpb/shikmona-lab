@@ -7,7 +7,8 @@ if(import.meta.url===pathToFileURL(process.argv[1]).href){
  const b=await chromium.launch({channel:process.argv[2]||'chrome'})
  try{
   const width=Number(process.argv[4])||1366
-  const page=await b.newPage({viewport:{width,height:width<600?844:768},reducedMotion:'reduce'})
+  const context=await b.newContext({viewport:{width,height:width<600?844:768},reducedMotion:'reduce'})
+  const page=await context.newPage()
   await checkPosition(page,process.argv[3]||'http://127.0.0.1:52346/')
  }finally{await b.close()}
 }
@@ -34,9 +35,13 @@ export async function checkPosition(page,base){
  const next=()=>click('next')
  const text=id=>p.innerText('#'+id)
  const chapter=async n=>assert.equal(await p.inputValue('#chapter'),String(n))
- const journal=()=>page.evaluate(()=>{
-  const key=Object.keys(sessionStorage).find(k=>k.startsWith('metrology.v1.position@'))
-  return JSON.parse(sessionStorage.getItem(key))
+ const journal=(target=page)=>target.evaluate(()=>{
+  const epoch=localStorage.getItem('metrology.v2.epoch')??'initial'
+  const prefix='metrology.v2.'+epoch+'.position@1.'
+  const rows=Object.keys(localStorage).filter(k=>k.startsWith(prefix)).map(k=>JSON.parse(localStorage.getItem(k)))
+  const ordered=x=>rows.map(r=>r[x]).filter(Boolean).sort((a,b)=>a.at-b.at||a.seq-b.seq||a.by.localeCompare(b.by)).at(-1)
+  const events=[...new Map(rows.flatMap(r=>r.events).map(e=>[e.id??[e.at,e.step,e.detail,e.outcome].join('|'),e])).values()].sort((a,b)=>a.at.localeCompare(b.at)||(a.id??'').localeCompare(b.id??''))
+  return {...(ordered('passed')??ordered('guided'))?.value,events}
  })
  const mode=async free=>{
   await page.waitForURL('**/#/position'+(free?'/explore':''))
@@ -207,13 +212,20 @@ export async function checkPosition(page,base){
  assert.equal(final.events.filter(e=>e.step.startsWith('Зачёт')&&e.outcome==='pass').length,8)
  assert(final.events.some(e=>e.step.startsWith('Зачёт')&&e.outcome==='retry'))
  await page.click('#lab-results')
- const record=page.locator('.lab-record').filter({has:page.locator('a[href="#/position"]')})
- assert.match(await record.innerText(),/100%/)
+ const record=page.locator('.lab-record').filter({has:page.locator('a[href="#/position/check"]')})
+ assert.match(await record.innerText(),/К самостоятельной проверке/)
+ assert.match(await record.innerText(),/Практикум пройден/)
  await page.keyboard.press('Escape')
  await page.click('#lab-explore');await mode(true)
  assert.equal(await p.inputValue('#n0'),'-0,130')
  await page.click('#lab-study');await mode(false);await chapter(6)
  assert.deepEqual((await journal()).events,final.events)
+ const fresh=await page.context().newPage()
+ await fresh.goto(base.replace(/\/$/,'')+'/#/position')
+ await fresh.frameLocator('.position-frame').locator('.showReport').waitFor()
+ assert.equal(await fresh.frameLocator('.position-frame').locator('#chapter').inputValue(),'6')
+ assert.deepEqual((await journal(fresh)).events,final.events)
+ await fresh.close()
  assert.deepEqual(errors,[])
  console.log('Position in laboratory OK',width,final.summary,final.events.length,'events')
 }

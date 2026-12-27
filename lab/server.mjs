@@ -20,7 +20,7 @@ const server=createServer((req,res)=>{
  const url=req.url.split('?')[0]
  if(url==='/favicon.ico')return end(204)
  const item=url==='/'?'index.html':url.slice(1)
- if(!/^(position\/)?(index\.html|assets\/[\w.-]+)$/.test(item))return end(404)
+ if(!/^(?:(position\/)?(index\.html|assets\/[\w.-]+)|teacher\/(?:guide|worksheet)\.(?:ru|en|he)\.html)$/.test(item))return end(404)
  const path=resolve(site,item),mime=types[extname(path)]
  const stat=statSync(path,{throwIfNoEntry:false})
  if(!mime||!stat?.isFile())return end(404)
@@ -59,6 +59,11 @@ server.on('listening',async()=>{
   for(const page of ['','position/index.html']){
    const res=await fetch(address()+page)
    if(!res.ok||!(await res.text()).includes('type="module"'))throw Error('Missing entry '+page)
+  }
+  for(const kind of ['guide','worksheet'])for(const lang of ['ru','en','he']){
+   const page='teacher/'+kind+'.'+lang+'.html'
+   const res=await fetch(address()+page)
+   if(!res.ok||!(await res.text()).includes('lang="'+lang+'"'))throw Error('Missing teacher document '+page)
   }
   console.log('Local check OK',ident())
  }finally{server.close()}

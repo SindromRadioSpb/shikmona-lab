@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Лист измерения и инженерного решения</title><style>
+@page{size:A4;margin:13mm 14mm}
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#183540;--muted:#506a72;--accent:#00695e;--line:#c9dcda;--pale:#eaf3ef;--navy:#174560}
+body{margin:0;background:#e6eeec;color:var(--ink);font:11pt/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+.page{background:white;max-width:210mm;margin:7mm auto;padding:12mm 14mm;min-height:265mm;display:flex;flex-direction:column}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:8mm;color:var(--muted);font-size:9pt;border-bottom:1px solid var(--line);padding-bottom:2.5mm}
+footer{border-bottom:none;border-top:1px solid var(--line);padding-top:2.5mm;margin-top:auto}
+header b{color:var(--accent);font-weight:720}
+h1,h2,h3,p,ol,ul,figure{margin:0}h1,h2{line-height:1.19;letter-spacing:-.03em}
+h1{font-size:27pt;margin:6mm 0 3mm}h2{font-size:22pt;margin:5mm 0 3mm}
+h3{font-size:13.2pt;margin:3mm 0 1.2mm}p+p{margin-top:1.3mm}
+p,li,td{hyphens:auto;overflow-wrap:break-word}
+small{font-size:9.5pt;color:var(--muted)}
+.page-id{font-weight:700;color:var(--accent);white-space:nowrap}
+.kicker{font-size:10pt;letter-spacing:.05em;color:var(--accent);font-weight:750}
+p.lead{font-size:12pt;line-height:1.42;margin-bottom:2mm}
+.box{border-inline-start:3px solid var(--accent);background:var(--pale);padding:3mm 4mm;margin:3mm 0}
+.box h3{margin:0 0 1mm}.box p{margin:1mm 0}
+.badge{display:inline-block;color:var(--accent);font-size:9pt;font-weight:700;background:var(--pale);padding:.8mm 1.7mm;border-radius:1.3mm;white-space:nowrap}
+article{border-bottom:1px solid var(--line);padding:2.4mm 0;break-inside:avoid}article h3{margin:0 0 1.2mm;display:flex;align-items:baseline;gap:2.5mm}article h3 .n{font-size:10pt;color:var(--accent);min-width:10mm}
+article p{margin-top:1mm}.lab-key{color:#0c5f54;font-size:10.6pt}.math{display:inline;direction:ltr;unicode-bidi:isolate;font-family:system-ui,"Segoe UI",Arial,sans-serif;white-space:normal;font-weight:670}
+a{color:#075f56;text-decoration:underline;text-underline-offset:2px}
+table{border-collapse:collapse;width:100%;margin:2mm 0;font-size:10.2pt;table-layout:fixed}td,th{border-bottom:1px solid var(--line);padding:1.5mm 2mm;text-align:start;vertical-align:top;overflow-wrap:anywhere}th{background:var(--pale);color:var(--accent);font-weight:700}td:first-child,th:first-child{width:24mm}
+tr{break-inside:avoid}.transfer-table th:first-child,.transfer-table td:first-child{width:47%}thead{display:table-header-group}
+ol,ul{padding-inline-start:6mm;margin:1.6mm 0}li{margin:.9mm 0}
+.rule{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2mm;margin:3mm 0}
+.rule div{border:1px solid var(--line);padding:3mm;border-radius:1.7mm}.rule strong{display:block;color:var(--accent)}
+.track{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2mm;margin:4mm 0}
+.track div{color:var(--navy);border-top:3px solid var(--accent);padding:2mm;background:var(--pale);font-size:10pt}.track b{display:block;font-size:19pt;font-weight:700}
+.links{font-size:9.6pt}
+.checkpoint{background:#f0f5f8;border-inline-start:3px solid var(--navy);margin:3mm 0;padding:3mm 4mm;break-inside:avoid}
+.checkpoint h3{margin:0 0 1mm;color:var(--navy)}
+.term-row{margin:2mm 0;color:var(--muted);font-size:10pt}
+.blank{border-bottom:1px solid #889b9d;min-height:9mm;margin:1mm 0 3mm}.blank.small{min-height:6mm}
+.blanklabel{font-weight:650;color:var(--accent)}
+.worksheet table td{height:12mm}.worksheet .wide th:first-child,.worksheet .wide td:first-child{width:36mm}
+[dir=rtl] body{font-family:Arial,"Segoe UI",sans-serif}
+[dir=rtl] h1,[dir=rtl] h2{letter-spacing:0}
+[dir=rtl] .math,[dir=rtl] .page-id,[dir=rtl] time{direction:ltr;unicode-bidi:isolate}
+@media print{
+ body{background:white;font-size:10.5pt;line-height:1.34;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .page{display:block;max-width:none;min-height:0;margin:0;padding:0;break-after:page}
+ .page:last-child{break-after:auto}
+ footer{margin-top:5mm}
+ h1,h2,h3{break-after:avoid}
+ a{text-decoration:none}
+ .box,.rule,.track,.checkpoint{break-inside:avoid}
+ /* Dense answer tables must keep their footer on the same A4 sheet. */
+ .transfer-table td,.transfer-table th{padding:1.05mm 1.65mm}
+ .transfer-table+aside{padding:2.5mm 3mm;margin:2.5mm 0}
+ /* The answer-free worksheet is genuinely one writable A4 sheet. */
+ .worksheet h1{font-size:21pt;margin:4mm 0 2mm}
+ .worksheet .blank{min-height:7mm;margin:0.5mm 0 1.5mm}
+ .worksheet .blank.small{min-height:5mm}
+ .worksheet table td{height:10mm}
+ .worksheet .page>ul{display:grid;grid-template-columns:1fr 1fr;column-gap:4mm;margin:1mm 0;padding-inline-start:4mm}
+ .worksheet .page>ul li{margin:0}
+ .worksheet footer{margin-top:3mm}
+}
+@media screen and (max-width:700px){
+ .page{max-width:100%;margin:0 0 4mm;padding:5vw;min-height:0}
+ h1{font-size:23pt}h2{font-size:19pt}header,footer{font-size:8.2pt;gap:3mm}
+ .rule,.track{grid-template-columns:repeat(2,minmax(0,1fr))}.track b{font-size:16pt}
+ table{font-size:9.1pt}td,th{padding:1.5mm 1mm}td:first-child,th:first-child{width:22mm}.math{white-space:normal}
+}
+</style></head><body class="worksheet">
+<section class="page" id="start"><header><b>Инженерная метрология</b><span>Лист учащегося · без ответов</span></header><p class="kicker" style="margin-top:3mm">Лист учащегося · без ответов</p><h1>Лист измерения и инженерного решения</h1><p>Сначала прочитайте условие в выбранном практикуме. Перепишите исходные данные самостоятельно. Не используйте ключ, пока не выполнили расчёт и вывод.</p><p class="blanklabel">Тема / вариант / дата (имя необязательно)</p><div class="blank"></div><p class="blanklabel">Контролируемый элемент и условие (размер / форма / ориентация / расположение / биение)</p><div class="blank"></div><p class="blanklabel">Выбранный прибор, база, диапазон / разрешение и причина выбора</p><div class="blank"></div><table class="wide"><thead><tr><th scope="col">Точка / сечение</th><th scope="col">Показание</th><th scope="col">Единица</th><th scope="col">Условия / примечание</th></tr></thead><tbody><tr><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td></tr><tr><td></td><td></td><td></td><td></td></tr></tbody></table><p class="blanklabel">Формула, подстановка, единицы и результат</p><div class="blank small"></div><p class="blanklabel">Граница или интервал неопределённости и правило сравнения</p><div class="blank small"></div><p class="blanklabel">Инженерное решение и его обоснование</p><div class="blank small"></div><p class="blanklabel">Что ещё следует проверить? Что ограничивает модель?</p><div class="blank small"></div><p class="blanklabel">Что я сделал после ошибки или подсказки?</p><div class="blank small"></div><h3>Самостоятельное освоение</h3><ul><li>□ Я проверил единицы и пределы.</li><li>□ Я не перепутал радиус и диаметр.</li><li>□ Я отделил размер от геометрии.</li><li>□ Я обосновал базу, выбор точек и сравнение.</li><li>□ Я сформулировал решение своими словами.</li></ul><footer><span>Следующий этап после 0.8.1 · учебная версия</span><bdi class="page-id" dir="ltr">01 / 01</bdi></footer></section>
+</body></html>

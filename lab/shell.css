@@ -171,3 +171,31 @@ button,summary,select{cursor:pointer}
  .lab-top #lab-audio{font-size:11px;padding:5px}
  .lab-top #lab-home{font-size:13px}
 }
+
+/* Course rhythm: guided/independent actions stay within the current station. */
+#lab-after .course-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+#lab-after .course-secondary,#lab-after .relatedLab{background:none;color:var(--accent);border:1px solid var(--line);font-weight:650}
+#lab-after .relatedLab{border:0}
+#lab-after .course-primary,.lab-primary-actions button.primaryLab{background:var(--accent);color:white;font:inherit;font-weight:750;border:1px solid transparent;border-radius:8px;padding:9px 16px;cursor:pointer}
+.course-step{display:inline-block;font-size:12px;color:var(--muted);letter-spacing:.035em}
+.lab-slot .course-secondary-control{background:#eff5f4!important;color:var(--accent)!important;border:1px solid #b6cdca!important;box-shadow:none!important}
+.course-plan{border-bottom:1px solid var(--line);padding-block:8px}
+.course-plan h3{margin:6px 0}
+.course-plan ol{margin:6px 0;padding-inline-start:1.5rem}
+.course-plan li{padding-block:4px}
+.course-plan li span{display:inline-block;color:var(--muted);font-size:12px;margin-inline-start:8px}
+.course-state{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-block:12px}
+.course-state summary{font-weight:750}
+.lab-save{flex-wrap:wrap}
+#state-message{margin-block-start:6px;color:#8b4224}
+.lessonRow span{white-space:normal;max-width:42%;text-align:end}
+@media(max-width:690px){#lab-after .course-actions{justify-content:flex-start}#lab-after .course-primary{width:100%;text-align:center}}
+
+/* A short capstone card should not stretch to the height of its neighbouring block. */
+.station[data-block="7"]{align-self:start}
+
+/* Immersion is an optional presentation layer, never a measurement mode. */
+.lab-top #lab-world{white-space:nowrap;border-color:#a9c5bf;color:#165a55;padding-inline:9px}
+.lab-top #lab-world[aria-pressed=true]{background:#e0f0ec;border-color:#86b4aa}
+.lab-top #lab-world[aria-pressed=false]{background:#f1f4f4;color:#526970;border-color:var(--line)}
+@media(max-width:650px){.lab-top #lab-world{font-size:11px;padding:5px 6px}.lab-top #lab-audio{font-size:11px;padding:5px 6px}.in-lesson .lab-top{height:auto;min-height:var(--nav);padding-block:8px}}

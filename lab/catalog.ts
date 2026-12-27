@@ -5,7 +5,20 @@ const runout=()=>import('./runout')
 const planes=()=>import('./planes')
 const between=['mahr','mitutoyo','mandrel','runout','gps']
 const plate=['prismo','stylus','gps','datums','flat','parallel','sampling']
+const measurement=()=>import('./measurement')
+const assessment=()=>import('./assessment')
 const modules:LessonDefinition[]=[
+ {id:'measureUnits',page:0,revision:1,title:'Размер и единицы',objective:'Читать размеры, переводить единицы и находить пределы допуска.',station:'Чертёж и размер',methods:['Миллиметры и микрометры'],sources:['npl'],load:measurement},
+ {id:'readInstrument',page:0,revision:1,title:'Как читать прибор',objective:'Выбирать инструмент и понимать его показание и разрешение.',station:'Измерительные приборы',methods:['Шкала и отсчёт'],sources:['npl'],load:measurement},
+ {id:'repeatMeasure',page:0,revision:1,title:'Повторные измерения',objective:'Различать среднее, разброс и постоянное смещение показаний.',station:'Серия измерений',methods:['Повторяемость'],sources:['npl'],load:measurement},
+ {id:'conformity',page:0,revision:1,title:'Неопределённость и решение',objective:'Учитывать интервал неопределённости при решении о соответствии.',station:'Оценка результата',methods:['Правило решения'],sources:['npl','jcgm'],load:measurement},
+ {id:'checkpoint1',page:0,revision:1,title:'Контроль · Чертёж и установка',objective:'Связать чертёж, выбор баз и проверку линии.',station:'Накопительный практикум',methods:[],sources:['gps','datums'],load:assessment},
+ {id:'checkpoint2',page:0,revision:1,title:'Контроль · Плоские грани',objective:'Самостоятельно выбрать проверку формы и ориентации.',station:'Накопительный практикум',methods:[],sources:['gps','datums'],load:assessment},
+ {id:'checkpoint3',page:0,revision:1,title:'Контроль · Угол и профиль',objective:'Сопоставить нормаль, заданный профиль и измеренные сечения.',station:'Накопительный практикум',methods:[],sources:['gps','profile'],load:assessment},
+ {id:'checkpoint4',page:0,revision:1,title:'Контроль · Тела вращения',objective:'Различить круглость, цилиндричность и концентричность.',station:'Накопительный практикум',methods:[],sources:['gps','round'],load:assessment},
+ {id:'checkpoint5',page:0,revision:1,title:'Контроль · Вал и паз',objective:'Сравнить биение и положение средней плоскости.',station:'Накопительный практикум',methods:[],sources:['gps','runout'],load:assessment},
+ {id:'checkpoint6',page:0,revision:1,title:'Контроль · Сборка и материал',objective:'Проверить условия размера, положения, максимума и минимума материала.',station:'Накопительный практикум',methods:[],sources:['gps','mmr'],load:assessment},
+ {id:'capstone',page:0,revision:1,title:'Итоговая приёмка детали',objective:'Выбрать базирование и методы, провести контроль и оформить заключение.',station:'Инженерная работа',methods:[],sources:['gps','datums','mmr','jcgm'],load:assessment},
  {id:'intro',page:491,revision:1,title:'Как читать допуск',objective:'Отличить размер детали от отклонения её формы.',station:'Поверхность',methods:['Верхняя грань'],sources:["gps","gd","frame"],load:()=>import('./fundamentals')},
  {id:'datums',page:499,revision:1,title:'Базы и установка',objective:'Поставить деталь на опоры и исключить шесть свободных движений.',station:'Опоры 3–2–1',methods:['Система A, B, C'],sources:["datums","zeiss","common"],load:()=>import('./fundamentals')},
  {id:'straightness',page:492,revision:1,title:'Прямолинейность',objective:'Охватить линию на поверхности двумя параллельными прямыми.',station:'Линия',methods:['Свободная зона'],sources:["gps","form","straight"],load:()=>import('./form')},
@@ -32,6 +45,8 @@ export const catalog=groups.flatMap(g=>g.lessons.map(id=>{
 }))
 if(new Set(catalog).size!==catalog.length||catalog.length!==modules.length)throw Error('Check lesson groups')
 export const references:Record<string,[string,string]>={
+ npl:['NPL · размерные измерения','https://www.npl.co.uk/resources/gpgs/dimensional-metrology-guide'],
+ jcgm:['JCGM 106 · решение о соответствии','https://www.bipm.org/en/doi/10.59161/JCGM106-2012'],
  gd:['KEYENCE · понятия и обозначения','https://www.keyence.com/ss/products/measure-sys/gd-and-t/basic/about.jsp'],
  frame:['KEYENCE · рамка допуска','https://www.keyence.com/ss/products/measure-sys/gd-and-t/basic/tolerance-entry-frame.jsp'],
  common:['KEYENCE · системы баз','https://www.keyence.com/ss/products/measure-sys/gd-and-t/datum/common.jsp'],
