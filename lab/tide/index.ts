@@ -25,32 +25,29 @@ const references:Partial<Record<Landmark,Reference[]>>={
  sea:[field('028',1),field('143',18)],slip:[field('153_panorama',22),field('162',23)],
  aerial:[{image:referenceRoof,credit:'Элдар Эльдади, 2021 · CC BY-SA 4.0',url:shot('aerial').source!},field('065',11)]
 }
-const cameraGroups:{name:string,keys:Landmark[]}[]=[
- {name:'Здание и двор',keys:['facade','gallery','rear','yard','tower','aerial']},
- {name:'У воды',keys:['pools','boulders','piers','passage','slip']},
- {name:'Дальние планы',keys:['headland','hillside','sea']}
-]
 const shots:Record<SiteView,{name:string,poster:string,notes:string}>={
  room:{name:'Зал',poster:hall,notes:'Осмотрите мастерскую. За остеклением виден институт у Тель-Шикмоны.'},
  bench:{name:'Верстак',poster:bench,notes:'Приблизьте наконечник и поверните вал, чтобы проследить движение стрелки.'},
  detail:{name:'Институт',poster:institute,notes:'Вид от окна. Колесо или кнопки масштаба приближают фасад.'},
- orbit:{name:'Обойти институт в 3D',poster:institute,notes:'Поверните вид вокруг здания. Двойной щелчок по фасаду приближает выбранную деталь.'}
+ orbit:{name:'Прогулка',poster:institute,notes:'Перетаскивайте изображение, чтобы осмотреться, и двигайтесь по площадке.'}
 }
 export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boolean){
  const locationKey=location.hash.split('/')[2] as SiteView
  let mode:SiteView=Object.hasOwn(shots,locationKey)?locationKey:'room',paused=reduced,rotating=false
  const hashParts=location.hash.split('/')
- let selected:Landmark=Object.hasOwn(viewpoints,hashParts[3])?hashParts[3] as Landmark:'facade'
- let lampOn=true,day=mode==='orbit'&&hashParts[4]==='day'
+ let selected:Landmark=Object.hasOwn(viewpoints,hashParts[3])?hashParts[3] as Landmark:'passage'
+ let lampOn=true,day=mode==='orbit'&&hashParts.includes('day'),observing=hashParts.includes('photo')||!['passage','yard','gallery'].includes(selected)
+ const resumeInitial=!hashParts[3]||performance.getEntriesByType('navigation').some(e=>(e as PerformanceNavigationTiming).type==='reload')&&!observing
  let app:Awaited<ReturnType<typeof import('./exterior').openSiteView>>=null
  host.innerHTML=`<article class="tide"><header class="tide-head"><div><small>Шикмона · Хайфа</small><h1>Приливная станция</h1></div></header>
  <section class="tide-scene harbor-stage"><img id="harbor-poster" src="${hall}" alt="Морская мастерская"><div id="harbor-live"></div>
  <nav class="tide-view" aria-label="Расположение камеры">${Object.entries(shots).map(([key,s])=>'<button data-view="'+key+'">'+s.name+'</button>').join('')}</nav>
  <span id="harbor-load" role="status">Готовим трёхмерную сцену…</span>
+ <div id="visitor-pad" hidden aria-label="Управление движением"><button data-move="w" aria-label="Вперёд">↑</button><button data-move="a" aria-label="Влево">←</button><button data-move="s" aria-label="Назад">↓</button><button data-move="d" aria-label="Вправо">→</button></div>
  <div class="harbor-zoom"><button id="harbor-plus" aria-label="Приблизить">+</button><button id="harbor-minus" aria-label="Отдалить">−</button><button id="harbor-home" aria-label="Вернуть исходный ракурс">↺</button></div></section>
  <nav id="harbor-bench-spots" aria-label="Детали стенда" hidden><button data-close="stand">Весь стенд</button><button data-close="dial">Циферблат</button><button data-close="tip">Точка касания</button></nav>
- <nav id="harbor-spots" aria-label="Детали института" hidden>${cameraGroups.map(g=>'<div class="harbor-spot-group"><small>'+g.name+'</small><div>'+g.keys.map(k=>'<button data-spot="'+k+'">'+viewpoints[k].title+'</button>').join('')+'</div></div>').join('')}</nav>
- <div id="harbor-path" hidden><label>Вдоль стены <input id="harbor-walk" type="range" min="0" max="100" value="49" aria-label="Положение на дорожке под корпусом"></label><button id="look-windows">К окнам</button><button id="look-sea">К проёму</button></div>
+ <section id="harbor-spots" hidden><div class="visitor-location"><small id="visitor-kind"></small><strong id="visitor-place"></strong></div><label class="visitor-picker">Места <select id="visitor-places" aria-label="Выбрать место"><optgroup label="Прогулка"><option value="walk:passage">Под корпусом</option><option value="walk:yard">У служебного двора</option><option value="walk:gallery">Подход с суши</option></optgroup><optgroup label="Наблюдение">${Object.entries(viewpoints).map(([k,p])=>'<option value="observe:'+k+'">'+p.title+'</option>').join('')}</optgroup></select></label><button id="visitor-return" hidden>Вернуться к прогулке</button><details id="visitor-help"><summary>Управление</summary><p>Мышь или свайп поворачивают взгляд. WASD или стрелки движения перемещают вас. Нажмите на доступную землю, чтобы пройти к ней. Стрелки клавиатуры поворачивают голову.</p><p>Наблюдение не меняет положение прогулки. Переход между местами может перенести вас в другую доступную часть модели.</p></details></section>
+ <div id="visitor-notice" role="status" hidden>Здесь нет проверенного прохода. Открыт исходный обзорный ракурс.</div>
  <div class="tide-toolbar"><button id="harbor-day" aria-pressed="false" hidden>Дневной свет</button><button id="harbor-waves"></button><button id="harbor-lamp" aria-pressed="true">Погасить лампу</button><button id="harbor-turn" hidden></button><button id="tide-fullscreen">Во весь экран</button>
  <label>Громкость <input type="range" id="tide-level" aria-label="Громкость окружения" min="0" max="100"></label></div>
  <p id="tide-description"></p><button id="harbor-compare" hidden>Сравнить с фотографией</button>
@@ -83,24 +80,26 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
   waves.setAttribute('aria-pressed',String(!paused));turn.setAttribute('aria-pressed',String(rotating))
  }
  function updateAddress(){
-  const tail=mode==='orbit'&&(selected!=='facade'||day)?'/'+selected+(day?'/day':''):''
+  const tail=mode==='orbit'?'/'+selected+(observing?'/photo':'')+(day?'/day':''):''
   history.replaceState(history.state,'',mode==='room'?'#/tide':'#/tide/'+mode+tail)
  }
  function describeSpot(){
   const note=get('tide-description'),point=shot(selected)
-  note.textContent=point.description
-  get('harbor-path').hidden=mode!=='orbit'||!app||selected!=='passage'
+  note.textContent=observing?point.description:'Вы находитесь в едином мире. Осматривайтесь на месте или двигайтесь по доступной поверхности.'
+  get('visitor-kind').textContent=observing?'Наблюдение':'Прогулка'
+  get('visitor-place').textContent=!observing&&selected==='gallery'?'Подход с суши':point.title
+  get<HTMLSelectElement>('visitor-places').value=(observing?'observe:':'walk:')+selected
+  get('visitor-return').hidden=!observing
+  get('visitor-pad').hidden=mode!=='orbit'||observing||!app
+  get('harbor-plus').hidden=mode==='orbit'&&!observing
+  get('harbor-minus').hidden=mode==='orbit'&&!observing
   get('harbor-compare').hidden=mode!=='orbit'||!app||!references[selected]
-  if(point.source){
-   const ref=document.createElement('a');ref.href=point.source;ref.textContent='Исходная фотография ↗';ref.target='_blank';ref.rel='noopener'
-   note.append(' ',ref)
-  }
-  mark('button[data-spot]','spot',selected)
+  if(observing&&point.source){const ref=document.createElement('a');ref.href=point.source;ref.textContent='Исходная фотография ↗';ref.target='_blank';ref.rel='noopener';note.append(' ',ref)}
  }
  function view(v:SiteView,keepCamera=false){
   mode=v;updateAddress();mark('[data-view]','view',v);poster.src=shots[v].poster
   get('tide-description').textContent=shots[v].notes
-  get('harbor-compare').hidden=true;get('harbor-path').hidden=true
+  get('harbor-compare').hidden=true;get('visitor-pad').hidden=true;get('harbor-plus').hidden=false;get('harbor-minus').hidden=false;get('visitor-notice').hidden=true
   get('harbor-day').hidden=v!=='orbit'||!app
   get('harbor-spots').hidden=v!=='orbit'||!app
   turn.hidden=v!=='bench'||!app
@@ -110,12 +109,14 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
   if(v!=='bench'){rotating=false;app?.shaft(false);labels()}
   if(!keepCamera)app?.switchTo(v,true,selected)
   if(v==='orbit'){describeSpot();get('harbor-day').setAttribute('aria-pressed',String(day));if(!keepCamera)app?.daylight(day)}
-  workshopSound(v==='orbit'?(selected==='passage'?'seaward-passage':day?'sunshore':'shore'):v==='bench'?'measurement':v==='room'?'room':'detail')
+  workshopSound(v==='orbit'?(!observing&&selected==='passage'?'seaward-passage':day?'sunshore':'shore'):v==='bench'?'measurement':v==='room'?'room':'detail')
  }
- host.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view as SiteView))
- host.querySelectorAll<HTMLButtonElement>('[data-spot]').forEach(b=>b.onclick=()=>{
-  selected=b.dataset.spot as Landmark;app?.focusAt(selected);describeSpot();updateAddress()
- })
+ host.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(b=>b.onclick=()=>{const next=b.dataset.view as SiteView;if(next!==mode)view(next)})
+ live.addEventListener('visitor-mode',e=>{const detail=(e as CustomEvent<{mode:'walk'|'observe',spot:Landmark}>).detail;selected=detail.spot;observing=detail.mode==='observe';if(mode==='orbit'){describeSpot();updateAddress()}},{signal})
+ live.addEventListener('visitor-unavailable',()=>{get('visitor-notice').hidden=false},{signal})
+ get<HTMLSelectElement>('visitor-places').onchange=e=>{const [kind,place]=(e.target as HTMLSelectElement).value.split(':');get('visitor-notice').hidden=true;if(kind==='walk')app?.walkTo(place as Landmark);else app?.observeAt(place as Landmark)}
+ get('visitor-return').onclick=()=>{get('visitor-notice').hidden=true;app?.resumeWalk()}
+ host.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(b=>{const direction=b.dataset.move!;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);app?.holdMove(direction,true)};for(const name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,()=>app?.holdMove(direction,false),{signal});b.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();app?.holdMove(direction,true)}};b.onkeyup=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();app?.holdMove(direction,false)}};b.onblur=()=>app?.holdMove(direction,false)})
  host.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(b=>b.onclick=()=>{
   const k=b.dataset.close as 'stand'|'dial'|'tip';app?.benchFocus(k);mark('[data-close]','close',k)
  })
@@ -139,15 +140,10 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  }
  comparison.addEventListener('click',e=>{if(e.target===comparison)comparison.close()})
  comparison.addEventListener('close',()=>get<HTMLImageElement>('comparison-render').removeAttribute('src'))
- const walk=get<HTMLInputElement>('harbor-walk')
- walk.oninput=()=>app?.walkPassage(walk.valueAsNumber)
- live.addEventListener('passage-position',e=>{walk.value=String((e as CustomEvent<number>).detail)},{signal})
- get('look-windows').onclick=()=>app?.passageStop(true)
- get('look-sea').onclick=()=>app?.passageStop(false)
  get('harbor-day').onclick=()=>{day=!day;app?.daylight(day);updateAddress();labels();get('harbor-day').setAttribute('aria-pressed',String(day))}
  get('harbor-lamp').onclick=()=>{lampOn=!lampOn;app?.lightBench(lampOn);get('harbor-lamp').setAttribute('aria-pressed',String(lampOn));get('harbor-lamp').textContent=lampOn?'Погасить лампу':'Зажечь лампу'}
  get('harbor-plus').onclick=()=>app?.zoom(.80);get('harbor-minus').onclick=()=>app?.zoom(1.25)
- get('harbor-home').onclick=()=>view(mode)
+ get('harbor-home').onclick=()=>{if(mode==='orbit'){if(observing)app?.observeAt(selected,false);else app?.walkTo(selected,false)}else view(mode)}
  waves.onclick=()=>{paused=!paused;app?.weather(!paused);labels()}
  turn.onclick=()=>{rotating=!rotating;app?.shaft(rotating);labels()}
  const range=get<HTMLInputElement>('tide-level');range.value=String(Math.round(roomVolume()*100));range.oninput=()=>setRoomVolume(Number(range.value)/100)
@@ -156,7 +152,7 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  labels();view(mode);document.title='Приливная станция · Метрология'
  try{
   const m=await import('./exterior')
-  if(!signal.aborted)app=await m.openSiteView(live,signal,reduced,t=>status.textContent=t,()=>({mode,spot:selected,day}))
+  if(!signal.aborted)app=await m.openSiteView(live,signal,reduced,t=>status.textContent=t,()=>({mode,spot:selected,day,resume:resumeInitial,observe:observing}))
   if(!signal.aborted&&app){poster.hidden=true;status.hidden=true;view(mode,live.dataset.mode===mode&&(!day||live.dataset.currentSpot===selected));app.weather(!paused)}
  }catch(e){
   if(!signal.aborted){console.warn('Marine 3D',e);live.hidden=true;status.textContent='Доступны статичные ракурсы. Для вращения требуется WebGL 2.';waves.hidden=true;host.querySelector<HTMLElement>('.harbor-zoom')!.hidden=true;host.querySelector<HTMLButtonElement>('[data-view=orbit]')!.disabled=true}
