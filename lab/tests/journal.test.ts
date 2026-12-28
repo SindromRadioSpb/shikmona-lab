@@ -57,7 +57,6 @@ it('replays only the guided answers, retaining credit, independent work, history
  const before=course.get(d)
  const other=course.get(d2)
  course.restartLesson(d)
- course.restartLesson(d2)
  const reopened=new Journal(vi.fn())
  expect(reopened.get(d)).toEqual({...before,snapshot:null,retry:{percent:0,summary:'Повторное прохождение'}})
  expect(reopened.get(d2)).toEqual(other)
@@ -66,6 +65,21 @@ it('replays only the guided answers, retaining credit, independent work, history
  reopened.save(d,'snapshot',{answer:2})
  reopened.update(d,35,'Resumed')
  expect(new Journal(vi.fn()).get(d)).toEqual({...before,snapshot:{answer:2},retry:{percent:35,summary:'Resumed'}})
+})
+it('starts a partial lesson at zero even before a first progress event',()=>{
+ environment()
+ const course=new Journal(vi.fn())
+ for(const percent of [0,22]){
+  course.save(d,'snapshot',{answer:2,chapter:2})
+  course.update(d,percent,'Draft')
+  course.log(d,{step:'Answer',detail:'2',outcome:'retry'})
+  const events=course.get(d).events
+  course.restartLesson(d)
+  const restored=new Journal(vi.fn()).get(d)
+  expect(restored).toMatchObject({percent:0,snapshot:null,events})
+  expect(restored.mastery).toBeUndefined()
+  expect(restored.retry).toBeUndefined()
+ }
 })
 it('migrates old completion, guided and sandbox snapshots, but never claims independent mastery',()=>{
  const {session}=environment()

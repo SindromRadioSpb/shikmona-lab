@@ -93,6 +93,30 @@ export async function checkPosition(page,base){
  await chapter(2)
  const partial=await journal()
  assert.equal(partial.percent,22)
+ const restart=page.getByRole('button',{name:'Пройти заново',exact:true})
+ await restart.waitFor()
+ page.once('dialog',dialog=>dialog.dismiss())
+ await restart.click()
+ await chapter(2)
+ assert.deepEqual(await journal(),partial)
+ // Test discarding the draft in a separate profile, then continue the
+ // original exercise to verify that its report can still be earned.
+ const retry=await page.context().browser().newPage({storageState:await page.context().storageState(),reducedMotion:'reduce'})
+ try{
+  await retry.goto(base.replace(/\/$/,'')+'/#/position/study')
+  const chapterField=retry.frameLocator('.position-frame').locator('#chapter')
+  await chapterField.locator('option:checked').waitFor({state:'attached'})
+  assert.equal(await chapterField.inputValue(),'2')
+  retry.once('dialog',dialog=>dialog.accept())
+  await retry.click('#lab-restart')
+  await retry.waitForFunction(()=>document.querySelector('iframe.position-frame')?.contentDocument?.querySelector('#chapter')?.value==='0')
+  await retry.reload()
+  await chapterField.locator('option:checked').waitFor({state:'attached'})
+  assert.equal(await chapterField.inputValue(),'0')
+  await retry.waitForFunction(()=>document.querySelector('.position-frame')?.contentDocument?.querySelector('#work')?.textContent.trim())
+  assert.equal((await journal(retry)).percent,0)
+  assert.deepEqual((await journal(retry)).events,partial.events)
+ }finally{await retry.close()}
  assert(partial.events.some(e=>e.outcome==='retry'))
  for(const [i,answer] of [1,1,0,2,1,1,0,2].entries()){
   if(i===3){
@@ -229,12 +253,12 @@ export async function checkPosition(page,base){
  await fresh.close()
  // The embedded course mirrors answers into sessionStorage on unload.
  await page.click('#lab-restart')
- await p.locator('#work').waitFor()
+ await p.locator('#chapter option:checked').waitFor({state:'attached'})
  await chapter(0)
  assert.equal((await journal()).percent,100)
  assert.deepEqual((await journal()).events,final.events)
  await page.reload()
- await p.locator('#work').waitFor()
+ await p.locator('#chapter option:checked').waitFor({state:'attached'})
  await chapter(0)
  assert.deepEqual((await journal()).events,final.events)
  assert.deepEqual(errors,[])

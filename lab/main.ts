@@ -61,7 +61,7 @@ function sourceLinks(d:LessonDefinition){
 function after(d:LessonDefinition){
  const n=catalog.indexOf(d),r=journal.get(d),to=catalog[n+1]
  const mastered=complete(d),guided=r.percent===100
- if(!checking)restart.hidden=!guided
+ if(!checking)restart.hidden=explore&&!guided
  all.hidden=false
  const badges='<b class="course-step">'+(checking?'Самостоятельная проверка':'Практикум')+' · <bdi dir="ltr">'+(n+1)+' / '+catalog.length+'</bdi></b>'
  const next=mastered?(to?'<a class="course-primary" href="'+recommendedPath(to)+'">Далее · '+to.title+' ›</a>':'<button class="course-primary" id="course-results">Итоговый отчёт ›</button>'):
@@ -368,8 +368,14 @@ initRoomSound(el('lab-audio') as HTMLButtonElement,el('lab-world') as HTMLButton
 menu.innerHTML=groups.map(({name,lessons})=>'<optgroup label="'+name+'">'+lessons.map(idFor).map(d=>'<option value="'+d.id+'">'+d.title+'</option>').join('')+'</optgroup>').join('')
 menu.onchange=()=>route(menu.value as LessonId,exploreFirst(idFor(menu.value as LessonId))||explore?'explore':'study')
 function restartLesson(){
- if(!active||checking||journal.get(active).percent!==100)return
+ if(!active||checking)return
  const def=active
+ const record=journal.get(def)
+ const attempt=record.retry??record
+ if(attempt.percent<100&&(attempt.percent>0||record.snapshot!=null)){
+  const prompt=lessonText('Начать занятие заново? Ответы текущей попытки будут очищены. Журнал и полученный зачёт сохранятся.')
+  if(!window.confirm(prompt))return
+ }
  closeActive()
  journal.restartLesson(def)
  history.replaceState(history.state,'',path(def))

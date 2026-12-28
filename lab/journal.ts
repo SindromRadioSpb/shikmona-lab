@@ -328,9 +328,10 @@ export class Journal{
   this.flush(d)
  }
  restartLesson(d:LessonDefinition){
-  if(!this.validEpoch()||this.get(d).percent!==100)return
+  if(!this.validEpoch())return
+  this.legacy(d)
   const row=this.own(d)
-  // A newer empty snapshot supersedes completed answers in earlier tabs
+  // A newer empty snapshot supersedes earlier answers in other tabs
   // and backups. The last pass, independent work and history stay intact.
   row.snapshot=this.stamp(null,d)
   row.guided=this.stamp({percent:0,summary:'Повторное прохождение'},d)
