@@ -425,6 +425,7 @@
  "Все восемь действий выполнены. В первом примере E =": "All eight steps have been completed. In the first example E =",
  "мм. Центр сечения на границе, но без условия параллельности одного сечения недостаточно.": "mm. The center of the section is on the boundary, but without the parallelism condition, one section is not enough.",
  "Повторное прохождение": "Repeat attempt",
+ "Начать занятие заново? Ответы текущей попытки будут очищены. Журнал и полученный зачёт сохранятся.": "Start over? Your answers for this attempt will be cleared. Your log and any credit earned will be kept.",
  "Пройти заново": "Start over",
  "Начать занятие с первого шага. Зачёт и журнал сохранятся.": "Restart the lesson from the first step. Your credit and learning log are saved.",
  "Восемь шагов выполнены. Посмотрите, где понадобилась подсказка.": "Eight steps completed. See where you needed a hint.",

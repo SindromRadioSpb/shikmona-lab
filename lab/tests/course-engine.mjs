@@ -126,6 +126,7 @@ try{
  await p.reload()
  await p.locator('[data-fu="do1"]:enabled').waitFor()
  assert(await p.locator('[data-fu="do0"]').isDisabled())
+ p.once('dialog',dialog=>dialog.accept())
  await restart.click()
  await p.locator('[data-fu="plan1"]').waitFor()
  await p.goto(url('intro/check','ru'))
