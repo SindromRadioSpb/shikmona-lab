@@ -327,6 +327,15 @@ export class Journal{
   s.events=uniqueEvents([...s.events,{...ev,stage,at:new Date().toISOString(),id:this.writer+'-'+(++this.seq)}])
   this.flush(d)
  }
+ restartLesson(d:LessonDefinition){
+  if(!this.validEpoch()||this.get(d).percent!==100)return
+  const row=this.own(d)
+  // A newer empty snapshot supersedes completed answers in earlier tabs
+  // and backups. The last pass, independent work and history stay intact.
+  row.snapshot=this.stamp(null,d)
+  row.guided=this.stamp({percent:0,summary:'Повторное прохождение'},d)
+  this.flush(d)
+ }
  update(d:LessonDefinition,n:number,summary:string){
   if(!Number.isFinite(n)||!text(summary)||!this.validEpoch())return
   this.legacy(d)

@@ -44,7 +44,7 @@ export async function checkPosition(page,base){
   return {...(ordered('passed')??ordered('guided'))?.value,events}
  })
  const mode=async free=>{
-  await page.waitForURL('**/#/position'+(free?'/explore':''))
+  await page.waitForURL('**/#/position'+(free?'/explore':'/study'))
   await page.waitForSelector((free?'#lab-explore':'#lab-study')+'[aria-pressed=true]')
   await p.waitForSelector(free?'#study:visible':'#work:visible')
   assert(await frame.locator('body').evaluate(el=>el.scrollWidth<=el.clientWidth))
@@ -115,6 +115,7 @@ export async function checkPosition(page,base){
    }
    await page.reload()
    await p.waitForSelector('#study:visible')
+   await p.waitForSelector('#slice[aria-pressed]')
    assert.equal(await p.getAttribute('#slice','aria-pressed'),'true')
    assert.equal(await p.inputValue('#zoom'),'100')
    for(const [j,value] of ['-0,130','0,114','0,085','0,030','3,323'].entries()){
@@ -212,7 +213,7 @@ export async function checkPosition(page,base){
  assert.equal(final.events.filter(e=>e.step.startsWith('Зачёт')&&e.outcome==='pass').length,8)
  assert(final.events.some(e=>e.step.startsWith('Зачёт')&&e.outcome==='retry'))
  await page.click('#lab-results')
- const record=page.locator('.lab-record').filter({has:page.locator('a[href="#/position/check"]')})
+ const record=page.locator('.lab-record').filter({has:page.locator('a[href="#/position/explore"]')})
  assert.match(await record.innerText(),/К самостоятельной проверке/)
  assert.match(await record.innerText(),/Практикум пройден/)
  await page.keyboard.press('Escape')
@@ -221,11 +222,21 @@ export async function checkPosition(page,base){
  await page.click('#lab-study');await mode(false);await chapter(6)
  assert.deepEqual((await journal()).events,final.events)
  const fresh=await page.context().newPage()
- await fresh.goto(base.replace(/\/$/,'')+'/#/position')
+ await fresh.goto(base.replace(/\/$/,'')+'/#/position/study')
  await fresh.frameLocator('.position-frame').locator('.showReport').waitFor()
  assert.equal(await fresh.frameLocator('.position-frame').locator('#chapter').inputValue(),'6')
  assert.deepEqual((await journal(fresh)).events,final.events)
  await fresh.close()
+ // The embedded course mirrors answers into sessionStorage on unload.
+ await page.click('#lab-restart')
+ await p.locator('#work').waitFor()
+ await chapter(0)
+ assert.equal((await journal()).percent,100)
+ assert.deepEqual((await journal()).events,final.events)
+ await page.reload()
+ await p.locator('#work').waitFor()
+ await chapter(0)
+ assert.deepEqual((await journal()).events,final.events)
  assert.deepEqual(errors,[])
  console.log('Position in laboratory OK',width,final.summary,final.events.length,'events')
 }

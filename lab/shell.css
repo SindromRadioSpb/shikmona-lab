@@ -195,6 +195,22 @@ button,summary,select{cursor:pointer}
 .station[data-block="7"]{align-self:start}
 
 /* Immersion is an optional presentation layer, never a measurement mode. */
+#lab-location #lab-restart{color:var(--accent);background:white;border:1px solid #a9c5bf;white-space:nowrap;font-weight:700}
+#lab-location #lab-restart:hover{background:#e0f0ec}
+@media(min-width:891px) and (max-width:1480px){
+ .in-lesson .lab-top:has(#lab-restart:not([hidden])){gap:6px;padding-inline:14px}
+ .in-lesson #lab-location:has(#lab-restart:not([hidden])){flex:1;min-width:0;gap:8px}
+ #lab-location:has(#lab-restart:not([hidden])) select{min-width:0;width:100%}
+ .in-lesson .lab-top:has(#lab-restart:not([hidden])) :is(button,#lab-home){white-space:nowrap;flex-shrink:0}
+ #lab-location:has(#lab-restart:not([hidden])) .lab-mode{flex-shrink:0}
+}
+@media(min-width:891px) and (max-width:1279px){
+ .in-lesson .lab-top:has(#lab-restart:not([hidden])) #lab-home span{display:none}
+ .in-lesson .lab-top:has(#lab-restart:not([hidden])) button{padding-inline:6px;font-size:12px}
+}
+@media(max-width:650px){
+ #lab-location .lab-mode:has(#lab-restart:not([hidden])) button{padding-inline:4px;font-size:12px}
+}
 .lab-top #lab-world{white-space:nowrap;border-color:#a9c5bf;color:#165a55;padding-inline:9px}
 .lab-top #lab-world[aria-pressed=true]{background:#e0f0ec;border-color:#86b4aa}
 .lab-top #lab-world[aria-pressed=false]{background:#f1f4f4;color:#526970;border-color:var(--line)}

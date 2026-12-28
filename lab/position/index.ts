@@ -72,7 +72,9 @@ export const mount:Mount=(root,ctx)=>{
   const value=ctx.mode==='study'?saved.positionState:saved.positionModels?.[modelId]
   const at=ctx.mode==='study'?time(saved.positionStateAt):time(saved.positionModelTimes?.[modelId])
   const draft=readSession()
-  if(draft&&draft.at>at){persistSession();return}
+  // A deliberate restart overrides the iframe's previous tab draft.
+  const restarted=ctx.mode==='study'&&ctx.saved===null
+  if(!restarted&&draft&&draft.at>at){persistSession();return}
   try{
    if(value){
     sessionStorage.setItem(storageKey,JSON.stringify(value))

@@ -15,6 +15,7 @@ const el=(id:string)=>document.getElementById(id)!
 const host=el('laboratory'), panel=el('lab-panel') as HTMLDialogElement
 const menu=el('lab-select') as HTMLSelectElement
 const all=el('lab-after')
+const restart=el('lab-restart') as HTMLButtonElement
 const motion=matchMedia('(prefers-reduced-motion: reduce)')
 const esc=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const journal=new Journal(s=>{el('lab-note').hidden=false;el('lab-note').innerText=s})
@@ -60,6 +61,7 @@ function sourceLinks(d:LessonDefinition){
 function after(d:LessonDefinition){
  const n=catalog.indexOf(d),r=journal.get(d),to=catalog[n+1]
  const mastered=complete(d),guided=r.percent===100
+ if(!checking)restart.hidden=!guided
  all.hidden=false
  const badges='<b class="course-step">'+(checking?'Самостоятельная проверка':'Практикум')+' · <bdi dir="ltr">'+(n+1)+' / '+catalog.length+'</bdi></b>'
  const next=mastered?(to?'<a class="course-primary" href="'+recommendedPath(to)+'">Далее · '+to.title+' ›</a>':'<button class="course-primary" id="course-results">Итоговый отчёт ›</button>'):
@@ -68,6 +70,7 @@ function after(d:LessonDefinition){
  const back='<a class="course-secondary" href="#/">К карте курса</a>'
  const desc=explore?'Свободный опыт. Учебный результат сохранён отдельно.':
    checking?mastered?'Самостоятельная проверка пройдена. '+esc(r.mastery?.summary??''):'Решите задачу на новом объекте.':
+   r.retry?'<b>Повторная попытка · '+r.retry.percent+'%</b> <bdi>'+esc(r.retry.summary)+'</bdi>':
    mastered&&!d.page?esc(r.summary):mastered?'<b>Урок освоен.</b> '+esc(r.mastery?.summary??r.summary):
    guided?'<b>Учебный опыт пройден.</b> '+esc(r.summary)+'<br>Проверьте навык без готового решения.':
    r.percent?'Выполняйте действия в текущем практикуме.':'Начните с условий задачи.'
@@ -136,6 +139,8 @@ let lastRoute:string|undefined
 async function open(){
  if(panel.open)panel.close()
  closeActive()
+ restart.hidden=true
+ restart.onclick=null
  const [,id,mode]=location.hash.split('/')
  const enteredFromCatalog=lastRoute===''||(lastRoute===undefined&&(performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined)?.type!=='reload')
  lastRoute=id||''
@@ -208,6 +213,12 @@ async function open(){
     host.replaceChildren(mountRoot)
     cleanup=transfer.mountTransfer(mountRoot,{
      id:def.id as OriginalLessonId,saved:structuredClone(record.transfer),signal,
+     mastered:!!record.mastery,
+     offerRestart:action=>{
+      if(signal.aborted)return
+      restart.hidden=!action
+      restart.onclick=action??null
+     },
      save:(value:unknown)=>{if(!signal.aborted)journal.save(def,'transfer',value)},
      log:(event:LabEvent)=>{if(!signal.aborted)journal.log(def,event,'independent')},
      complete:(summary:string)=>{if(!signal.aborted){journal.complete(def,summary);progress();after(def)}}
@@ -216,6 +227,7 @@ async function open(){
     return
    }
   }
+  restart.onclick=restartLesson
   const module=await def.load()
   if(signal.aborted)return
   host.replaceChildren(mountRoot)
@@ -355,6 +367,15 @@ function help(){
 initRoomSound(el('lab-audio') as HTMLButtonElement,el('lab-world') as HTMLButtonElement)
 menu.innerHTML=groups.map(({name,lessons})=>'<optgroup label="'+name+'">'+lessons.map(idFor).map(d=>'<option value="'+d.id+'">'+d.title+'</option>').join('')+'</optgroup>').join('')
 menu.onchange=()=>route(menu.value as LessonId,exploreFirst(idFor(menu.value as LessonId))||explore?'explore':'study')
+function restartLesson(){
+ if(!active||checking||journal.get(active).percent!==100)return
+ const def=active
+ closeActive()
+ journal.restartLesson(def)
+ history.replaceState(history.state,'',path(def))
+ void open()
+ el('lab-study').focus({preventScroll:true})
+}
 el('lab-study').onclick=()=>active&&route(active.id)
 el('lab-explore').onclick=()=>active&&route(active.id,'explore')
 el('lab-index').onclick=showPlan
