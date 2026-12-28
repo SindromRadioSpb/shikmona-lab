@@ -12,6 +12,8 @@ export interface TransferContext{
  save:(state:unknown)=>void
  log:(event:LabEvent)=>void
  complete:(summary:string)=>void
+ mastered?:boolean
+ offerRestart?:(restart?:()=>void)=>void
 }
 const t=lessonText
 function el<K extends keyof HTMLElementTagNameMap>(tag:K,content?:string,cls?:string):HTMLElementTagNameMap[K]{
@@ -93,8 +95,17 @@ export const mountTransfer=(root:HTMLElement,ctx:TransferContext):Dispose=>{
   if(active){h.tabIndex=-1;h.dataset.trActive='true'}
   return h
  }
+ function repeatScenario(variant:0|1){
+  if(!safe())return
+  const same=variant===s.variant
+  s=fresh(id,variant)
+  wrong.clear();wrongDecision=false;feedback='';feedbackStyle=''
+  log(same?'Пройти заново':ui.newVariant,t(ui.scenario)+' '+(variant+1),'info')
+  save();focusTarget='heading';render()
+ }
  function render(){
   if(!safe())return
+  ctx.offerRestart?.(s.stage===4?()=>repeatScenario(s.variant):undefined)
   const scenario=L.scenarios[s.variant],answer=solve(id,s.variant)
   article.replaceChildren()
   const head=el('header',undefined,'tr-head')
@@ -258,12 +269,7 @@ export const mountTransfer=(root:HTMLElement,ctx:TransferContext):Dispose=>{
      if(s.skipped.length)complete.append(button('Повторить этот вариант',()=>{
       s=fresh(id,s.variant);wrong.clear();wrongDecision=false;feedback='';feedbackStyle='';save();focusTarget='heading';render()
      }))
-     complete.append(button(ui.retry,()=>{
-      const variant=(1-s.variant) as 0|1
-      s=fresh(id,variant);wrong.clear();wrongDecision=false;feedback='';feedbackStyle=''
-      log(ui.newVariant,t(ui.scenario)+' '+(variant+1),'info')
-      save();focusTarget='heading';render()
-     },'tr-secondary'))
+     complete.append(button(ui.retry,()=>repeatScenario(s.variant===0?1:0),'tr-secondary'))
      workspace.append(complete)
     }
    }
@@ -290,7 +296,7 @@ export const mountTransfer=(root:HTMLElement,ctx:TransferContext):Dispose=>{
  if(s.stage===1&&s.recorded.length===L.scenarios[s.variant].rows.length){s.stage=2;save()}
  render()
  // An interrupted save between verification and shell completion can be recovered.
- if(s.stage===4&&!s.skipped.length)queueMicrotask(()=>{if(s.stage===4&&!s.skipped.length&&safe())ctx.complete(t(ui.summary)+' · '+t(ui.attempts)+' '+s.attempts+' · '+t(ui.hints)+' '+s.hints)})
+ if(!ctx.mastered&&s.stage===4&&!s.skipped.length)queueMicrotask(()=>{if(s.stage===4&&!s.skipped.length&&safe())ctx.complete(t(ui.summary)+' · '+t(ui.attempts)+' '+s.attempts+' · '+t(ui.hints)+' '+s.hints)})
  const dispose=()=>{if(article.parentElement===root)article.remove()}
  ctx.signal.addEventListener('abort',dispose,{once:true})
  return dispose
