@@ -32,11 +32,22 @@ export class RoomSound{
  private version=0
  private request?:AbortController
  private last?:{url:string,buffer:AudioBuffer}
+ constructor(private onStateChange:()=>void=()=>{}){}
+ resume(){
+  // Open the output inside the actual user gesture, before hash navigation
+  // and the asynchronous scene loader consume the activation.
+  try{
+   const ctx=this.context??=new AudioContext()
+   if(ctx.state!=='running')void ctx.resume().catch(this.onStateChange)
+  }catch{this.onStateChange()}
+ }
+ get playing(){return !!this.voice&&this.context?.state==='running'}
  async play(url:string,dropsUrl:string,level:number,view:string){
   this.stop()
   const token=this.version
   const ctx=this.context??=new AudioContext()
   if(!this.volume){
+   ctx.onstatechange=this.onStateChange
    this.volume=ctx.createGain();this.volume.gain.value=0
    this.tone=ctx.createBiquadFilter();this.tone.type='lowpass';this.tone.Q.value=.65
    this.pan=ctx.createStereoPanner()
@@ -53,7 +64,7 @@ export class RoomSound{
    this.windowGain=ctx.createGain();const windowPan=this.windowPan=ctx.createStereoPanner();windowPan.pan.value=.30
    this.windowGain.connect(windowPan);windowPan.connect(ctx.destination)
   }
-  await ctx.resume()
+  if(ctx.state!=='running')await ctx.resume()
   if(token!==this.version)return
   this.request=new AbortController()
   let decoded=this.last?.url===url?this.last.buffer:undefined
@@ -72,6 +83,11 @@ export class RoomSound{
   this.volume.gain.setValueAtTime(0,ctx.currentTime)
   this.set(level,view)
   voice.start()
+  // The surf is already audible. A missing window track must not
+  // invalidate it or leave the sound switch in the wrong state.
+  void this.playDrops(dropsUrl,ctx,token).catch(()=>{})
+ }
+ private async playDrops(dropsUrl:string,ctx:AudioContext,token:number){
   if(!this.drops){
    const result=await fetch(dropsUrl,{signal:this.request?.signal})
    if(!result.ok)return

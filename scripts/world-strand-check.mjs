@@ -11,7 +11,7 @@ const pose=page=>page.locator('#harbor-live').evaluate(e=>({
  position:e.dataset.visitorPosition,heading:e.dataset.visitorHeading
 }))
 const checkAddress=async(page,mode)=>{
- const suffix=(await page.getAttribute('#harbor-day','aria-pressed'))==='true'?'/day':''
+ const suffix=(await page.getAttribute('#harbor-day','aria-pressed'))==='true'?'/day':'/rain'
  assert.equal(new URL(page.url()).hash,'#/tide/orbit/strand/'+mode+suffix)
 }
 const snapshot=async(page,file)=>page.locator('#harbor-live canvas').first().screenshot({path:file,type:'jpeg',quality:93})
@@ -247,7 +247,7 @@ async function soundAndLesson(page,state){
  await world.click()
  await audible(page,false)
  assert.equal(await page.getAttribute('body','data-world'),'off')
- assert(await audio.isHidden())
+ assert.equal(await audio.getAttribute('aria-pressed'),'false')
  const lesson=new URL(page.url()).hash
  await page.evaluate(()=>{location.hash='#/tide/orbit'})
  await ready(page)
