@@ -39,7 +39,11 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  let mode:SiteView=Object.hasOwn(shots,locationKey)?locationKey:'room',paused=reduced,rotating=false
  const hashParts=location.hash.split('/')
  let selected:Landmark=Object.hasOwn(viewpoints,hashParts[3])?hashParts[3] as Landmark:'passage'
- let lampOn=true,day=mode==='orbit'&&hashParts.includes('day'),observing=hashParts.includes('photo')||!['passage','yard','gallery','lane','strand'].includes(selected)&&!(selected==='facade'&&hashParts.includes('walk'))||!!hashParts[3]&&selected!=='passage'&&!hashParts.includes('walk')
+ let day=true
+ try{day=localStorage.getItem('marine.daylight')!=='off'}catch{}
+ if(mode==='orbit'&&hashParts.includes('day'))day=true
+ if(mode==='orbit'&&hashParts.includes('rain'))day=false
+ let lampOn=true,observing=hashParts.includes('photo')||!['passage','yard','gallery','lane','strand'].includes(selected)&&!(selected==='facade'&&hashParts.includes('walk'))||!!hashParts[3]&&selected!=='passage'&&!hashParts.includes('walk')
  const resumeInitial=!hashParts[3]||performance.getEntriesByType('navigation').some(e=>(e as PerformanceNavigationTiming).type==='reload')&&!observing
  let app:Awaited<ReturnType<typeof import('./exterior').openSiteView>>=null
  host.innerHTML=`<article class="tide"><header class="tide-head"><div><small>Шикмона · Хайфа</small><h1>Приливная станция</h1></div><a id="visitor-lesson" hidden>Вернуться к занятию</a></header>
@@ -84,7 +88,7 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
   waves.setAttribute('aria-pressed',String(!paused));turn.setAttribute('aria-pressed',String(rotating))
  }
  function updateAddress(){
-  const tail=mode==='orbit'?'/'+selected+(observing?'/photo':'/walk')+(day?'/day':''):''
+  const tail=mode==='orbit'?'/'+selected+(observing?'/photo':'/walk')+(day?'/day':'/rain'):''
   history.replaceState(history.state,'',mode==='room'?'#/tide':'#/tide/'+mode+tail)
  }
  function describeSpot(){
@@ -144,7 +148,12 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  }
  comparison.addEventListener('click',e=>{if(e.target===comparison)comparison.close()})
  comparison.addEventListener('close',()=>get<HTMLImageElement>('comparison-render').removeAttribute('src'))
- get('harbor-day').onclick=()=>{day=!day;app?.daylight(day);updateAddress();labels();get('harbor-day').setAttribute('aria-pressed',String(day))}
+ get('harbor-day').onclick=()=>{
+  day=!day
+  try{localStorage.setItem('marine.daylight',day?'on':'off')}catch{}
+  app?.daylight(day);updateAddress();labels()
+  get('harbor-day').setAttribute('aria-pressed',String(day))
+ }
  get('harbor-lamp').onclick=()=>{lampOn=!lampOn;app?.lightBench(lampOn);get('harbor-lamp').setAttribute('aria-pressed',String(lampOn));get('harbor-lamp').textContent=lampOn?'Погасить лампу':'Зажечь лампу'}
  get('harbor-plus').onclick=()=>app?.zoom(.80);get('harbor-minus').onclick=()=>app?.zoom(1.25)
  get('harbor-home').onclick=()=>{if(mode==='orbit'){if(observing)app?.observeAt(selected,false);else app?.walkTo(selected,false)}else view(mode)}

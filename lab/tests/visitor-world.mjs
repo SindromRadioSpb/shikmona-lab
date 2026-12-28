@@ -51,7 +51,7 @@ try {
  await audio.click();await page.waitForFunction(()=>window.loops.size===0)
  await audio.click();await page.waitForFunction(()=>window.loops.size>=1)
  await world.click();await page.waitForFunction(()=>window.loops.size===0)
- assert.equal(await audio.isVisible(),false);console.log('world and sound toggles stopped loops')
+ assert.equal(await audio.getAttribute('aria-pressed'),'false');console.log('world and sound toggles stopped loops')
  await fr.locator('#chapter').selectOption('5');await fr.locator('#abc').fill('ABC');await fr.locator('#x').fill('40');await fr.locator('#y').fill('10');await fr.locator('#grade').click();await fr.locator('#x').waitFor();await fr.locator('#skipStep').click();await fr.locator('#e').waitFor();console.log('submitted first question, skipped second')
  const stateBefore=await page.evaluate(()=>({world:localStorage.getItem('marine.world'),saved:Object.fromEntries(Object.keys(localStorage).filter(k=>k.includes('position-lesson')||k.includes('.position@')).map(k=>[k,localStorage.getItem(k)]))}));assert.equal(stateBefore.world,'off')
  await page.evaluate(()=>{location.hash='#/tide/orbit/passage/day'});await live.locator('canvas').first().waitFor();await page.locator('#harbor-live[data-ready=true]').waitFor();assert.equal(await page.locator('#visitor-lesson').getAttribute('href'),'#/position/study')
