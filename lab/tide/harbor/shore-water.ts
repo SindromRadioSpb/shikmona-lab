@@ -175,6 +175,12 @@ export async function surf(){
    float crest=wave(seaP,time,slope)*density;
    runupWave=vec3(0.);
    if(seaP.x>0.&&seaP.x<18.&&seaP.y> -20.&&seaP.y<15.){
+    // The protected cove cannot sustain the full offshore wave height.
+    vec2 inlet=mat2(.145,-.98943,-.98943,-.145)*(seaP-vec2(11.9,2.65));
+    float shelterBay=smoothstep(-8.6,-4.8,inlet.x)*(1.-smoothstep(2.,4.6,inlet.x))*
+      smoothstep(1.2,4.4,inlet.y)*(1.-smoothstep(7.5,10.,inlet.y));
+    crest=mix(crest,.36*crest+.021*sin(.94*inlet.x+time*1.93),shelterBay);
+    slope*=1.-.55*shelterBay;
     runupWave=impactAt(seaP,time);
     crest+=runupWave.x*mix(1.08,.87,clearDay);
     // Spray can overshoot the path but the free surface cannot
@@ -196,7 +202,10 @@ export async function surf(){
   vec2 blockUV=(p+vec2(72.,32.))/vec2(102.4,64.);
   vec2 block=texture2D(apronMask,blockUV).rg*validUV(blockUV);
   float blockDepth=dz-(block.r*1.5-.55);
-  float closeRock=block.g*(1.-smoothstep(.04,.56,blockDepth));
+  vec2 quay=mat2(.145,-.98943,-.98943,-.145)*(p-vec2(11.9,2.65));
+  float northBed=block.g*smoothstep(-6.7,-6.1,quay.x)*(1.-smoothstep(3.13,3.33,quay.x))
+   *smoothstep(1.28,1.82,quay.y)*(1.-smoothstep(7.63,7.84,quay.y));
+  float closeRock=block.g*(1.-smoothstep(.04,.56,blockDepth))*(1.-.85*northBed);
   vec2 depthUV=seaDepthUV(p);
   float terrain=texture2D(terrainDepth,depthUV).r*5.*tidalConfidence(depthUV)-3.5;
   vec2 washUV=beachUV(p);
@@ -206,6 +215,8 @@ export async function surf(){
   // The fine channel only encodes elevations around the surface.
   float shoreInside=surveyed*(1.-smoothstep(.37,.92,abs(terrain)));
   terrain=mix(terrain,detailBed.x*1.8-.6,shoreInside);
+  // Keep the exposed beach swash independent of the bank below the
+  // building. The protected shoal has its own thin-film response.
   float landDepth=dz-terrain;
   // The photographed southern reef apron continues seaward beyond the land DEM.
   // Use its optical extent to grade sky reflection into the observed shallow bed.
@@ -514,6 +525,13 @@ export async function surf(){
   float thin=smoothstep(.003,film,optical);
   thin+=foam*.57*(1.-thin)*smoothstep(.0,.057,optical);
   float coverage=mix(1.,thin,shoreInside*(1.-localConfidence));
+  float submerged=smoothstep(.002,.48,max(.0,blockDepth+edgeNoise)/max(.61,eyeDirection.y));
+  float bedLip=(1.-smoothstep(.018,.123,abs(blockDepth-.044+edgeNoise)))*(.28+.72*broken);
+  foam=mix(foam,foam*.17+.49*bedLip*laceEdge+.16*runupWave.y,northBed);
+  vec3 bayFilm=mix(vec3(.016,.049,.061),reflected*.42,.115+.74*reflection);
+  waterTone=mix(waterTone,bayFilm*(1.-.32*nearPile),northBed);
+  float skylight=clamp(.085+.76*reflection+.91*foam,.0,1.);
+  coverage=mix(coverage,mix(skylight,1.,submerged),northBed);
   // Light the bubbles as a rough diffuse layer at the actual wave
   // normal. A shadow across the inlet also cuts the solar contribution.
   float diffuseFoam=max(.0,dot(surfaceNormal,sunDirection));

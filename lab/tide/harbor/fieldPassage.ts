@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {southService} from './southService'
 import {marineApron,talus} from './marineApron'
+import {northShoal} from './marineSeaBank'
 import poreUrl from './tidal-grain.webp'
 import returnUrl from './tidal-concrete.glb?url'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -79,7 +80,8 @@ export function removeCircularFoundation(model:T.Object3D){
  })
 }
 
-export const passageRubble=(floor:Parameters<typeof talus>[1],maps:Parameters<typeof talus>[2])=>talus(pos,floor,maps)
+export const passageRubble=(floor:Parameters<typeof talus>[1],maps:Parameters<typeof northShoal>[1])=>
+ talus(pos,floor,maps).add(northShoal(pos,maps))
 export async function fieldPassage(){
  const loader=new T.TextureLoader()
  const [relief,[front,side,ceiling,tread,concrete,normal,pier,gravel,abrasion,oxidation,weather,pores]]=await Promise.all([
@@ -526,27 +528,10 @@ export async function fieldPassage(){
  // Pipe clips and short pendant connectors visible beside the pier.
  pipe([[1.45,3.17,7.28],[1.46,3.51,7.27],[1.62,3.56,7.24],[3.46,3.56,7.24],[3.83,3.56,7.05],[3.91,3.54,6.54],[3.91,3.54,2.51],[3.83,3.58,2.19],[3.69,3.60,2.13]],.048,aluminium)
  for(const t of [2.74,4.51,6.31])box(3.91,3.61,t,.127,.23,.044,steel)
- // A wet apron and scattered limestone fragments terminate the walk at
- // the return. Keep the submerged apron below the 16 cm walking threshold.
- let seed=152
+ // Start at the original spall sequence after moving the shoal to
+ // passageRubble, where the water's depth map is also available.
+ let seed=-1813510952
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
- // The hard corners of the keep-out zone are independent from the soft
- // boundary of the eroded shoal below the visitor.
- const bank=new T.PlaneGeometry(8.9,6.19,39,25).rotateX(-Math.PI/2)
- const bankPos=bank.getAttribute('position'),bankUV=bank.getAttribute('uv')
- for(let i=0;i<bankPos.count;i++){
-  const s=bankPos.getX(i)-1.33,t=4.85-bankPos.getZ(i)
-  const d=Math.min((s+5.79)*.93,t-1.82+.19*Math.sin(2.17*s))
-  const h=.107-.24*(1.-T.MathUtils.smoothstep(d,0,2.23))+.092*(random()-.50)
-  bankPos.setXYZ(i,...pos(s,h,t).toArray());bankUV.setXY(i,s*1.42+t*.27,t*1.42-s*.27)
- }
- bank.computeVertexNormals();store(ballast,bank)
- for(let k=0;k<204;k++){
-  const s=-5.50+random()*8.36,t=2.14+5.45*random(),r=.019+.25*Math.pow(random(),3)
-  const h=Math.min(.111,.09*(t-3),.12*(s+5.11))
-  const stone=new T.IcosahedronGeometry(r,0).scale(1,.51,.73).rotateY(random()*6.28)
-  store(k%6?ballast:form,stone.translate(...pos(s,h-r*.30,t).toArray()))
- }
  // Exposed patch repairs and chipped arrises. Broken edges follow the
  // photographed plinth. Geometry stays in the footprint of the wall itself.
  function spall(s:number,y:number,t:number,r:number,h:number,alongWall:boolean,m:T.Material){
