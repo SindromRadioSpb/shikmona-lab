@@ -21,6 +21,7 @@ class Bark {
   this.colors.push(light*tint.r,light*tint.g,light*tint.b)
   return index
  }
+ triangle(a:number,b:number,c:number){this.faces.push(a,b,c)}
  quad(a:number,b:number,c:number,d:number){this.faces.push(a,b,c,a,c,d)}
  mesh(material:T.MeshStandardMaterial){
   const geometry=new T.BufferGeometry()
@@ -65,7 +66,7 @@ export async function yardPalms(ground:(x:number,z:number)=>number,wind:{value:n
    float crease=1.-smoothstep(.015,.094,seam);
    vec3 dust=texture2D(map,barkUV*vec2(7.02,1.7)).rgb;
    diffuseColor.rgb*=clamp(.69+1.41*dust.g-.41*crease,.31,1.66);
-   diffuseColor.rgb*=vec3(1.12,1.21,1.38);`)
+   diffuseColor.rgb*=vec3(1.18,1.19,1.22);`)
  }
  const scars=new T.MeshStandardMaterial({name:'Palm fibre',map:fibre,bumpMap:fibre,bumpScale:.021,roughness:.93,side:T.DoubleSide,vertexColors:true})
  scars.onBeforeCompile=s=>{
@@ -73,7 +74,8 @@ export async function yardPalms(ground:(x:number,z:number)=>number,wind:{value:n
   s.fragmentShader='uniform sampler2D scaleTexture;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
    vec3 grain=texture2D(scaleTexture,vMapUv*vec2(2.7,1.3)).rgb;
    float crosscut=texture2D(scaleTexture,vMapUv*vec2(4.9,.72)).g;
-   diffuseColor.rgb*=clamp(.42+grain*1.57+crosscut*1.17,.59,1.47);`)
+   float fibres=texture2D(scaleTexture,vMapUv*vec2(2.1,.58)).r;
+   diffuseColor.rgb*=clamp(.36+grain*1.31+crosscut*.94+fibres*.82,.44,1.47);`)
  }
  const group=new T.Group();group.name='Courtyard feather palms'
  const trunks=new Bark(),boots=new Bark()
@@ -137,22 +139,31 @@ export async function yardPalms(ground:(x:number,z:number)=>number,wind:{value:n
      if(rand()<.113)continue
      const a=phase+2*halfAngle*i+.039*(rand()-.5)
      const f=(j+rand()*.13)/layers
-     const width=halfAngle*(.95+rand()*.28)
-     const depth=(.008+.016*rand())*(.65+f*.89)
+     const width=halfAngle*(1.11+rand()*.31)
+     const depth=(.009+.015*rand())*(.81+f*.74)
      const u=rand(),v=rand(),tilt=(rand()-.5)*.23
-     const colour=new T.Color(3.26,2.79,2.27).multiplyScalar(.61+.77*rand())
+     const colour=new T.Color(2.78,2.71,2.47).multiplyScalar(.71+.52*rand())
      for(const [row,t,extent,rad,shade] of [
-      [0,-.82,.19,-.012,.49],[1,-.13,.89,depth*.55,.75],
-      [2,.17,.98,depth,1.07],[3,.31,.81,depth*.58,1.41],[4,.53,.56,-.01,.73]
+      [0,-.82,.19,-.012,.49],[1,-.24,.95,depth*.74,.73],
+      [2,.17,.98,depth,1.07],[3,.38,.89,depth*.71,1.46],[4,.53,.56,-.01,.73]
      ]){
       for(let k=-2;k<=2;k++){
        const cross=k*.5
        const high=f+(t+tilt*cross-.066*cross*cross+.161*rand())/layers
        const peak=rad-.011*cross*cross+.009*(rand()-.5)
        const n=boots.add(surface(high,a+cross*extent*width,peak),
-        u+cross*extent*.165,v+t*.17,shade*(.91+.21*rand()),colour)
+        u+cross*extent*.159+t*.07,v+t*.17-cross*.038,shade*(.91+.21*rand()),colour)
        if(row&&k> -2)boots.quad(n-6,n-5,n,n-1)
       }
+     }
+     // Short, uneven bundles of fibres left at the sheared lip.
+     const strands=1+Math.floor(rand()*6)
+     for(let k=0;k<strands;k++){
+      const at=a+width*(rand()-.5)*1.27
+      const n=boots.add(surface(f+.08/layers,at,depth*.64),u,v,.71,colour)
+      boots.add(surface(f+.06/layers,at+.015+.021*rand(),depth*.74),u+.01,v,.67,colour)
+      boots.add(surface(f+(.32+.40*rand())/layers,at+.09*rand()-.045,depth+.022*rand()),u,v+.07,1.27,colour)
+      boots.triangle(n,n+1,n+2)
      }
     }
    }
