@@ -32,13 +32,16 @@ export async function fieldProjection(){
         vec4 observed=texture2D(fieldReference,obsUv);
         float divergence=length(normalize(fieldWorld-cameraPosition)-normalize(ob));
         float cropEdge=smoothstep(0.,.12,min(obsUv.x,1.-obsUv.x))*smoothstep(0.,.06,min(obsUv.y,1.-obsUv.y));
-        float weight=cropEdge*(1.-smoothstep(.028,.18,divergence))*smoothstep(175.,350.,along)*observed.a;
+        // A distant camera looking parallel to the reference ray can still
+        // be many city blocks away. Restrict registration in space as well.
+        float originMask=1.-smoothstep(3.,45.,distance(cameraPosition,vec3(81.,2.,-119.)));
+        float weight=originMask*cropEdge*(1.-smoothstep(.018,.081,divergence))*smoothstep(175.,350.,along)*observed.a;
         float wet=0.;
         #ifdef FOG_EXP2
          wet=smoothstep(.00045,.00091,fogDensity);
         #endif
         vec3 color=observed.rgb*mix(.80,.66,wet)+vec3(.008,.010,.010);
-        outgoingLight=mix(outgoingLight,color,weight*.88);
+        outgoingLight=mix(outgoingLight,color,weight*.64);
        }
       }
       #include <opaque_fragment>`)

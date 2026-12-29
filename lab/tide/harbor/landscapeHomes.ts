@@ -1,11 +1,12 @@
 import * as T from 'three'
 import type {RidgeContact} from './ridgeContact'
+import {residentialFinish} from './distantFacades'
 import mapped from './landscapeCity.json'
 
 type Footprint = [number, number, number[][]]
 type Layer = {vertices:number[],colors:number[],uv:number[],styles:number[]}
 const layer = ():Layer => ({vertices:[],colors:[],uv:[],styles:[]})
-const plaster = [0xb4a58c,0xd1c8b7,0xaaa89a,0xc1a789,0xd4d2ca,0x9b9f9a,0xc4b493,0xb09b91,0xc2bfb4]
+const plaster = [0xbbaa96,0xd9d0bd,0xacae9e,0xc6b39d,0xd9d4c7,0xa4a7a3,0xc5b699,0xb8a691,0xcac5b8,0xe0dbc7,0xaaa698,0xb6b3b0]
 const roofs = [0x8f8c80,0x94938c,0xb2aa94,0x8a887f]
 const point = new T.Color()
 
@@ -26,51 +27,8 @@ function mesh(data:Layer,walls:boolean){
     diffuseColor.rgb*=.87+.16*grime-.07*(1.-smoothstep(.014,.041+fwidth(run),min(run,1.-run)));`)
   }
  }
- if(walls){
-  material.onBeforeCompile=s=>{
-   s.vertexShader='attribute float bldStyle;varying float variant;varying vec2 face;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nface=uv;variant=bldStyle;')
-   s.fragmentShader=`varying float variant;varying vec2 face;
-    float h(vec2 a){
-     vec3 p=fract(a.xyx*vec3(.1031,.1099,.13787));
-     p+=dot(p,p.yzx+27.17);
-     return fract((p.x+p.y)*p.z);
-    }
-    float frame(vec2 p,vec2 b,vec2 width){vec2 alpha=1.-smoothstep(b-width,b+width,abs(p));return alpha.x*alpha.y;}
-    \n`+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-    // Quantise before hashing. Varying interpolation on a distant face
-    // used to change the shutter pattern from pixel to pixel on ANGLE.
-    float unit=floor(variant*863.+.5);
-    vec2 cell=floor(face),p=fract(face)-.5;
-    vec2 width=clamp(fwidth(face)*.55,vec2(.013),vec2(.36));
-    float block=h(vec2(unit,38.));
-    float stack=h(vec2(cell.x,unit));
-    float seed=h(cell+unit);
-    float slab=step(.61,block);
-    float gallery=step(.54,stack)*step(.20,block);
-    float blank=step(.82,stack)*(1.-slab);
-    float aperture=mix(.211+.092*block,.441,gallery);
-    float vertical=mix(.28,.33,slab);
-    vec2 size=vec2(aperture,vertical);
-    float reveal=frame(p,size,width)*(1.-blank);
-    float glass=frame(p-vec2(.015,-.018),size-.033,width)*(1.-blank);
-    vec3 plaster=diffuseColor.rgb;
-    vec3 pane=mix(vec3(.038,.05,.056),vec3(.134,.153,.158),seed);
-    float shutter=1.-smoothstep(.49-width.y,.5+width.y,.5-p.y+1.38*(seed-.62));
-    pane=mix(pane,plaster*vec3(.97,.99,1.04),shutter*.85);
-    float handrail=frame(p-vec2(.0,-.216),vec2(.46,.063),width)*gallery;
-    float mullion=frame(p,vec2(.017,.28),width)*glass;
-    float edge=frame(p-vec2(.0,.399),vec2(.51,.035),width);
-    float lintel=1.-smoothstep(.24,.37,abs(p.y-.37));
-    vec3 cladding=mix(plaster,plaster*.34,reveal);
-    cladding=mix(cladding,pane,glass);
-    cladding=mix(cladding,plaster*.84,mullion);
-    cladding*=1.-.24*lintel*gallery-.35*edge*(.37+.63*slab);
-    cladding=mix(cladding,plaster*.93,handrail);
-    float fade=smoothstep(.26,.60,length(fwidth(face)));
-    diffuseColor.rgb=mix(cladding,plaster*(.72+.064*blank),fade);
-    `)
-  }
- }
+ if(walls)residentialFinish(material)
+ else material.name='distant · roof felt'
  return new T.Mesh(geometry,material)
 }
 
@@ -78,6 +36,7 @@ function mesh(data:Layer,walls:boolean){
 export function neighborhoods(heightAt:(x:number,z:number)=>number,shade:RidgeContact){
  const wall=layer(),roof=layer(),balconies:T.Matrix4[]=[],roofPlant:T.Matrix4[]=[],parapets:T.Matrix4[]=[]
  const spines:T.Matrix4[]=[],overhangs:T.Matrix4[]=[],backs:T.Matrix4[]=[]
+ const roofRails:T.Matrix4[]=[],brackets:T.Matrix4[]=[],services:T.Matrix4[]=[],slats:T.Matrix4[]=[]
  const collectors:T.Matrix4[]=[],tanks:T.Matrix4[]=[],stands:T.Matrix4[]=[],ac:T.Matrix4[]=[],grilles:T.Matrix4[]=[]
  const position=new T.Vector3(),scale=new T.Vector3(),rotation=new T.Quaternion(),up=new T.Vector3(0,1,0)
  function box(list:T.Matrix4[],x:number,y:number,z:number,w:number,h:number,d:number,a=0){
@@ -94,7 +53,8 @@ export function neighborhoods(heightAt:(x:number,z:number)=>number,shade:RidgeCo
   const base=Math.min(...ground)-2.1
   const mass=Math.sqrt(Math.abs(T.ShapeUtils.area(points.map(([x,z])=>new T.Vector2(x,z)))))
   shade.plant(cx,cz,mass*.96,mass*.91,.82)
-  const top=[...ground].sort((a,b)=>a-b)[Math.floor(ground.length*.5)]+height
+  const median=[...ground].sort((a,b)=>a-b)[Math.floor(ground.length*.5)]
+  const top=Math.max(median+height,Math.max(...ground)+height*.57)
   const contour=points.map(p=>new T.Vector2(p[0],p[1]))
   const ccw=T.ShapeUtils.area(contour)>0
   point.setHex(roofs[seed%roofs.length]);if(distance<850)point.lerp(new T.Color(0xd4d2c7),.39)
@@ -113,47 +73,93 @@ export function neighborhoods(heightAt:(x:number,z:number)=>number,shade:RidgeCo
    for(const [t,high] of [[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]]){
     const yy=high?top:base
     // Floor positions follow the roof downwards, also on stepped terrain.
-    vert(wall,x+t*dx,yy,z+t*dz,t*bays,(yy-top)/floor,variant,high?1:.76)
+    vert(wall,x+t*dx,yy,z+t*dz,t*bays,(yy-top)/floor,variant,high?1:.58)
    }
    if(distance<1250&&length>7){
     const j=Math.floor(length/5)
     for(let k=0;k<j;k++)shade.plant(x+dx*(k+.5)/j,z+dz*(k+.5)/j,6,5,.49)
    }
-   if(distance<960&&length>13&&height>7&&((i+seed)%3!==0)){
+   if((distance<1070||height>=29)&&length>13&&height>7&&((i+seed)%3!==0)){
     const t=.33+.12*(seed%4),u=x+t*dx,v=z+t*dz
     const w=2.04+(seed%7)*.28
     box(spines,u+nx*.55,(base+top)*.5+.60,v+nz*.55,w,top-base+1.2,1.55,angle)
     box(backs,u+nx*1.344,(base+top)*.5+.44,v+nz*1.344,.49,top-base,.093,angle)
     box(overhangs,u+nx*.55,top+1.213,v+nz*.55,w+.14,.14,1.76,angle)
+    for(let row=0;distance<740&&row<height/floor;row++){
+     box(slats,u+nx*1.416,top-row*floor-.46,v+nz*1.416,.61,.67,.09,angle)
+    }
    }
    if(distance<1200&&length>2.5){
     box(parapets,(x+xx)*.5,top+.17,(z+zz)*.5,length,.34,.18,angle)
    }
-   if(distance<1020&&length>9&&height>=8&&((i+seed)%4===0||distance<590&&i%2===0)){
+   if(distance<720&&length>12&&height>=6){
+    // Individual awnings and vertical AC risers above the road in 085.
+    const end=(seed+i)%2?.87:.14
+    const x0=x+end*dx,z0=z+end*dz
+    box(brackets,x0+.27*nx,top-.5*height,z0+.27*nz,.077,height,.076,angle)
+    for(let row=0;row<height/floor-1;row++){
+     const level=top-(row+1)*floor
+     if((i+row+seed)%4!==1){
+      box(ac,x0+.23*nx,level+.78,z0+.23*nz,.91,.53,.50,angle)
+      box(grilles,x0+.49*nx,level+.79,z0+.49*nz,.64,.37,.03,angle)
+     }
+    }
+   }
+   if(distance<1190&&length>9&&height>=8&&((i+seed)%4===0||distance<720&&length>15)){
     const rows=Math.min(10,Math.floor(height/floor)-1)
     for(let f=0;f<rows;f++){
      const yy=top-(f+1)*floor+.05
      for(let b=0;b<bays;b+=3){
-      const t=(b+.55)/bays,w=Math.min(length/bays*1.36,4.6),bx=x+t*dx,bz=z+t*dz
+      const t=(b+.66)/bays,w=Math.min(length/bays*1.18,4.55),bx=x+t*dx,bz=z+t*dz
       box(balconies,bx+.52*nx,yy,bz+.52*nz,w,.24,1.17,angle)
-      box(balconies,bx+1.04*nx,yy+.46,bz+1.04*nz,w,.68,.13,angle)
+      box(balconies,bx+1.04*nx,yy+.38,bz+1.04*nz,w,.51,.13,angle)
+      if(distance<750){
+       box(roofRails,bx+1.055*nx,yy+.91,bz+1.055*nz,w,.096,.089,angle)
+       const side=(i%2?1:-1)*w*.47
+       box(balconies,bx+.54*nx+side*dx/length,yy+1.37,bz+.54*nz+side*dz/length,.14,2.74,1.14,angle)
+      }
       if((b+seed)%3===1||f===0)box(overhangs,bx+.58*nx,yy+2.73,bz+.58*nz,w,.14,1.39,angle)
-      if(distance<720)box(backs,bx+.067*nx,yy+1.55,bz+.067*nz,w*.81,1.83,.09,angle)
+      if(distance<790){
+       box(backs,bx+.067*nx,yy+1.55,bz+.067*nz,w*.81,1.83,.09,angle)
+       if((f+seed+b)%5===2)box(slats,bx+.17*nx,yy+1.96,bz+.17*nz,w*.74,1.12,.09,angle)
+      }
      }
     }
    }
   }
   // Pale tanks and darker inclined collectors distinguish neighbouring flat roofs in the distant 085 view.
   // Use interior triangles of each mapped footprint, so the fittings follow the existing buildings.
-  if(distance<850&&height>=6.1&&triangles.length){
+  if(distance<1110&&height>=6.1&&triangles.length){
    const candidates=triangles.map(tri=>{
     const [a,b,c]=tri.map(k=>contour[k])
     const x=(a.x+b.x+c.x)/3,z=(a.y+b.y+c.y)/3
     const area=Math.abs((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))*.5
     return {x,z,area,clear:.667*area/Math.max(a.distanceTo(b),b.distanceTo(c),c.distanceTo(a))}
    }).filter(p=>p.clear>1.15&&p.area>8).sort((a,b)=>b.area-a.area)
-   for(let j=0;j<Math.min(6,candidates.length);j++){
+   // Long narrow 3-5 storey blocks carry more than one pair of tanks.
+   // Infill along the interior of an edge only when all four clearances
+   // remain on the roof polygon.
+   if(points.length===4&&distance<880){
+    const [a,b,c,d]=contour
+    const wide=a.distanceTo(b)>a.distanceTo(d)
+    const [p,q,r,s]=wide?[a,b,c,d]:[a,d,c,b]
+    const span=p.distanceTo(q),width=p.distanceTo(s)
+    if(span>16&&width>7){
+     const count=Math.min(9,Math.floor(span/5.2))
+     for(let k=0;k<count;k++){
+      const u=(k+.5)/count,t=.38+(k%2)*.22
+      const start=p.clone().lerp(q,u),end=s.clone().lerp(r,u)
+      const sample=start.lerp(end,t)
+      if(candidates.every(v=>Math.hypot(v.x-sample.x,v.z-sample.y)>2.74))
+       candidates.push({x:sample.x,z:sample.y,area:3,clear:1.2})
+     }
+    }
+   }
+   for(let j=0;j<Math.min(distance<710?10:5,candidates.length);j++){
     const {x,z}=candidates[j],a=(seed%9-4)*.081
+    if(distance<760){
+     box(services,x,top+.075,z,2.33,.07,2.59,a)
+    }
     if((seed+j)%4===0){
      box(ac,x,top+.42,z,1.52,.80,.94,a)
      box(grilles,x,top+.45,z+.475,1.19,.53,.04,a)
@@ -179,13 +185,19 @@ export function neighborhoods(heightAt:(x:number,z:number)=>number,shade:RidgeCo
     box(roofPlant,x,top+lift*.5,z,extent,lift,extent*.78,a)
     box(overhangs,x,top+lift+.034,z,extent+.27,.11,extent*.78+.19,a)
     if(height>16&&seed%3===1)box(roofPlant,x+extent*.2,top+lift+1.,z,.095,2.05,.095)
+    if(distance<770){
+     box(backs,x+.395*extent*Math.sin(a),top+lift*.47,z+.395*extent*Math.cos(a),extent*.57,lift*.61,.095,-a)
+     box(roofRails,x,top+lift+1.1,z,.071,2.21,.074)
+     box(roofRails,x,top+lift+1.97,z,1.4,.04,.05)
+    }
    }
   }
  }
  const group=new T.Group();group.add(mesh(wall,true),mesh(roof,false))
- for(const [matrices,color] of [[spines,0xaea598],[overhangs,0xe3dfce],[backs,0x384048],[balconies,0xc4bcb1],[parapets,0xb4b2a9],[roofPlant,0xa6a49b],[collectors,0x3e555f],[stands,0x797f7c],[ac,0xc7c8bd],[grilles,0x6e797b]] as [T.Matrix4[],number][]){
+ for(const [matrices,color] of [[roofRails,0x90928b],[brackets,0x968577],[services,0x615f58],[slats,0xc9c6bb],[spines,0xaea598],[overhangs,0xe3dfce],[backs,0x384048],[balconies,0xc4bcb1],[parapets,0xb4b2a9],[roofPlant,0xa6a49b],[collectors,0x3e555f],[stands,0x797f7c],[ac,0xc7c8bd],[grilles,0x6e797b]] as [T.Matrix4[],number][]){
   if(!matrices.length)continue
   const unit=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({color,roughness:.88,envMapIntensity:.48}),matrices.length)
+  unit.name='distant · residential details'
   matrices.forEach((m,i)=>unit.setMatrixAt(i,m));group.add(unit)
  }
  if(tanks.length){
