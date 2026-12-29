@@ -73,6 +73,11 @@ export function residentialFinish(material:T.MeshStandardMaterial){
    wall=mix(wall,facade*1.12,ac);
    float grille=recess(p-vec2(.26,-.31),vec2(.074,.051),blur)*ac;
    wall*=1.-.67*grille;
+   float weather=clamp(.76+grime*.13+.19*tenant,.74,1.05);
+   float joint=1.-smoothstep(.012,.028+blur.y,abs(p.y+.439));
+   float seep=1.-smoothstep(.01,.081+blur.x,abs(abs(p.x)-opening.x));
+   wall*=1.-.18*joint*dimension-.11*seep*step(.19,-p.y)*dimension;
+   wall*=mix(vec3(1.),localDust*weather,.68);
    float parapet=(.02+.11*balcony)*(1.-smoothstep(.03,.38,-face.y));
    wall*=1.-parapet;
    // Sun and sky colour are supplied by the same lighting as the campus.

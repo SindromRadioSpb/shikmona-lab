@@ -120,21 +120,31 @@ def palm():
     head=Vector((-.046,-.01,.79))
     group.limb(-u*.052,head,.018,.014,(.23,.18,.114),6)
     group.lobe(head-u*.014,.044,.056,(.127,.084,.032),1.1,3)
-    for j in range(23):
-        a=j*2.39996+.29*rnd()
-        age=j/23
+    for j in range(28):
+        a=j*2.39996+.39*rnd()
+        age=j/28
         d=radial(a)
         side=radial(a+pi/2)
-        middle=head+d*.10+u*(.14-.158*age)
-        tip=head+d*(.11+.11*age)+u*(.224-.376*age)
-        c=(.115,.167,.063) if age<.8 else (.22,.15,.064)
-        k=group.v(head,c,.42)
-        group.v(middle+side*.028,c,.79)
-        group.v(middle-side*.028,c,1.23)
-        group.v(tip+side*.061-u*.023,c,.72)
-        group.v(tip,c,1.21)
-        group.v(tip-side*.061-u*.03,c,.88)
-        group.face.extend([(k,k+1,k+2),(k+1,k+3,k+4),(k+1,k+4,k+2),(k+2,k+4,k+5)])
+        # Each small fan still has a midrib, pleats and a weathered tip.
+        def palm_point(t):
+            arc=.214-.41*age
+            reach=(.083+.105*sin(age*2.68))*t
+            return head+d*reach+u*(arc*t+.253*t*(1-t))-.033*t*t*radial(.11)
+        c=(.132,.157,.056) if age<.8 else (.172,.109,.042)
+        middle=palm_point(.54)
+        k=group.v(head,c,.31)
+        group.v(middle+side*.016,c,.64)
+        group.v(middle-side*.016,c,.82)
+        group.face.append((k,k+1,k+2))
+        hub=group.v(middle,c,.53)
+        for j in range(8):
+            angle=(j-3.5)*.29
+            p=palm_point(.74)+side*.053*sin(angle)
+            tip=palm_point(.83+.25*rnd())+side*.099*sin(angle)-u*(.011+.047*rnd())
+            k=group.v(p-side*.008,c,.74)
+            group.v(p+side*.008,c,1.24)
+            group.v(tip,c,.58+.44*rnd())
+            group.face.extend(((hub,k,k+1),(k,k+1,k+2)))
     group.save((2.4,0,0))
 
 def car():
@@ -155,6 +165,10 @@ def car():
                 h=4*j+(i+1)%4
                 group.face.append((k-4,h-4,h,k))
     group.face.append((20,21,22,23))
+    for side in (-1,1):
+        for t in (-1.69,-.34,.63):
+            group.limb(Vector((t,.86*side,.81)),Vector((t,.78*side,1.45)),.061,.042,colour)
+        group.limb(Vector((-2.14,.59*side,.66)),Vector((-2.14,.81*side,.66)),.08,.07,(.58,.046,.018))
     for t in (-1.41,1.48):
         group.limb(Vector((t,-.93,.313)),Vector((t,.93,.313)),.31,.31,(.022,.022,.019),7)
     group.save((0,-2,0))

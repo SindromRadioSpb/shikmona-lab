@@ -55,7 +55,7 @@ export class RidgePlants{
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.setIndex(index)
-  const m=new T.MeshBasicMaterial({map,side:T.DoubleSide,vertexColors:true,alphaTest:.29})
+  const m=new T.MeshBasicMaterial({map,side:T.DoubleSide,vertexColors:true,alphaTest:.22,alphaToCoverage:true})
   m.name=name
   const cardRange=compact?14:21
   m.onBeforeCompile=s=>{
@@ -63,7 +63,7 @@ export class RidgePlants{
    s.uniforms.cardRange={value:cardRange}
    s.vertexShader='attribute float leafCell;uniform float cardRange;centroid varying vec3 plantHue;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
     vec2 sampleCell=vec2(mod(leafCell,4.),3.-floor(leafCell*.25));
-    vMapUv=(sampleCell+uv)*.25;
+    vMapUv=(sampleCell+.012+.976*uv)*.25;
     plantHue=vec3(leafCell,uv.y,fract(dot(instanceMatrix[3].xz,vec2(.714,-.632))));`)
    s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     vec3 rooted=(modelMatrix*instanceMatrix[3]).xyz;

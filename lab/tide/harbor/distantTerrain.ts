@@ -1,4 +1,5 @@
 import * as T from 'three'
+import data from './geography.json'
 import district from './distant-district.webp'
 import compactDistrict from './distant-district-small.webp'
 
@@ -26,6 +27,35 @@ export function inAvenue(x:number,z:number){
  return along> -912&&along<828&&Math.abs(cross-boulevardOffset(along))<10.8
 }
 
+// Follow the surveyed grade in 42 m sections rather than copying
+// small abrupt changes of the raw DEM onto the dual carriageway.
+const section=42
+const datum=Array.from({length:46},(_,i)=>{
+ const t=(i-23)*section
+ let total=0
+ for(const sample of [-16,-7,0,7,16]){
+  const [x,z]=boulevard(t+sample,0)
+  const u=Math.round((x-data.x0)/data.step),v=Math.round((z-data.z0)/data.step)
+  total+=data.terrain[u+data.width*v]
+ }
+ return Math.max(2.1,.02*total)
+})
+export function roadGrade(x:number,z:number,ground:number){
+ // Preserve the walkable patch and its outer support vertices even
+ // where the broad railway terrace overlaps its edge in map metres.
+ const px=(x-9)*.78801075+(z-6)*.61566148,pz=-(x-9)*.61566148+(z-6)*.78801075
+ if(px>=-168&&pz>=-115&&pz<=67)return ground
+ const dx=x-avenue.x,dz=z-avenue.z
+ const t=dx*avenue.dx+dz*avenue.dz
+ if(t< -888||t>803||ground<.95)return ground
+ const d=dz*avenue.dx-dx*avenue.dz-boulevardOffset(t)
+ if(Math.abs(d)>27)return ground
+ const frame=23+t/section,i=Math.floor(frame)
+ const blend=T.MathUtils.smoothstep(t,-888,-724)*(1-T.MathUtils.smoothstep(t,663,803))
+   *(1-T.MathUtils.smoothstep(Math.abs(d),7,27))
+ const h=T.MathUtils.lerp(datum[i],datum[i+1],frame-i)
+ return T.MathUtils.lerp(ground,h+.014*d,blend*.91)
+}
 export function districtMaterial(mat:T.MeshStandardMaterial,survey:T.Texture){
  // Non-colour raster, red shadows, green hardstanding, blue dry habitat.
  survey.flipY=false;survey.anisotropy=8
@@ -68,8 +98,14 @@ export function districtMaterial(mat:T.MeshStandardMaterial,survey:T.Texture){
     float debris=texture2D(groundGrain,land*.021+vec2(dryCover*.19),-1.6).g;
     float ravine=clamp(1.94*survey.b-.49,0.,1.);
     float salt=clamp(.38+1.33*debris+2.45*rubble+.31*dryCover,.42,1.67);
+    float mineralLine=hillAltitude*.29+dryCover*.69+.21*debris+.078*cos(land.y*.15);
+    float sheet=abs(fract(mineralLine)-.5);
+    float lip=(1.-smoothstep(.03,.24,sheet))*(1.-smoothstep(.18,1.1,fwidth(mineralLine)));
+    float exposure=clamp(.071+.89*rockFace+.67*dryStone,0.,1.)*smoothstep(10.,34.,hillAltitude);
     slopeTint*=mottled*mix(.66+.39*ravine,1.11,dryStone)*salt;
-    slopeTint=mix(slopeTint,vec3(.09,.099,.052)*salt,.81*(1.-dryRoads));
+    slopeTint=mix(slopeTint,vec3(.080,.092,.046)*salt,.81*(1.-dryRoads));
+    slopeTint*=mix(1.,clamp(.33+2.64*rubble+1.71*debris,.49,1.54),exposure);
+    slopeTint=mix(slopeTint,vec3(.276,.234,.166)*salt,lip*exposure*.43);
     diffuseColor.rgb=mix(diffuseColor.rgb,slopeTint,pasture*(.56+.33*hillside));
     vec3 pavement=mix(vec3(.141,.134,.118),vec3(.049,.053,.057),smoothstep(.56,.88,survey.g));
     pavement*=.53+.38*grit+.31*groundPatch+.67*debris;
@@ -87,11 +123,22 @@ export function districtMaterial(mat:T.MeshStandardMaterial,survey:T.Texture){
     float median=1.-smoothstep(.77-aa,.77+aa,shoulder);
     float verge=(1.-smoothstep(.15,1.3,abs(shoulder-8.96)));
     float line=1.-smoothstep(.072,.072+aa,abs(shoulder-4.55));
-    float dash=1.-smoothstep(.27,.35,abs(fract(reach*.081)-.5));
-    vec3 lane=vec3(.048,.054,.059)*(.83+.23*grit);
-    lane+=vec3(.37,.34,.28)*dash*line*min(.87,.135/aa);
+    float laneSegment=fract(reach*.078);
+    float dash=1.-smoothstep(.12,.22,abs(laneSegment-.5));
+    float roadFlicker=1.-smoothstep(.075,.28,fwidth(reach)*.078);
+    dash=mix(.37,dash,roadFlicker);
+    vec3 lane=vec3(.042,.049,.055)*(.79+.31*grit);
+    float tire=abs(fract((shoulder-.79)/3.76)-.5);
+    lane*=.94+.15*smoothstep(.12,.48,tire);
+    lane+=vec3(.24,.23,.22)*dash*line*min(.69,.11/aa);
+    float tireShade=texture2D(groundGrain,land*.028,-.71).g;
+    lane*=.89+1.47*tireShade;
     vec3 roadBase=mix(vec3(.068,.101,.036)*mottled,lane,tarmac);
-    roadBase=mix(roadBase,vec3(.212,.194,.143),max(median,.72*verge));
+    roadBase=mix(roadBase,vec3(.115,.128,.069),max(median,.82*verge));
+    float curb=1.-smoothstep(.04,.17+aa,abs(shoulder-8.37));
+    roadBase+=vec3(.19,.17,.13)*curb;
+    float medianDirt=1.-smoothstep(.24,1.46,abs(shoulder-9.1));
+    roadBase*=1.-.19*medianDirt;
     diffuseColor.rgb=mix(diffuseColor.rgb,roadBase,planted);
     // Keep a broken nearshore beach rather than a featureless line where
     // the air-photo coverage stops south of the headland.

@@ -63,7 +63,6 @@ rough=noise(382)
 broad=noise(21)
 brush=125 + (39*broad+noise(53)*25+noise(136)*19+rough*18+noise(761)*11)
 brush+=np.clip(gradient*90,-40,40)+erosion*35
-shade=terrain.min()
 habitat=np.clip(brush,3,252).astype('uint8')
 data=cv2.merge((habitat,paving,shadow))
 for name,dim,quality in [('distant-district',N,94),('distant-district-small',1024,92)]:

@@ -8,10 +8,12 @@ export function coveredSamples(shader:Parameters<T.Material['onBeforeCompile']>[
  const vary=(chunk:string)=>chunk.replaceAll('varying vec','centroid varying vec')
  shader.vertexShader=vertex
   .replace('#include <color_pars_vertex>',vary(T.ShaderChunk.color_pars_vertex))
+  .replace('#include <uv_pars_vertex>',vary(T.ShaderChunk.uv_pars_vertex))
   .replace('#include <normal_pars_vertex>',vary(T.ShaderChunk.normal_pars_vertex))
   .replace('varying vec3 vViewPosition','centroid varying vec3 vViewPosition')
  shader.fragmentShader=fragment
   .replace('#include <color_pars_fragment>',vary(T.ShaderChunk.color_pars_fragment))
+  .replace('#include <uv_pars_fragment>',vary(T.ShaderChunk.uv_pars_fragment))
   .replace('#include <normal_pars_fragment>',vary(T.ShaderChunk.normal_pars_fragment))
   .replace('varying vec3 vViewPosition','centroid varying vec3 vViewPosition')
 }

@@ -9,7 +9,7 @@ import {carmelGroves,exclusion,escarpments,ledgeRock} from './landscapeCarmel'
 import {beachRelief,habitat,coastalBelt,wheelLine} from './landscapeHabitat'
 import {tileFaces,triangleSurface} from './beachMesh'
 import {groveStudies,districtGroves} from './distantGroves'
-import {districtMaterial,districtRaster} from './distantTerrain'
+import {districtMaterial,districtRaster,roadGrade} from './distantTerrain'
 import {fieldProjection} from './landscapeProjection'
 import {neighborhoods} from './landscapeHomes'
 import gritImage from './coast_sand_rocks_02-diff.jpg'
@@ -107,7 +107,7 @@ function elevation(x:number,z:number){
   const merge=inland*cut*(1-T.MathUtils.smoothstep(-pz,24,30))*(1-T.MathUtils.smoothstep(px,21,24))
   ground=mix(ground,Math.max(ground,depth),merge)
  }
- return carmelHeight(x,z,ground)
+ return roadGrade(x,z,carmelHeight(x,z,ground))
 }
 let sampleTriangles:ReturnType<typeof triangleSurface>|undefined
 // The water can load before the geometry is built, so keep the calibrated
@@ -326,6 +326,9 @@ function streets(court:T.Texture){
     if(width<3.&&foot.y< -32.&&foot.y> -179.&&foot.x> -123.)discard;
     // Suppress subpixel bleached footway fragments on steep talus.
     if(width<3.&&length(land)>199.)discard;
+    // Hide segments that would otherwise climb a near-vertical rock cut.
+    float slope=abs((normalize(vNormal)*mat3(viewMatrix)).y);
+    if(slope<.89&&length(land)>180.)discard;
     float grain=fract(sin(dot(floor(land*4.),vec2(39.3,79.2)))*18729.);
     if(abs(road.y)>.965+.04*grain)discard;
     float shoulder=smoothstep(.62,.98,abs(road.y));
@@ -344,7 +347,7 @@ async function vegetation(gust:{value:number},leaf:T.MeshStandardMaterial){
  // Wait for the final terrain triangles before planting.
  return (shade:RidgeContact,leafTexture:T.Texture)=>{
  const group=new T.Group(),blocked=exclusion()
- group.add(districtGroves(groves,meshFloor,blocked,shade,leafTexture))
+ group.add(districtGroves(groves,meshFloor,blocked,shade,leafTexture,atlas))
  group.add(coastalBelt(meshFloor,strand,atlas,shade,blocked,gust,leaf),escarpments(meshFloor,blocked,rock,shade))
  const crowns=new RidgePlants(shade),fringe=new RidgePlants(shade)
  const yard:T.Matrix4[]=[]

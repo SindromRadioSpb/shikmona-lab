@@ -24,7 +24,13 @@ function mesh(data:Layer,walls:boolean){
    s.fragmentShader='varying vec2 roofPoint;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     float grime=.5+.5*cos(roofPoint.x*1.32+sin(roofPoint.y*.55))*sin(roofPoint.y*1.06+roofPoint.x*.073);
     float run=fract(roofPoint.x*.53+roofPoint.y*.37);
-    diffuseColor.rgb*=.87+.16*grime-.07*(1.-smoothstep(.014,.041+fwidth(run),min(run,1.-run)));`)
+    vec2 sheets=vec2(.36*roofPoint.x+.14*roofPoint.y,.32*roofPoint.y-.17*roofPoint.x);
+    vec2 border=abs(fract(sheets)-.5);
+    float pitch=clamp(max(fwidth(sheets.x),fwidth(sheets.y)),.015,.47);
+    float seam=1.-smoothstep(.012,.03+pitch,min(border.x,border.y));
+    float tone=.97+.076*sin(dot(floor(sheets),vec2(77.16,49.32)));
+    diffuseColor.rgb*=(.82+.20*grime-.095*seam)*tone;
+    diffuseColor.rgb*=1.-.083*(1.-smoothstep(.014,.041+fwidth(run),min(run,1.-run)));`)
   }
  }
  if(walls)residentialFinish(material)

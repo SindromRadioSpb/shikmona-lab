@@ -23,7 +23,7 @@ export async function groveStudies(){
 }
 
 export function districtGroves(studies:Awaited<ReturnType<typeof groveStudies>>,floor:Terrain,
- blocked:(x:number,z:number)=>number,shade:RidgeContact,bark:T.Texture){
+ blocked:(x:number,z:number)=>number,shade:RidgeContact,bark:T.Texture,leafAtlas:T.Texture){
  const root=new T.Group()
  root.name='distant · Carmel districts'
  const compact=matchMedia('(pointer: coarse)').matches||innerWidth<650
@@ -134,24 +134,42 @@ export function districtGroves(studies:Awaited<ReturnType<typeof groveStudies>>,
  const canopy=new T.MeshStandardMaterial({name:'distant · mixed groves',side:T.DoubleSide,alphaToCoverage:true,alphaTest:.29,vertexColors:true,roughness:.91,envMapIntensity:.48,map:bark})
  canopy.onBeforeCompile=s=>{
   coveredSamples(s)
-  s.vertexShader='centroid varying vec3 crownPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  s.uniforms.sprayAtlas={value:leafAtlas}
+  s.vertexShader='centroid varying vec3 crownPoint; centroid varying float clusterLeaf;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   clusterLeaf=step(color.r,color.g);
    vec3 foot=instanceMatrix[3].xyz;
    float variant=fract(dot(foot.xz,vec2(.87,-.93)));
    float lean=position.y*position.y;
    transformed.x+=lean*(variant-.51)*.19;
    transformed.z+=lean*(.42-fract(foot.z*.931))*.14;
    crownPoint=(instanceMatrix*vec4(transformed,1.)).xyz;`)
-  s.fragmentShader='centroid varying vec3 crownPoint;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  s.fragmentShader='uniform sampler2D sprayAtlas;centroid varying vec3 crownPoint; centroid varying float clusterLeaf;\n'+s.fragmentShader.replace('#include <map_fragment>',`
    vec2 p=vec2(crownPoint.x+.68*crownPoint.z,crownPoint.y+.31*crownPoint.z)*.16;
    // Different cross sections of the same canopy are visible to the
    // eye and water. Rough silhouettes are independent of view azimuth.
    vec3 grain=texture2D(map,p*.52,-1.58).rgb;
    vec3 cut=texture2D(map,p*.118+grain.gr*.021,-1.63).rgb;
    float edge=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
-   float opening=clamp(.82+4.28*(grain.g-.13)+2.25*(cut.r-.117)-.68*edge,0.,1.);
-   diffuseColor.a*=opening;
-   float canopyShade=clamp(.12+3.47*grain.g+2.34*cut.r,.33,1.61);
-   diffuseColor.rgb*=canopyShade*vec3(.94,1.,.89);`)
+   // Break up the canopy using the existing local crown study. Two
+   // non-aligned phases keep the coarser branch structure at long range.
+   vec2 fold=vec2(crownPoint.x-.42*crownPoint.z,crownPoint.y+.61*crownPoint.z);
+   vec2 canopyTile=vec2(.621,.894)+vec2(.075,.057)*sin(fold*1.47+grain.rg*.87);
+   vec4 sprays=texture2D(sprayAtlas,canopyTile,-1.09);
+   vec2 broadTile=vec2(.122,.892)+vec2(.071,.058)*sin(fold*.69+cut.gr*1.91);
+   vec4 broad=texture2D(sprayAtlas,broadTile,-1.24);
+   float twig=clamp(1.42*sprays.g+1.01*broad.g+.31*sprays.a+.33*broad.a,.03,1.43);
+   float opening=clamp(.44+.51*twig+3.07*(grain.g-.135)+1.63*(cut.r-.117)-.68*edge,0.,1.);
+   float leaf=clusterLeaf;
+   diffuseColor.a*=mix(1.,opening,leaf);
+   float canopyShade=clamp(.08+2.73*grain.g+2.13*cut.r,.31,1.21);
+   float sprayLight=clamp(1.+4.31*(sprays.g-.092)+3.92*(broad.g-.097),.42,1.66);
+   diffuseColor.rgb*=canopyShade*vec3(.99,1.,.93)*mix(.89,(.37+1.08*twig)*sprayLight,leaf);`)
+   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+    vec3 lobe=vec3(grain.r-cut.r,sprays.g-broad.g,twig-.79)*2.79*clusterLeaf;
+    normal=normalize(normal+lobe-dot(lobe,normal)*normal);`)
+   .replace('#include <opaque_fragment>',`
+    outgoingLight+=vec3(.009,.013,.006)*min(1.24,twig);
+    #include <opaque_fragment>`)
  }
  const streetPalm=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.83,envMapIntensity:.76,name:"distant · avenue palms"})
  streetPalm.onBeforeCompile=coveredSamples
