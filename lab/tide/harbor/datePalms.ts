@@ -3,7 +3,7 @@ import barkUrl from './date-diff.jpg'
 import barkNormalUrl from './date-nor_gl.jpg'
 import soilUrl from './paving-loam.jpg'
 import fibreUrl from './palm-fibre.jpg'
-import {PalmCrown} from './palmCrown'
+import {palmStudies} from './palmCrown'
 import {gardenRandom} from './gardenSprigs'
 
 const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
@@ -51,14 +51,32 @@ const palms:Palm[]=[
 /** Successive tapered cross-sections bend with the prevailing wind.
  * Pruned frond bases are attached to the same varying radius as the stem. */
 export async function yardPalms(ground:(x:number,z:number)=>number,wind:{value:number}){
- const [bark,normal,fibre,soil]=await Promise.all([barkUrl,barkNormalUrl,fibreUrl,soilUrl].map(url=>new T.TextureLoader().loadAsync(url)))
+ const [canopy,[bark,normal,fibre,soil]]=await Promise.all([palmStudies(),Promise.all([barkUrl,barkNormalUrl,fibreUrl,soilUrl].map(url=>new T.TextureLoader().loadAsync(url)))])
  for(const tex of [bark,normal,fibre,soil]){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8}
  bark.colorSpace=fibre.colorSpace=soil.colorSpace=T.SRGBColorSpace
  const wood=new T.MeshStandardMaterial({name:'Palm trunk',map:bark,normalMap:normal,roughness:.91,vertexColors:true})
- wood.normalScale.set(.79,.79)
+ wood.normalScale.set(.98,.98)
+ wood.onBeforeCompile=s=>{
+  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   vec2 barkUV=vMapUv;
+   vec3 fibres=texture2D(map,barkUV*vec2(2.46,1.41)).rgb;
+   float seamY=barkUV.y*9.9+.31*sin(barkUV.x*6.283)+fibres.g*.32;
+   float seam=abs(fract(seamY)-.5);
+   float crease=1.-smoothstep(.015,.094,seam);
+   vec3 dust=texture2D(map,barkUV*vec2(7.02,1.7)).rgb;
+   diffuseColor.rgb*=clamp(.69+1.41*dust.g-.41*crease,.31,1.66);
+   diffuseColor.rgb*=vec3(1.12,1.21,1.38);`)
+ }
  const scars=new T.MeshStandardMaterial({name:'Palm fibre',map:fibre,bumpMap:fibre,bumpScale:.021,roughness:.93,side:T.DoubleSide,vertexColors:true})
+ scars.onBeforeCompile=s=>{
+  s.uniforms.scaleTexture={value:bark}
+  s.fragmentShader='uniform sampler2D scaleTexture;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   vec3 grain=texture2D(scaleTexture,vMapUv*vec2(2.7,1.3)).rgb;
+   float crosscut=texture2D(scaleTexture,vMapUv*vec2(4.9,.72)).g;
+   diffuseColor.rgb*=clamp(.42+grain*1.57+crosscut*1.17,.59,1.47);`)
+ }
  const group=new T.Group();group.name='Courtyard feather palms'
- const trunks=new Bark(),boots=new Bark(),canopy=new PalmCrown()
+ const trunks=new Bark(),boots=new Bark()
  for(const [index,[x,z,datum,h,breadth,fan]] of palms.entries()){
   const rand=gardenRandom(78211+index*523)
   const y=datum||Math.max(.38,ground(x,z)),sway=rand()*tau
@@ -67,7 +85,7 @@ export async function yardPalms(ground:(x:number,z:number)=>number,wind:{value:n
   const offset=rand()*tau
   const core=(t:number)=>V(x,y+t*h,z).addScaledVector(lean,t*t).addScaledVector(bend,Math.sin(t*3.82))
   const girth=fan?.121+.048*rand():.192+.052*rand()
-  const bootStart=fan?.52+.38*rand():.13+.22*rand()
+  const bootStart=fan?.27+.57*rand():.77+.13*rand()
   const crownRadius=fan?.049:.073
   const radius=(t:number,a:number)=>{
    const base=girth*(1+.026*Math.cos(3*a+offset)+.023*Math.sin(t*24+Math.cos(a)*.3))
@@ -77,8 +95,8 @@ export async function yardPalms(ground:(x:number,z:number)=>number,wind:{value:n
    return base+flare+bulge+.006*Math.sin(41*t+offset)
   }
   const surface=(t:number,a:number,d:number)=>core(t).add(V(Math.cos(a),0,Math.sin(a)).multiplyScalar(radius(t,a)+d))
-  const sides=fan?18:22,rings=Math.ceil(h*(fan?4.5:6))
-  const tint=new T.Color(0xbeb3a4).lerp(new T.Color(0x958277),rand()*.64)
+  const sides=fan?18:26,rings=Math.ceil(h*(fan?7:8))
+  const tint=new T.Color(0xe3ddd2).lerp(new T.Color(0xab9985),rand()*.65)
   for(let j=0;j<=rings;j++){
    const t=j===0?-.16/h:j===rings?1:(j+rand()*.46-.23)/rings
    const ringLight=(.88+.22*rand())*(.55+.45*T.MathUtils.smoothstep(t*h,-.04,.64))*(1.-.30*t**5)
@@ -95,26 +113,49 @@ export async function yardPalms(ground:(x:number,z:number)=>number,wind:{value:n
   // The heel stays buried in the cylindrical stem. Old leaf bases spread
   // round it with variable widths, fibrous split ends and lighter cut faces.
   const turn=2.399963+(rand()-.5)*.026
-  const stubs=Math.ceil(h*(fan?16:26))
+  const stubs=Math.ceil(h*(fan?19:29))
   for(let i=1;i<stubs;i++){
    const t=(i+.45*rand())/stubs,a=offset+i*turn+.2*(rand()-.5)
-   const density=T.MathUtils.smoothstep(t,bootStart-.18,bootStart+.05)
-   if(rand()>(fan?.06:.24)+density*.84)continue
-   const l=(fan?.078:.118)*(.81+.47*rand())/h
-   const jut=(.014+.036*density+.085*t**8)*(.71+rand()*.59)
-   const half=(fan?.46:.50)*(.71+.43*rand())
-   const tint=new T.Color(1.25,.99,.78).lerp(new T.Color(2.19,1.81,1.38),rand())
-   const u=rand(),v=rand()
-   const toe=boots.add(surface(t-l*.86,a,-.011),u,v,.47,tint)
-   boots.add(surface(t-.14*l,a-half,-.008),u+.12,v+.03,.63,tint)
-   boots.add(surface(t-.14*l,a+half,-.008),u+.12,v-.03,.61,tint)
-   boots.add(surface(t,a,jut*.63),u+.13,v,.96,tint)
-   boots.add(surface(t+l*.51,a-half*.62,jut*.91),u+.204,v+.039,1.24,tint)
-   boots.add(surface(t+l*.54,a+half*.62,jut),u+.21,v-.036,1.09,tint)
-   boots.add(surface(t+l*(.78+rand()*.18),a,-.008),u+.244,v,.48,tint)
-   boots.quad(toe,toe+1,toe+4,toe+3)
-   boots.quad(toe,toe+3,toe+5,toe+2)
-   boots.quad(toe+3,toe+4,toe+6,toe+5)
+   const band=fan&&index%3===1?1-T.MathUtils.smoothstep(t,.57,.78):0
+   const density=Math.max(band,T.MathUtils.smoothstep(t,bootStart-.12,bootStart+.07))
+   const irregular=.52+.42*Math.sin(t*26+offset)+.23*Math.sin(t*8+a)
+   if(density<.19||rand()>.92*density+.13*irregular)continue
+   const height=(fan?.82:1.08)*(.8+.42*rand())
+   const width=(fan?.72:1.05)*(.78+.45*rand())
+   const jut=(.31+.47*density+.81*t**10)*(.82+.39*rand())
+   const tone=(.87+.43*rand())*(1-.21*t**4)
+   canopy.heel(surface(t,a,-.004),a,height,width,jut,tone,(rand()-.5)*.57)
+  }
+  // Tight diamonds left after cutting the older date petioles. Each is
+  // fitted to the actual bent trunk rather than placed on its tangent.
+  if(!fan){
+   const layers=Math.floor(h*9.64)
+   const ranks=9,halfAngle=Math.PI/ranks
+   for(let j=1;j<layers*bootStart;j++){
+    const phase=offset+j*halfAngle+.10*Math.sin(.43*j)
+    for(let i=0;i<ranks;i++){
+     if(rand()<.113)continue
+     const a=phase+2*halfAngle*i+.039*(rand()-.5)
+     const f=(j+rand()*.13)/layers
+     const width=halfAngle*(.95+rand()*.28)
+     const depth=(.008+.016*rand())*(.65+f*.89)
+     const u=rand(),v=rand(),tilt=(rand()-.5)*.23
+     const colour=new T.Color(3.26,2.79,2.27).multiplyScalar(.61+.77*rand())
+     for(const [row,t,extent,rad,shade] of [
+      [0,-.82,.19,-.012,.49],[1,-.13,.89,depth*.55,.75],
+      [2,.17,.98,depth,1.07],[3,.31,.81,depth*.58,1.41],[4,.53,.56,-.01,.73]
+     ]){
+      for(let k=-2;k<=2;k++){
+       const cross=k*.5
+       const high=f+(t+tilt*cross-.066*cross*cross+.161*rand())/layers
+       const peak=rad-.011*cross*cross+.009*(rand()-.5)
+       const n=boots.add(surface(high,a+cross*extent*width,peak),
+        u+cross*extent*.165,v+t*.17,shade*(.91+.21*rand()),colour)
+       if(row&&k> -2)boots.quad(n-6,n-5,n,n-1)
+      }
+     }
+    }
+   }
   }
   // Fine fibrous roots bind the basal flare into the bed.
   for(let i=0;i<(fan?18:29);i++){
@@ -130,10 +171,9 @@ export async function yardPalms(ground:(x:number,z:number)=>number,wind:{value:n
    boots.quad(n+2,n+3,n+1,n+4)
   }
   const crown=core(1)
-  if(fan)canopy.fan(crown,breadth,23641+index*71)
-  else canopy.feather(crown,breadth,3449+index*112)
+  canopy.crown(crown,breadth,fan,fan?23641+index*71:3449+index*112)
  }
- group.add(trunks.mesh(wood),boots.mesh(scars),canopy.mesh(wind),treePit(soil))
+ group.add(trunks.mesh(wood),boots.mesh(scars),canopy.build(wind,fibre),treePit(soil))
  return group
 }
 
@@ -141,7 +181,7 @@ export async function yardPalms(ground:(x:number,z:number)=>number,wind:{value:n
 // trunk a continuous bed instead of ending it in a black painted ring.
 function treePit(soil:T.Texture){
  const g=new Bark(),rand=gardenRandom(58119),segments=52
- const earth=new T.Color(0xb7a78f),stone=new T.Color(0xe4decf)
+ const earth=new T.Color(0xb7a78f),stone=new T.Color(1.8,1.95,2.24)
  const profile=[[.15,.062,.46],[.31,.055,.62],[.51,.031,.89],[.684,.019,.84],
   [.691,.056,.75],[.72,.059,1.24],[.781,.058,1.08],[.793,.001,.63]]
  for(let j=0;j<profile.length;j++){
@@ -151,6 +191,23 @@ function treePit(soil:T.Texture){
    const p=V(-29.6+u,1.66+y+(j<4?.01*Math.sin(a*17+j):0),-12.6+v)
    const k=g.add(p,u*.72,v*.72,light*(.91+.13*rand()),j<4?earth:stone)
    if(j&&i)g.quad(k-segments-2,k-segments-1,k,k-1)
+  }
+ }
+ // Dry pinnae collect near the raised rim and under the root flare.
+ for(let i=0;i<156;i++){
+  const a=rand()*tau,r=.32+.34*rand(),side=tau*rand()
+  const length=.017+rand()**2*.17,w=.003+rand()*.009
+  const u=rand(),v=rand(),tint=new T.Color(.99,.85,.47).multiplyScalar(.44+1.29*rand())
+  for(let j=0;j<=3;j++){
+   const t=j/3
+   const angle=a+Math.sin(side)*length*t/r
+   for(const s of [-1,1]){
+    const d=T.MathUtils.clamp(r+Math.cos(side)*length*t,.31,.666)+s*w*(1-.73*t)
+    const elevation=1.66+.055-(d-.31)*.093+.01*Math.sin(angle*17+2)
+    const y=elevation+.019*Math.sin(t*Math.PI)+.006*rand()
+    const n=g.add(V(-29.6+d*Math.cos(angle),y,-12.6+d*Math.sin(angle)),u+t*.17,v+s*.012,.89+t*.28,tint)
+    if(s===1&&j)g.quad(n-3,n-2,n,n-1)
+   }
   }
  }
  const mat=new T.MeshStandardMaterial({name:'Gallery tree pit',vertexColors:true,map:soil,bumpMap:soil,bumpScale:.007,roughness:.95,side:T.DoubleSide})
