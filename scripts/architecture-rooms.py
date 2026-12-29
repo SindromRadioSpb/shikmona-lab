@@ -138,10 +138,11 @@ def volumes(x,y,z,count):
 
 def bottle(x,y,z,r,h,idx):
     col=[0x7a4728,0x3c6662,0x315966,0x864b2d,0x95a9a0][idx%5]
-    upright(col,x,y,z,r,h*.71)
-    upright(col,x,y+h*.71,z,r,h*.124,8,r*.49)
-    upright(slate if idx%2 else white,x,y+h*.833,z,r*.52,h*.167)
-    upright(0xd6cfb7,x,y+h*.18,z,r+.001,h*.295)
+    n=12 if title=='Architecture Sample room' and x<.8 else 8
+    upright(col,x,y,z,r,h*.71,n)
+    upright(col,x,y+h*.71,z,r,h*.124,n,r*.49)
+    upright(slate if idx%2 else white,x,y+h*.833,z,r*.52,h*.167,n)
+    upright(0xd6cfb7,x,y+h*.18,z,r+.001,h*.295,n)
     box(0x7a7364,x-r-.0015,y+h*.34,z,.002,.005,r*1.029)
     box(0x8b816e,x-r-.0015,y+h*.28,z,.002,.003,r*.81)
 
@@ -153,26 +154,56 @@ def tasklight(x,y,z):
     upright(lamp,x-.058,y+.466,z+.235,.089,.009,12)
 
 def sensor(x,y,z):
-    # Bench microscope silhouette with binocular head, focus dial, stage and objectives.
-    box(white,x,y+.032,z,.242,.064,.294)
-    rod(white,(x,y+.04,z+.1),(x,y+.345,z+.16),.049,10)
-    rod(white,(x,y+.325,z+.16),(x,y+.426,z+.011),.051,10)
-    upright(slate,x,y+.299,z,.043,.137)
+    # Enamelled base with a rolled edge. The cast yoke is a continuous
+    # curved extrusion, with the operating controls on its exposed side.
+    start=len(positions)
+    profile=[(.0,.114,.142,.018),(.016,.126,.153,.026),(.047,.12,.145,.026),(.057,.109,.138,.023)]
+    n=16
+    for j,(h,w,d,r) in enumerate(profile):
+        for k,(sx,sz) in enumerate([(1,1),(-1,1),(-1,-1),(1,-1)]):
+            for i in range(4):
+                a=(k+i/3)*pi/2
+                positions.append(vec(x+sx*(w-r)+r*cos(a),y+h,z+sz*(d-r)+r*sin(a)))
+        if j:
+            for k in range(n):
+                u=start+(j-1)*n+k;v=start+(j-1)*n+(k+1)%n
+                faces.append([u,u+n,v+n,v])
+                colors.append(white if j>1 else slate)
+    faces.append(list(range(start,start+n))); colors.append(slate)
+    faces.append(list(range(start+3*n,start+4*n))[::-1]);colors.append(white)
+    arm=[(.044,.039),(.043,.139),(.087,.145),(.17,.158),(.264,.171),(.319,.161),(.365,.138),
+         (.406,.099),(.437,.048),(.426,.013),(.349,.0),(.329,.053),(.298,.081),(.26,.096),
+         (.217,.106),(.175,.101),(.113,.082),(.081,.052)]
+    start=len(positions);n=len(arm)
     for side in [-1,1]:
-        rod(rubber,(x+side*.021,y+.422,z),(x+side*.035,y+.54,z-.094),.026)
-        rod(alloy,(x,y+.31,z),(x,y+.232,z+side*.033),.019)
-    box(rubber,x,y+.178,z,.275,.034,.198)
-    rod(slate,(x-.112,y+.19,z+.119),(x+.113,y+.19,z+.119),.048,12)
-    rod(white,(x-.119,y+.19,z+.119),(x-.112,y+.19,z+.119),.028,12)
-    upright(alloy,x,y+.064,z,.051,.051)
-    upright(white,x,y+.115,z,.038,.037)
-    # Slide clip, optical bench stop and coarse/fine focus vernier.
-    box(alloy,x-.084,y+.204,z,.018,.018,.128)
-    box(slate,x-.098,y+.215,z-.052,.051,.021,.021)
-    rod(rubber,(x-.138,y+.19,z+.119),(x-.119,y+.19,z+.119),.016,12)
-    rod(alloy,(x-.052,y+.406,z+.034),(x+.05,y+.406,z+.034),.022,10)
-    for k in [-1,1]:
-        box(rubber,x-.071,y+.011,z+k*.106,.05,.023,.045)
+        for height,offset in arm:positions.append(vec(x+side*.043,y+height,z+offset))
+    faces.append(list(range(start,start+n)));colors.append(white)
+    faces.append(list(range(start+n,start+2*n))[::-1]);colors.append(white)
+    for i in range(n):
+        j=(i+1)%n
+        faces.append([start+i,start+n+i,start+n+j,start+j])
+        colors.append(white)
+    upright(white,x,y+.31,z,.044,.132,12,.057)
+    upright(slate,x,y+.294,z,.052,.03,12)
+    for side in [-1,1]:
+        rod(white,(x+side*.021,y+.411,z),(x+side*.035,y+.49,z-.062),.031,10,.023)
+        rod(slate,(x+side*.035,y+.484,z-.057),(x+side*.035,y+.539,z-.097),.021,12)
+        rod(rubber,(x+side*.035,y+.525,z-.086),(x+side*.035,y+.55,z-.104),.027,12)
+        rod(alloy,(x,y+.31,z+side*.017),(x,y+.243,z+side*.066),.016)
+        rod(oxide,(x,y+.258,z+side*.055),(x,y+.248,z+side*.062),.017)
+    upright(alloy,x,y+.218,z,.012,.088,10)
+    upright(rubber,x,y+.219,z,.009,.019,10)
+    box(rubber,x,y+.178,z,.221,.034,.188)
+    box(alloy,x-.048,y+.20,z,.106,.005,.049)
+    rod(slate,(x-.081,y+.19,z+.126),(x+.094,y+.19,z+.126),.048,16)
+    rod(white,(x-.092,y+.19,z+.126),(x-.08,y+.19,z+.126),.029,12)
+    upright(slate,x,y+.055,z,.054,.044,12,.046)
+    upright(white,x,y+.10,z,.045,.034,12,.032)
+    upright(alloy,x,y+.129,z,.028,.039,10)
+    box(alloy,x-.078,y+.204,z,.013,.015,.111)
+    box(slate,x-.093,y+.215,z-.052,.043,.017,.021)
+    rod(rubber,(x-.112,y+.19,z+.126),(x-.09,y+.19,z+.126),.019,12)
+    rod(alloy,(x-.053,y+.406,z+.034),(x+.051,y+.406,z+.034),.022,10)
 
 def archivelight(x,y,z):
     box(slate,x,y,z,.196,.026,.262)
@@ -195,7 +226,9 @@ def cabinet(x,y,z,w,h,d,n):
     for i in range(n):
         zz=z+d*((i+.5)/n-.5)
         box(0x79928e if i%3!=1 else 0x8e9b94,x-w*.5,y+h*.53,zz,.029,h-.149,d/n-.013)
-        box(slate,x-w*.5-.013,y+h-.115,zz,.042,.019,.163)
+        box(slate,x-w*.5-.047,y+h-.115,zz,.017,.018,.163)
+        for side in [-1,1]:
+            box(alloy,x-w*.5-.027,y+h-.115,zz+side*.069,.032,.018,.017)
 
 # Sheltered entry. Keep 1.86 m clear in front of the inner pair of doors.
 begin('Architecture Lobby',-28.145,2.66,-8.46)

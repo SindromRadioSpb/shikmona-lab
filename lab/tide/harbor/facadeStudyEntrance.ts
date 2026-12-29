@@ -270,16 +270,42 @@ export function landwardGallery(f:Fabric,m:Finish){
   glazing(x,z0,z1,2.106,4.36,2,m.sampleGlass)
   const mid=(z0+z1)/2,width=z1-z0
   f.box(m.wall,x+.154,4.405,mid,.58,.154,width+.027)
-  f.box(m.frame,x-.099,2.137,mid,.291,.063,width)
-  f.box(m.seal,x-.201,2.091,mid,.056,.025,width)
+  // Fall outwards at 1:12. Folded nose, end dams and recess leave
+  // daylight under the lip without exposing a coplanar metal strip.
+  const flashing=new T.BoxGeometry(.357,.023,width-.007).rotateZ(.083)
+  f.place(m.frame,flashing.translate(x-.127,2.138,mid))
+  f.box(m.frame,x-.299,2.098,mid,.018,.058,width-.007)
+  f.box(m.frame,x-.282,2.069,mid,.042,.013,width-.007)
+  f.box(m.seal,x-.251,2.079,mid,.031,.044,width-.017)
+  f.box(m.seal,x-.082,2.161,mid,.118,.023,width-.031)
+  f.box(m.frame,x-.113,2.177,mid,.034,.039,width-.031)
+  for(const end of [z0+.017,z1-.017]){
+   const dam=new T.BoxGeometry(.345,.055,.013).rotateZ(.083)
+   f.place(m.frame,dam.translate(x-.121,2.154,end))
+  }
   for(const z of [z0,mid,z1]){
    f.box(m.seal,x-.019,3.238,z,.045,2.23,.088)
-   f.box(m.frame,x-.096,3.233,z,.041,2.21,.042)
-   for(const y of [2.31,3.052,4.15])f.tube(m.seal,P(x-.125,y,z),P(x-.11,y,z),.009,6)
+   f.box(m.frame,x-.092,3.233,z,.054,2.21,.042)
+   for(const side of [-1,1]){
+    f.box(m.seal,x-.053,3.236,z+side*.041,.033,2.155,.015)
+    f.box(m.frame,x-.057,3.236,z+side*.028,.051,2.192,.008)
+    f.box(m.frame,x-.105,3.235,z+side*.021,.023,2.182,.008)
+   }
+   for(const y of [2.312,3.052,4.15]){
+    f.tube(m.seal,P(x-.122,y,z),P(x-.114,y,z),.009,10)
+    f.tube(m.frame,P(x-.125,y,z),P(x-.121,y,z),.0066,8)
+    f.box(m.seal,x-.1258,y,z,.002,.0017,.008)
+   }
   }
   for(const y of [2.19,3.74,4.306])f.box(m.seal,x-.015,y,mid,.029,.022,width)
   for(const dir of [-1,1]){
    const z=mid+dir*width*.25
+   for(const sign of [-1,1]){
+    const zz=z+sign*width*.151
+    f.box(m.seal,x-.131,2.18,zz,.015,.012,.074)
+    f.box(m.frame,x-.143,2.188,zz,.027,.008,.088)
+    f.box(m.seal,x-.053,2.965,z+sign*(width*.25-.05),.036,1.535,.013)
+   }
    f.box(m.frame,x-.088,3.813,z,.105,.033,width*.46)
    f.box(m.seal,x-.126,3.793,z,.019,.021,width*.46)
    f.box(m.frame,x-.081,4.29,z,.104,.054,width*.46)

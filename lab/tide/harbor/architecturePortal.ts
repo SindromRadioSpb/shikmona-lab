@@ -25,14 +25,13 @@ export function brushedFinish(m:T.MeshStandardMaterial){
   s.fragmentShader=probeShader+steelLobe+s.fragmentShader
    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
     vec3 pBrush=cameraPosition-vViewPosition*mat3(viewMatrix);
-    vec3 brushN=normalize(cross(dFdx(pBrush),dFdy(pBrush)));
     bool rail=pBrush.x<-29.4;
     vec2 brushUv=rail?vec2(pBrush.x,pBrush.y+.17*pBrush.z):vec2(pBrush.z+.14*pBrush.x,pBrush.y);
     vec3 patina=texture2D(windowSkin,brushUv*(rail?vec2(.46,3.9):vec2(4.2,.69))).rgb;
     float axis=rail?brushUv.y:brushUv.x;
     float hairline=sin(3339.*axis+5.*sin(83.*axis))*(1.-smoothstep(.00035,.0023,fwidth(axis)));
     float oxide=smoothstep(.58,.92,patina.b);
-    float oil=smoothstep(.73,.93,abs(pBrush.y-3.813))*.06;
+    float oil=(1.-smoothstep(.081,.19,abs(pBrush.y-3.813)))*(1.-smoothstep(.071,.135,abs(abs(pBrush.z+8.46)-.115)))*.044;
     float wetMetal=windowRain*mix(.19,.87,float(rail));
     float bead=length(patina.rg-.502);
     roughnessFactor=clamp(roughnessFactor-.046+.052*hairline+.13*oxide+oil-.085*wetMetal+.16*bead,.155,.62);
@@ -78,7 +77,7 @@ export function entranceGlass(m:T.MeshStandardMaterial,weather:T.Texture,owner?:
     float dust=texture2D(dustMap,paneMetres*vec2(.416,.138)).g;
     float openSky=${entry?'.16+.37*side+.18*edge':'.79-.45*smoothstep(3.71,4.26,panePoint.y)'};
     vec3 film=paneFilm(paneMetres,openSky);
-    float wetDrop=smoothstep(.021,.42,length(film.xy));
+    float wetDrop=smoothstep(.034,.43,length(film.xy));
     float grimeStrength=clamp(.13*dust+.18*grime.g+.32*edge+.19*film.b,0.,1.);
     roughnessFactor=.066+.087*grimeStrength+.071*edge-.029*wetDrop;`)
    .replace('#include <opaque_fragment>',`
@@ -88,7 +87,7 @@ export function entranceGlass(m:T.MeshStandardMaterial,weather:T.Texture,owner?:
     vec3 ray=reflect(incident,planeNormal);
     float cosTheta=clamp(abs(dot(incident,planeNormal)),0.,1.);
     float rim=pow(1.-cosTheta,5.);
-    float fresnel=mix(.079,.93,rim)+.069*wetDrop;
+    float fresnel=mix(.079,.93,rim)+.059*wetDrop;
     float head=1.-smoothstep(.02,.23,abs(panePoint.y-4.37));
     float distanceToEye=length(cameraPosition-panePoint);
     int zone=${entry?'0':'(panePoint.x<-31.?2:1)'};

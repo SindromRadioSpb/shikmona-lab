@@ -24,9 +24,17 @@ const srv=await createServer({
    if(!id.endsWith('/tide/exterior.ts'))return
    const anchor='  cacheMirror(water.water)'
    if(!code.includes(anchor))throw Error('Review camera hook')
-   return code.replace(anchor,`
+   const instrumented=code.replace(' function paint(){',' function paint(){if(globalThis.review&&motion.size)globalThis.review.frames.push(performance.now());')
+   return instrumented.replace(anchor,`
     globalThis.review={T,gl,cam,scene,campus,nav,paint,rain,gust,flight,
-     light:(clear)=>{day=clear;lighting()},setTime:(seconds)=>{clock=seconds;gust.value=seconds}}
+     light:(clear)=>{day=clear;lighting()},setTime:(seconds)=>{clock=seconds;gust.value=seconds},
+     frames:[],start:(door,clear)=>{
+      if(!walking())throw Error('Expected walking mode')
+      stopMotion();day=clear;weather=true;lighting()
+      const eye=door?nav.spawn(-29.42,-9.34,2.66,.2):nav.spawn(-28.03,-14.08,1.66,.2)
+      if(!eye)throw Error('No start position')
+      cam.position.copy(eye);yaw=Math.PI/2;pitch=-.158;visitorLook()
+     }}
     cacheMirror(water.water)`)
   }
  }]})
@@ -78,10 +86,12 @@ try{
     air.layers.enableAll()
     air.material.needsUpdate=true
    }
+   const hardware=[]
    scene.traverse(o=>{
+    if(o.isMesh&&/Architecture Satin|Architecture Oxidised bronze/.test(o.material?.name))hardware.push(o)
     // Keep mirrors from photographing themselves. The rooms behind the
     // metal hardware are real meshes, so the reverse lobe sees them.
-    if(o.isMesh&&/Entrance glass|Sample room glazing|Architecture Satin|Architecture Oxidised bronze/.test(o.material?.name))o.visible=false
+    if(o.isMesh&&/Entrance glass|Sample room glazing/.test(o.material?.name))o.visible=false
    })
    for(let state=0;state<2;state++){
     light(!state);rain.lines.visible=false
@@ -90,6 +100,7 @@ try{
      const [x,y,size]=sample.tile
      const edge=resolution*size,height=sample.steel?edge/2:edge
      target.setSize(edge,height)
+     for(const o of hardware)o.visible=!sample.steel
      probe.position.set(...sample.point)
      cam.position.copy(probe.position)
      cam.lookAt(cam.position.x-1,cam.position.y,cam.position.z)

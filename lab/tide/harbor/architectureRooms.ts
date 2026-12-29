@@ -4,6 +4,7 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import roomsUrl from './architecture-rooms.glb?url'
 import tidePool from './architecture-print.jpg'
+import {glazingState,probeUniforms,steelLobe} from './glazing'
 import {coastEtching} from './architectureChart'
 
 /** Closed rooms, drawn in place through real openings. The Blender export
@@ -16,11 +17,13 @@ export async function architectureRooms(grainMap:Promise<T.Texture>){
  ])
  const group=asset.scene
  const interior=new T.MeshBasicMaterial({name:'Western rooms · vertex irradiance',vertexColors:true})
+ const exterior=glazingState(interior)
  interior.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,exterior)
   shader.vertexShader='varying vec3 roomPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    roomPoint=(modelMatrix*vec4(position,1.)).xyz;`)
   shader.uniforms.roomGrain={value:grain}
-  shader.fragmentShader='uniform sampler2D roomGrain;varying vec3 roomPoint;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.fragmentShader=probeUniforms+steelLobe+'uniform sampler2D roomGrain;varying vec3 roomPoint;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    // Warm indirect pools at the timber returns. Fixtures have their own
    // reserved vertex colour distinct from the painted enclosures.
    float luminaire=smoothstep(.88,.99,diffuseColor.r);
@@ -32,6 +35,7 @@ export async function architectureRooms(grainMap:Promise<T.Texture>){
    float nearDoor=1.-smoothstep(.02,2.21,p.x+(lobby>.5?28.145:26.48));
    float under=1.-smoothstep(0.,.39,p.y-(lobby>.5?2.66:2.094));
    float sky=.22+.19*nearDoor-.105*under;
+   sky*=mix(1.,.87+.052*under,windowRain);
    vec3 indirect=vec3(sky)*mix(vec3(.97,1.,1.06),vec3(1.,.94,.84),lobby);
    float underCounter=1.-smoothstep(2.15,2.83,p.y);
    float alongShelf=1.-smoothstep(.13,.76,abs(p.x+25.79));
@@ -74,6 +78,19 @@ export async function architectureRooms(grainMap:Promise<T.Texture>){
    outgoingLight*=1.-worktop*(.62*feet+.47*shelf+.45*tool+.24*vials);
    float corridor=step(-25.05,p.x)*lobby*(1.-smoothstep(.74,.92,apron));
    outgoingLight+=corridor*vec3(.035,.059,.071)*smoothstep(3.21,4.78,p.y);
+   // Satin cabinets and glass sample vessels pick up the opposing
+   // window. A thin highlight near the neck separates each shoulder.
+   float lowerShelf=smoothstep(2.979,3.022,p.y)*(1.-smoothstep(3.48,3.66,p.y));
+   float samples=step(p.z,-10.3)*step(-26.10,p.x)*step(p.x,-25.534)*lowerShelf;
+   float returnPane=lobby*step(-25.,p.x)*(1.-smoothstep(.832,.976,apron))*smoothstep(2.88,3.18,p.y);
+   float inspect=1.-smoothstep(4.1,8.6,length(p-cameraPosition));
+   if((samples+returnPane)*inspect>.001){
+    vec3 environment=reflectedSteel(p,reflected,.34);
+    float enamel=samples*(.071+.24*rim+.042*abs(normalRoom.y));
+    outgoingLight+=(enamel+returnPane*.111)*environment*inspect;
+    float neck=pow(max(0.,dot(reflected,normalize(vec3(-.61,.81,.18)))),11.);
+    outgoingLight+=vec3(.31,.31,.28)*neck*samples*inspect;
+   }
    outgoingLight=mix(outgoingLight,vec3(2.18,1.88,1.54),luminaire);
    #include <opaque_fragment>`)
  }

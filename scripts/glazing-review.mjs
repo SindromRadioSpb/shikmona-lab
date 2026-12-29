@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {writeFileSync} from 'node:fs'
 const shots={
  front:[-29.9,-8.46,-28,4], lobby:[-31.73,-8.41,-28.04,4.108,-8.44],
@@ -48,6 +49,7 @@ export async function inspect(page,dir,mobile){
    await page.evaluate(clear=>window.review.light(clear),!rain)
    continue
   }
+  if(!shots[key])throw Error('Unknown capture name '+key)
   await snap(key+(rain?'-rain':''),shots[key],rain)
  }
  if(process.argv.includes('--sweep')){
@@ -82,6 +84,56 @@ export async function inspect(page,dir,mobile){
     console.log(name,results);report.motion[name]=results
    }
   }
+ }
+ // Actual app pacing and keyboard or touch controls, including
+ // weather updates, collision checks and resolution adaptation.
+ if(process.argv.includes('--walk')){
+  report.runtime={}
+  const display=page.locator('#harbor-live canvas').first()
+  const session=mobile?await page.context().newCDPSession(page):null
+  try{
+   for(const room of ['entrance','sample'])for(const clear of [true,false]){
+    const door=room==='entrance',name=room+(clear?'':'-rain')
+    await page.evaluate(({door,clear})=>window.review.start(door,clear),{door,clear})
+    await page.waitForTimeout(650)
+    const initial=await page.evaluate(()=>{window.review.frames=[];return window.review.cam.position.toArray()})
+    const pass=[]
+    for(const key of ['d','a']){
+     if(session){
+      const button=page.locator('[data-move='+key+']')
+      const bounds=await button.boundingBox()
+      assert.ok(bounds,'touch controls not displayed')
+      await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:bounds.x+bounds.width/2,y:bounds.y+bounds.height/2}]})
+     }else{
+      await display.focus()
+      await page.keyboard.down(key)
+     }
+     // Pace the reversal by distance, not by wall time. A busy GPU can
+     // make equally timed touch gestures travel different distances.
+     const goal=initial[2]+(key==='d'?(door?1.54:2.43):.048)
+     await page.waitForFunction(({key,goal})=>{
+      const z=window.review.cam.position.z
+      return key==='d'?z>=goal:z<=goal
+     },{key,goal},{polling:'raf',timeout:7500})
+     if(session)await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+     else await page.keyboard.up(key)
+     const data=await page.evaluate(()=>{
+      const {frames,cam,gl}=window.review
+      const dt=frames.slice(1).map((t,i)=>t-frames[i]).sort((a,b)=>a-b)
+      const result={frames:frames.length,elapsed:frames.at(-1)-frames[0],p95:dt[Math.floor(dt.length*.95)],
+       eye:cam.position.toArray(),buffer:[gl.domElement.width,gl.domElement.height],heap:performance.memory.usedJSHeapSize}
+      window.review.frames=[]
+      return result
+     })
+     console.log(name,key,data.eye,data.frames);pass.push(data)
+    }
+    assert.ok(pass[0].eye[2]-initial[2]>(door ? .96 : 1.65),'forward sweep blocked')
+    assert.ok(Math.abs(pass[1].eye[2]-initial[2])<.41,'return sweep blocked')
+    assert.ok(Math.abs(pass[1].eye[1]-initial[1])<.04,'changed standing level')
+    const fps=1000*(pass[0].frames+pass[1].frames-2)/(pass[0].elapsed+pass[1].elapsed)
+    report.runtime[name]={initial,pass,fps};console.log('runtime',name,fps)
+   }
+  }finally{if(session)await session.detach()}
  }
  writeFileSync(dir+'/metrics.json',JSON.stringify(report,null,2))
  console.log(report.width,report.height,'load',report.load)

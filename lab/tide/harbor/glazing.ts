@@ -57,11 +57,12 @@ const calibration=layout.filter(tile=>!tile.steel).map(({name,point,tile},i)=>
 /** Radiance from six outward hemispheres. Layout units are 1024 px in
  * the large atlas. Both maps use the same UVs. Shader input and output are
  * in scene-linear light, never the colour-graded visitor image. */
-export const probeShader=`
+export const probeUniforms=`
  uniform sampler2D windowProbe,windowSkin;
  uniform float windowRain,windowTime;
+`
+export const probeShader=probeUniforms+`
  int probeRegion(vec3 p){
-  if(p.x>-20.)return 5;
   if(p.z>3.)return 4;
   if(p.y>5.65)return 3;
   if(p.z>-6.74)return 2;
@@ -134,7 +135,7 @@ export const steelLobe=`
   float fullWidth=float(textureSize(windowProbe,0).x);
   float blur=clamp(1.7+3.6*roughness+log2(fullWidth/3072.),0.,3.5);
   float pad=6.8*exp2(blur)/fullWidth;
-  vec2 uv=vec2(.5+atan(ray.z,-ray.x)*.15915494,.5+asin(clamp(ray.y,-1.,1.))*.31830989);
+  vec2 uv=vec2(.5+atan(ray.z,-ray.x+.0000002)*.15915494,.5+asin(clamp(ray.y,-1.,1.))*.31830989);
   vec2 gutter=vec2(pad,2.*pad);
   uv=clamp(uv,gutter,1.-gutter);
   vec3 c=textureLod(windowProbe,vec2((i+uv.x+3.*windowRain)/6.,uv.y/9.),blur).rgb;

@@ -174,7 +174,7 @@ export function marineFinish(material:T.MeshStandardMaterial,maps:FabricMaps,lay
    outgoingLight*=mix(.75,.99,archSeed)*(1.-.38*hoodShadow-.19*headerShade);
    if(localWeight>.01){
     float gloss=1.08+.61*archDust+1.21*smoothstep(10.,93.,length(cameraPosition-archP));
-    vec3 localReflection=reflectedCourt(archP,reflected,probeRegion(archP),gloss);
+    vec3 localReflection=reflectedCourt(archP,reflected,south>.5?5:probeRegion(archP),gloss);
     outgoingLight=mix(outgoingLight,localReflection*vec3(.68,.78,.82),
      localWeight*(.183+.26*graz-.05*archDust)*(.80+.28*archSeed));
    }

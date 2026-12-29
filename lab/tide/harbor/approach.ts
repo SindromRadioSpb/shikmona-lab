@@ -162,16 +162,31 @@ export async function approach(){
  box(soil,end-1.05,top+.006,z,1.36,.014,2.16)
  for(let i=0;i<29;i++)box(metal,end-1.7+i*.046,top+.016,z,.012,.007,2.1)
  box(glass,end,top+1.32,z,.09,2.64,3.21)
- for(const dz of [-1.6,-.93,.93,1.60])box(metal,end-.056,top+1.32,z+dz,.11,2.64,.066)
- for(const y of [0,.9,2.21,2.64])box(metal,end-.057,top+y,z,.105,.076,3.27)
- box(metal,end-.056,top+1.105,z,.11,2.21,.066)
+ for(const dz of [-1.6,-.93,.93,1.60])box(metal,end-.056,top+1.32,z+dz,.11,2.64,.066,.004)
+ for(const y of [0,.9,2.21,2.64])box(metal,end-.057,top+y,z,.105,.076,3.27,.004)
+ box(metal,end-.056,top+1.105,z,.11,2.21,.066,.004)
  const crest=emblem(.390)
  crest.scale.set(1,1,.15);crest.rotation.y=-Math.PI/2
  crest.position.set(end-.058,top+2.558,z-.195)
  root.add(crest)
  const gasket=new T.MeshStandardMaterial({name:'Entrance · weather seal',color:0x161b1b,roughness:.73})
  const lamp=new T.MeshStandardMaterial({name:'Entrance · sheltered light',color:0xc3b19a,emissive:0xffda9e,emissiveIntensity:2.3})
+ // Separate the two meeting stiles above and below the lock. A drip
+ // tongue over the kick strips seals the bottom of the door leaves.
+ for(const [dy,h] of [[.516,.935],[1.634,1.045]])box(gasket,end-.113,top+dy,z,.005,h,.006)
  for(const side of [-1,1]){
+  for(const dz of [.051,.883,.975,1.552]){
+   box(metal,end-.077,top+1.092,z+side*dz,.067,2.155,.016,.003)
+   box(gasket,end-.063,top+1.091,z+side*(dz+.008),.034,2.153,.011)
+  }
+  for(const dy of [.845,.949,2.161,2.271]){
+   box(gasket,end-.077,top+dy,z+.465*side,.046,.017,.849)
+   box(gasket,end-.077,top+dy,z+1.26*side,.046,.017,.559)
+  }
+  box(gasket,end-.077,top+2.57,z+.789*side,.046,.019,1.47)
+  box(metal,end-.123,top+.238,z+.465*side,.025,.025,.846,.004)
+  box(gasket,end-.106,top+.02,z+.465*side,.022,.009,.862)
+  for(const dx of [.115,.816])box(gasket,end-.12,top+.075,z+dx*side,.009,.012,.052,.002)
   box(metal,end-.09,top+.13,z+side*.46,.055,.205,.865)
   for(const dz of [.047,.885,1.556])box(gasket,end-.067,top+1.09,z+side*dz,.038,2.18,.018)
   for(const dy of [.26,2.161])box(gasket,end-.07,top+dy,z+.465*side,.041,.022,.84)
