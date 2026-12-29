@@ -52,11 +52,15 @@ export function entranceGlass(m:T.MeshStandardMaterial,view:T.Texture,weather:T.
    float lateral=abs(p.z+8.46);
    float side=${entry?'smoothstep(.89,.93,lateral)':'0.'};
    float border=${entry?'min(abs(lateral-.93),min(lateral,1.6-lateral))':'min(vMapUv.x,1.-vMapUv.x)'};
+   float tide=${entry?'abs(p.y-3.56)':'min(abs(p.y-3.777),abs(p.y-2.178))'};
+   border=min(border,tide);
    float edge=1.-smoothstep(.026,.096,border);
    float grime=clamp(.25*dust+.23*grit+.38*edge,0.,1.);
    float head=1.-smoothstep(.026,.25,abs(p.y-4.37));
    outgoingLight=outgoingLight*.41+reflected*vec3(.34,.44,.48)*(.36+.61*fresnel+.094*side+.13*grime);
-   outgoingLight+=vec3(.052,.056,.051)*grime;
+   float film=smoothstep(.34,.55,grit+.11*dust);
+   outgoingLight+=vec3(.052,.056,.051)*(grime+.29*film);
+   outgoingLight*=1.-.11*film*smoothstep(.19,.57,grime);
    outgoingLight*=1.-.41*edge-${entry?'0.':'.27*head'};
    diffuseColor.a=clamp(${entry?'.245':'.364'}+.16*grime+.16*side+.53*fresnel,.26,.78);
    ${entry?`

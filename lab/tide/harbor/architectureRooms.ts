@@ -4,55 +4,23 @@ import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import roomsUrl from './architecture-rooms.glb?url'
 import tidePool from './architecture-print.jpg'
-import profile from './landscapeShoreline.json'
+import {coastEtching} from './architectureChart'
 
 /** Closed rooms, drawn in place through real openings. The Blender export
  * stores its diffuse illumination at the vertices. This keeps the counter,
  * wood strips and instrument contacts without additional shadow lights. */
-function coastEtching(){
- const canvas=document.createElement('canvas');canvas.width=768;canvas.height=384
- const c=canvas.getContext('2d')!
- c.fillStyle='#ddd0b1';c.fillRect(0,0,768,384)
- // Decorative contours are offsets of the existing coastline only.
- // No labels, depth numbers or implied hydrographic survey.
- const mid=profile.slice(0,240)
- const colors=['#90b7ba','#75a1ac','#537e8e','#436b80','#2a526b','#1f465b']
- for(let j=0;j<6;j++){
-  c.beginPath();c.moveTo(0,384)
-  for(let i=0;i<mid.length;i++){
-   const x=i*768/(mid.length-1),y=127-3*(mid[i]-25)+j*26+j*6*Math.sin(i*.043+j*.13)
-   c.lineTo(x,y)
-  }
-  c.lineTo(768,384);c.closePath()
-  c.fillStyle=colors[j];c.fill()
-  c.strokeStyle='#e9e1ca';c.lineWidth=1.5;c.stroke()
- }
- c.strokeStyle='rgba(239,243,232,.29)'
- for(let k=0;k<12;k++){
-  c.beginPath();c.moveTo(32+64*k,0);c.lineTo(32+64*k,384);c.stroke()
-  if(k<6){c.beginPath();c.moveTo(0,32+64*k);c.lineTo(768,32+64*k);c.stroke()}
- }
- c.strokeStyle='#625949';c.lineWidth=2
- c.beginPath();c.arc(658,72,33,0,Math.PI*2);c.stroke()
- for(let i=0;i<4;i++){
-  c.save();c.translate(658,72);c.rotate(i*Math.PI/2)
-  c.beginPath();c.moveTo(0,-42);c.lineTo(-6,0);c.lineTo(0,5);c.closePath();c.fillStyle='#524838';c.fill()
-  c.restore()
- }
- const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- return map
-}
-export async function architectureRooms(){
- const [asset,print]=await Promise.all([
+export async function architectureRooms(grainMap:Promise<T.Texture>){
+ const [asset,print,grain]=await Promise.all([
   new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(roomsUrl),
-  new T.TextureLoader().loadAsync(tidePool)
+  new T.TextureLoader().loadAsync(tidePool),grainMap
  ])
  const group=asset.scene
  const interior=new T.MeshBasicMaterial({name:'Western rooms · vertex irradiance',vertexColors:true})
  interior.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec3 roomPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    roomPoint=(modelMatrix*vec4(position,1.)).xyz;`)
-  shader.fragmentShader='varying vec3 roomPoint;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.uniforms.roomGrain={value:grain}
+  shader.fragmentShader='uniform sampler2D roomGrain;varying vec3 roomPoint;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    // Warm indirect pools at the timber returns. Fixtures have their own
    // reserved vertex colour distinct from the painted enclosures.
    float luminaire=smoothstep(.88,.99,diffuseColor.r);
@@ -77,6 +45,19 @@ export async function architectureRooms(){
    indirect*=1.-.37*underCounter*(1.-lobby)-.11*cabinet-.32*trim-.32*benchShadow;
    outgoingLight*=indirect+vec3(.29,.209,.148)*lightPool;
    vec3 eye=normalize(p-cameraPosition);
+   vec3 normalRoom=normalize(cross(dFdx(p),dFdy(p)));
+   vec2 samplePlane=abs(normalRoom.y)>.67?p.xz:vec2(abs(normalRoom.x)>.62?p.z:p.x,p.y);
+   float timber=lobby*smoothstep(1.39,1.50,apron);
+   float grain=texture2D(roomGrain,samplePlane*mix(vec2(.91),vec2(4.32,.47),timber)).g;
+   outgoingLight*=1.+(.115+.46*timber)*(grain-.27);
+   // The nearest strip lamp and sky catch the rim of the enamelled
+   // bench and polished equipment without a second camera or light.
+   vec3 reflected=reflect(eye,normalRoom);
+   vec3 toLamp=normalize(vec3(-26.66,4.13,p.z-.45)-p);
+   float glint=pow(max(.0,dot(toLamp,reflected)),27.);
+   float rim=pow(1.-clamp(abs(dot(normalRoom,eye)),.0,1.),3.);
+   float varnish=smoothstep(2.98,3.04,p.y)*(1.-smoothstep(3.63,3.72,p.y))*(1.-lobby);
+   outgoingLight+=(glint*.117+rim*.041)*(.19+.91*varnish)*vec3(.89,.94,.96);
    float wetStone=smoothstep(.29,.76,1.-abs(eye.y))*floorMask*lobby;
    float falloff=1.-smoothstep(.049,.46,abs(apron-.735));
    outgoingLight+=vec3(.019,.018,.016)*wetStone*falloff;
@@ -87,7 +68,10 @@ export async function architectureRooms(){
    float feet=1.-smoothstep(.035,.217,length(vec2(scope,p.x+25.87)));
    vec2 rack=max(abs(p.xz+vec2(25.768,11.649))-vec2(.085,.286),vec2(0.));
    float shelf=1.-smoothstep(0.,.119,length(rack));
-   outgoingLight*=1.-worktop*(.62*feet+.47*shelf);
+   float tool=1.-smoothstep(.006,.122,length(p.xz+vec2(25.857,13.787)));
+   float vials=1.-smoothstep(.015,.068,abs(p.x+25.989));
+   vials*=1.-smoothstep(.159,.232,abs(p.z+12.65));
+   outgoingLight*=1.-worktop*(.62*feet+.47*shelf+.45*tool+.24*vials);
    float corridor=step(-25.05,p.x)*lobby*(1.-smoothstep(.74,.92,apron));
    outgoingLight+=corridor*vec3(.035,.059,.071)*smoothstep(3.21,4.78,p.y);
    outgoingLight=mix(outgoingLight,vec3(2.18,1.88,1.54),luminaire);
@@ -121,7 +105,7 @@ export async function architectureRooms(){
    const u=attr.getX(i)/width+.5,v=.5-attr.getY(i)/drop
    const f=(u*folds+.045*Math.cos(u*15.6+phase)+.047*v*v)*Math.PI*2
    const pleat=Math.sin(f)+.18*Math.sin(2*f+.51)+.23*Math.sin(11*u+phase+v*.68)
-   const soft=.126+.074*Math.cos(f+.71)+.049*(1.-v)
+   const soft=(.129+.071*Math.cos(f+.71)+.049*(1.-v))*(.89+.11*Math.sin(29*u-1.5*v+phase))
    attr.setXYZ(i,x+.036*pleat+.026*v*v,y-v*drop+.012*Math.sin(9*u+phase)*v,z+u*width+.029*Math.sin(v*3.4+phase)*v)
    shade.push(soft,soft*.973,soft*.855)
   }

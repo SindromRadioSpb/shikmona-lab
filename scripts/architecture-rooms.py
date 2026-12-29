@@ -142,6 +142,8 @@ def bottle(x,y,z,r,h,idx):
     upright(col,x,y+h*.71,z,r,h*.124,8,r*.49)
     upright(slate if idx%2 else white,x,y+h*.833,z,r*.52,h*.167)
     upright(0xd6cfb7,x,y+h*.18,z,r+.001,h*.295)
+    box(0x7a7364,x-r-.0015,y+h*.34,z,.002,.005,r*1.029)
+    box(0x8b816e,x-r-.0015,y+h*.28,z,.002,.003,r*.81)
 
 def tasklight(x,y,z):
     upright(slate,x,y,z,.106,.027,14)
@@ -164,6 +166,13 @@ def sensor(x,y,z):
     rod(white,(x-.119,y+.19,z+.119),(x-.112,y+.19,z+.119),.028,12)
     upright(alloy,x,y+.064,z,.051,.051)
     upright(white,x,y+.115,z,.038,.037)
+    # Slide clip, optical bench stop and coarse/fine focus vernier.
+    box(alloy,x-.084,y+.204,z,.018,.018,.128)
+    box(slate,x-.098,y+.215,z-.052,.051,.021,.021)
+    rod(rubber,(x-.138,y+.19,z+.119),(x-.119,y+.19,z+.119),.016,12)
+    rod(alloy,(x-.052,y+.406,z+.034),(x+.05,y+.406,z+.034),.022,10)
+    for k in [-1,1]:
+        box(rubber,x-.071,y+.011,z+k*.106,.05,.023,.045)
 
 def archivelight(x,y,z):
     box(slate,x,y,z,.196,.026,.262)
@@ -173,12 +182,16 @@ def archivelight(x,y,z):
     for j in range(7):
         box(0x789a9a,x-.054,y+.164+j*.037,z-.072,.004,.012,rng.uniform(.132,.262))
     box(slate,x-.034,y+.31,z+.17,.053,.19,.072)
+    for i in range(9):
+        h=.028+.074*(.5+.5*sin(.88*i+x))
+        box(0x88a8a6,x-.063,y+.172+h/2,z+.053+.021*i,.008,h,.013)
     box(slate,x-.23,y+.016,z,.131,.026,.342)
 
 def cabinet(x,y,z,w,h,d,n):
     box(slate,x,y+.052,z,w-.071,.099,d-.041)
     box(blue,x,y+h*.51,z,w-.012,h-.115,d-.013)
     box(white,x,y+h,z,w+.067,.048,d+.048)
+    box(alloy,x-w*.5-.034,y+h-.02,z,.013,.023,d+.055)
     for i in range(n):
         zz=z+d*((i+.5)/n-.5)
         box(0x79928e if i%3!=1 else 0x8e9b94,x-w*.5,y+h*.53,zz,.029,h-.149,d/n-.013)

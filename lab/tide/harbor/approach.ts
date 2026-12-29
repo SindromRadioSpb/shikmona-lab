@@ -117,7 +117,7 @@ export async function approach(){
  rampWall(lime,-.97,.929,.216)
  rampWall(lime,.929,.991,.242)
  for(let i=0;i<8;i++){
-  const length=1.398,x=start+run*6+(i+.5)*length
+  const length=(-28.15-start-run*6)/8,x=start+run*6+(i+.5)*length
   box(lime,x,2.55,z+1.57,length-.009,2.13,.216,.012)
   box(lime,x,3.62,z+1.57,length-.007,.062,.242,.01)
  }

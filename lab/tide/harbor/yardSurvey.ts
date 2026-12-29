@@ -8,7 +8,7 @@ import paintUrl from './yardSurveyPaint.jpg'
 
 type Point=[number,number,number]
 type Plan=[number,number]
-type Finish='soil'|'asphalt'|'concrete'|'render'|'paving'|'galvanized'|'rust'|'blue'|'ochre'|'rubber'|'glazing'|'white'|'red'|'kerbBlue'|'hoop'|'paint'|'screen'|'wire'
+type Finish='soil'|'asphalt'|'concrete'|'render'|'paving'|'galvanized'|'rust'|'blue'|'ochre'|'rubber'|'glazing'|'white'|'red'|'kerbBlue'|'hoop'|'paint'|'screen'|'wire'|'diffuser'
 const up=new T.Vector3(0,1,0)
 
 /** Coastal service yard in the local frame of the laboratory. Anchors follow the public overhead view.
@@ -25,6 +25,7 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
  for(const tex of [aggregate,road])tex.wrapS=tex.wrapT=T.RepeatWrapping
  const surface=(color:number,roughness:number,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness})
  const materials:Record<Finish,T.MeshStandardMaterial>={
+  diffuser:new T.MeshStandardMaterial({color:0xcfc3aa,roughness:.63,emissive:0xffdfac,emissiveIntensity:.54}),
   soil:surface(0x473d2e,.95),asphalt:surface(0xd7cfc4,.94),
   concrete:surface(0xd6d6ca,.88),render:surface(0xd0d1c5,.84),paving:surface(0xc8cbca,.90),
   galvanized:surface(0x828a88,.50,.43),rust:surface(0x785745,.79,.24),
@@ -341,18 +342,105 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
  box('ochre',-12.93,5.16,-21.75,.90,.20,.35)
  beam('rubber',[-12.93,5.06,-21.74],[-12.93,4.24,-21.74],.014)
 
- // Lower, lightly bowed rectangular suncloth extends landward beyond the high rigid portal.
+ // The low suncloth between the higher ochre portal and the parking
+ // court has two independent catenaries. Its wall edge attaches above
+ // the sloped shed fascia, clear of the roof rather than through it.
  const skirtPts:number[]=[],skirtUv:number[]=[],skirtIndices:number[]=[]
- for(let j=0;j<=5;j++)for(let i=0;i<=22;i++){
-  const t=i/22,s=j/5
-  skirtPts.push(-24.95-9.25*t,4.58-.48*t-.39*Math.sin(Math.PI*t)-.14*Math.sin(Math.PI*s)+.026*Math.cos(t*6*Math.PI+s),-18.32-3.24*s-1.82*t)
-  skirtUv.push(t,s)
-  if(i&&j){const k=j*23+i;skirtIndices.push(k-1,k,k-23,k-1,k-23,k-24)}
+ const columns=72,rows=16
+ function skirtPoint(t:number,s:number):Point{
+  const x=-25.54-8.66*t,zOpen=-18.22-1.92*t,zShed=-21.76-.76*t
+  const tension=Math.sin(Math.PI*t),across=Math.sin(Math.PI*s)
+  const open=4.516-.387*t-.247*tension,shed=4.504-.32*t-.043*tension
+  const wrinkle=.019*Math.sin(t*33.5+s*2.3)+.012*Math.sin(s*38.7+t*3.6)
+  const y=open*(1-s)+shed*s-.146*across*tension+wrinkle*across*tension
+  return [x,y,zOpen+(zShed-zOpen)*s]
+ }
+ for(let j=0;j<=rows;j++)for(let i=0;i<=columns;i++){
+  const t=i/columns,s=j/rows
+  skirtPts.push(...skirtPoint(t,s));skirtUv.push(t,s)
+  if(i&&j){
+   const k=j*(columns+1)+i
+   skirtIndices.push(k-1,k,k-columns-1,k-1,k-columns-1,k-columns-2)
+  }
  }
  const shade=new T.BufferGeometry()
- shade.setAttribute('position',new T.Float32BufferAttribute(skirtPts,3));shade.setAttribute('uv',new T.Float32BufferAttribute(skirtUv,2));shade.setIndex(skirtIndices);shade.computeVertexNormals();add('screen',shade)
- for(const z of [-20.14,-23.38])beam('galvanized',[-34.2,1.03,z],[-34.2,4.09,z],.056)
- for(const z of [-20.14,-23.38])beam('galvanized',[-34.2,4.10,z],[-34.2,3.92,z-.53],.014)
+ shade.setAttribute('position',new T.Float32BufferAttribute(skirtPts,3))
+ shade.setAttribute('uv',new T.Float32BufferAttribute(skirtUv,2))
+ shade.setIndex(skirtIndices);shade.computeVertexNormals();add('screen',shade,'mapped')
+ const cloth=materials.screen
+ cloth.userData.fabric=wearMap
+ cloth.onBeforeCompile=shader=>{
+  shader.uniforms.canvasWear={value:wearMap}
+  shader.vertexShader='varying vec2 seamUV;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nseamUV=uv;')
+  shader.fragmentShader='uniform sampler2D canvasWear;varying vec2 seamUV;\n'+shader.fragmentShader
+   .replace('#include <color_fragment>',`#include <color_fragment>
+    vec2 cloth=seamUV*vec2(8.66,3.33-1.05*seamUV.x);
+    vec2 edge=min(seamUV,1.-seamUV)*vec2(8.66,3.);
+    float border=min(edge.x,edge.y);
+    float aa=clamp(fwidth(cloth.x)+fwidth(cloth.y),.0005,.096);
+    float panel=abs(fract(seamUV.x*7.+.5)-.5)*1.237;
+    float selvage=1.-smoothstep(.031,.051+aa*.5,border);
+    float hem=1.-smoothstep(.013,.019+aa*.45,panel);
+    float stitch=1.-smoothstep(.0008,.0029+aa*.29,abs(panel-.012));
+    float knot=sin(cloth.y*722.5)*(.5-.5*smoothstep(.002,.011,aa));
+    vec3 weather=texture2D(canvasWear,cloth*vec2(.207,.317)).rgb;
+    vec3 fleck=texture2D(canvasWear,cloth*vec2(1.86,2.04)).rgb;
+    float stain=smoothstep(.49,.77,weather.g+.221*(fleck.r-.47)+.16*selvage);
+    vec2 grain=sin(1980.*cloth)*(1.-smoothstep(.001,.004,aa));
+    diffuseColor.rgb*=.74+.257*weather.r+.181*fleck.g+.051*(grain.x+grain.y);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.756,.69,.57),stain);
+    diffuseColor.rgb*=1.-.17*selvage-.12*hem-.07*stitch*(.75+knot);
+   `)
+   .replace('#include <opaque_fragment>',`
+    // Diffuse transmission through the weave, subdued at doubled hems.
+    float scatter=(1.-.34*hem-.44*selvage)*(.132+.125*weather.g);
+    if(!gl_FrontFacing)outgoingLight+=diffuseColor.rgb*vec3(1.,.90,.73)*scatter;
+    #include <opaque_fragment>`)
+ }
+ for(const v of [0,1]){
+  const edge=Array.from({length:13},(_,i)=>vec(skirtPoint(i/12,v)))
+  add('galvanized',new T.TubeGeometry(new T.CatmullRomCurve3(edge),24,.026,6))
+  beam('galvanized',[-34.2,v?4.02:1.03,edge[12].z],skirtPoint(1,v),.056)
+  box('galvanized',-34.2,edge[12].y,edge[12].z,.167,.128,.172)
+  box('rubber',-34.2,v?4.022:1.714,edge[12].z,.226,.076,.239)
+  if(!v)box('concrete',-34.2,1.541,edge[12].z,.228,.284,.241)
+ }
+ for(const i of [1,3,5]){
+  const [x,y,z]=skirtPoint(i/7,1)
+  box('galvanized',x,4.043,z,.268,.054,.186)
+  beam('galvanized',[x,4.045,z],[x,y,z],.035,6)
+ }
+ for(let j=1;j<7;j++){
+  const [x,y,z]=skirtPoint(j/7,0)
+  box('rubber',x,y-.011,z-.016,.096,.041,.08)
+  beam('galvanized',[x,y-.042,z-.033],[x,y+.032,z-.033],.017,6)
+ }
+ beam('galvanized',skirtPoint(1,0),skirtPoint(1,1),.041)
+ beam('galvanized',[-34.2,3.705,-20.14],skirtPoint(.919,0),.029,6)
+ // Shielded wall lights on the inside of the service return.
+ // Use the existing slope of the shed to locate every fixing.
+ const returnZ=(x:number)=>south[1]+sd/(2*Math.cos(.08))+Math.tan(.08)*(x-south[0])
+ const cable=(x:number,y:number):Point=>[x,y,returnZ(x)+.049]
+ beam('galvanized',cable(-35.12,3.675),cable(-25.62,3.675),.017,6)
+ for(let j=0;j<12;j++){
+  const x=-34.93+j*.817
+  box('rust',x,3.675,returnZ(x)+.033,.042,.108,.084,-.08)
+ }
+ beam('galvanized',cable(-35.12,3.675),cable(-35.12,2.109),.017,6)
+ box('rubber',-35.12,2.193,returnZ(-35.12)+.051,.148,.205,.108,-.08)
+ for(const x of [-32.431,-27.12]){
+  const z=returnZ(x)
+  beam('galvanized',cable(x,3.68),cable(x,3.518),.022)
+  box('rubber',x,3.468,z+.031,.463,.20,.087,-.08)
+  box('galvanized',x,3.468,z+.086,.422,.162,.064,-.08)
+  box('galvanized',x,3.557,z+.109,.475,.019,.205,-.08)
+  box('diffuser',x,3.461,z+.14,.385,.129,.091,-.08)
+  for(let j=-2;j<=2;j++){
+   const dx=j*.081
+   box('galvanized',x+dx,3.462,z+.194+dx*.08,.009,.166,.013,-.08)
+  }
+  for(const y of [3.39,3.531])box('galvanized',x,y,z+.193,.414,.01,.014,-.08)
+ }
  // The low slipway canopy in 106, 174 and 205 is beyond the seaward fence.
  // Its hoop feet sit on the plinth. The cover tucks in between successive ribs.
  const x0=-70.84,x1=-57.16,zMid=17,halfSpan=3.83,plinth=1.13,spring=plinth+.145

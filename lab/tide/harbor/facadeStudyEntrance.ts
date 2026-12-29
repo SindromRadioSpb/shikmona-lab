@@ -7,7 +7,7 @@ type Fabric={
  box:(m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,tilt?:number)=>void
  tube:(m:T.Material,a:T.Vector3,b:T.Vector3,r:number,sides?:number)=>void
 }
-type Finish={wall:T.Material;cover:T.Material;shade:T.Material;frame:T.Material;light:T.Material;seal:T.Material;roof:T.Material;inland:T.Material;inner:T.Material;reflect:T.Material;sampleGlass:T.Material}
+type Finish={wall:T.Material;cover:T.Material;shade:T.Material;frame:T.Material;light:T.Material;seal:T.Material;roof:T.Material;inland:T.Material;inner:T.Material;reflect:T.Material;sampleGlass:T.Material;lamp:T.Material}
 const P=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 
 /** The landward court seen across the palms in files 026 and 031.
@@ -25,7 +25,7 @@ export function landwardGallery(f:Fabric,m:Finish){
  function glazing(x:number,z0:number,z1:number,y0:number,y1:number,n:number,mat:T.Material){
   skin(mat,x,z0,z1,y0,y1)
   for(let j=0;j<=n;j++)f.box(m.frame,x-.027,(y0+y1)/2,z0+(z1-z0)*j/n,.091,y1-y0,.055)
-  for(const t of [0,mat===m.sampleGlass&&y0<3?.741:.55,1])f.box(m.frame,x-.028,y0+(y1-y0)*t,(z0+z1)/2,.089,.058,z1-z0)
+  for(const t of [0,(mat===m.sampleGlass&&y0<3) ? .741 : .55,1])f.box(m.frame,x-.028,y0+(y1-y0)*t,(z0+z1)/2,.089,.058,z1-z0)
  }
  function parapet(x:number,z0:number,z1:number,y:number){
   f.box(m.frame,x-.02,y+.027,(z0+z1)/2,.22,.053,z1-z0+.14)
@@ -129,6 +129,22 @@ export function landwardGallery(f:Fabric,m:Finish){
   f.tube(m.frame,P(cx-1.014,half+.95,z1),P(cx-1.014,half+.95,z1+1.4),.03,6)
  }
 
+ // End each run of stair glazing beneath the slab, with recessed
+ // landing lights, upper sashes and a service duct inside the atrium.
+ for(const floor of [5.72,10.69,15.43]){
+  for(const z of [-7.26,-1.32]){
+   f.box(m.shade,screen+.871,floor-.193,z,.252,.118,1.13)
+   f.box(m.lamp,screen+.871,floor-.266,z,.206,.033,1.024)
+   f.box(m.frame,screen+.739,floor-.239,z,.011,.084,1.139)
+  }
+  f.box(m.frame,screen+.355,floor-.084,-4.42,.098,.159,8.215)
+ }
+ for(const z of [-7.982,-7.794]){
+  f.tube(m.frame,P(screen+.65,2.034,z),P(screen+.65,15.35,z),.05,8)
+  for(const y of [4.87,7.66,9.34,12.83,14.21]){
+   f.box(m.shade,screen+.72,y,z,.257,.059,.121)
+  }
+ }
  // South return: upper strip with pale opaque panes; its parapet is mottled salts and peeled coating.
  const fSouth=-24.05,zSouth=-18.05
  band(fSouth,zSouth,left-.31,10.28,11.90,2.05)
@@ -248,7 +264,7 @@ export function landwardGallery(f:Fabric,m:Finish){
  f.box(m.seal,-27.649,4.387,-12.379,.051,.047,4.874)
  for(const z of [-14.059,-12.61,-11.074]){
   f.box(m.frame,-27.05,4.362,z,.766,.071,.128)
-  f.box(m.light,-27.05,4.326,z,.723,.019,.086)
+  f.box(m.lamp,-27.05,4.326,z,.723,.019,.086)
  }
  for(const [z0,z1] of [[-14.65,-12.58],[-12.58,-10.16]]){
   glazing(x,z0,z1,2.106,4.36,2,m.sampleGlass)
@@ -268,6 +284,11 @@ export function landwardGallery(f:Fabric,m:Finish){
    f.box(m.seal,x-.126,3.793,z,.019,.021,width*.46)
    f.box(m.frame,x-.081,4.29,z,.104,.054,width*.46)
    for(const edge of [-1,1])f.box(m.frame,x-.085,4.055,z+edge*width*.222,.073,.478,.032)
+   for(const u of [-1,1]){
+    const post=z+u*width*.183
+    f.box(m.seal,x-.113,4.282,post,.037,.038,.066)
+    f.tube(m.frame,P(x-.121,4.281,post-.041),P(x-.121,4.281,post+.041),.013,6)
+   }
    f.box(m.frame,x-.136,3.844,z,.052,.039,.153)
    f.box(m.seal,x-.166,3.85,z,.029,.016,.12)
   }
