@@ -90,8 +90,9 @@ export async function campusArchitecture(){
  marineFinish(precast,maps,'precast')
  // Shallow wet patches are concentrated around the four roof drains.
  membrane.onBeforeCompile=shader=>{
+  shader.uniforms.roofSediment={value:maps.mineral}
   shader.vertexShader='varying vec2 roofLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroofLocal=position.xz;')
-  shader.fragmentShader=`varying vec2 roofLocal;
+  shader.fragmentShader=`uniform sampler2D roofSediment;varying vec2 roofLocal;
    float roofHash(vec2 p){return fract(sin(dot(p,vec2(17.13,73.8)))*19753.13);}
    float roofNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(roofHash(i),roofHash(i+vec2(1.,0.)),f.x),mix(roofHash(i+vec2(0.,1.)),roofHash(i+1.),f.x),f.y);}
   `+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
@@ -104,13 +105,28 @@ export async function campusArchitecture(){
     float shadow=1.-smoothstep(.05,.64,length(plant));
     diffuseColor.rgb*=1.-.38*dirt-.41*shadow;
     float wear=roofNoise(p*.33+vec2(19.,-.7));
-    diffuseColor.rgb*=mix(.85,1.04,wear)*(1.-wet*.30);
-    roughnessFactor=clamp(roughnessFactor-.18*wear-.37*wet,.17,.94);`)
+    // Weathered mineral coating. Roll width follows the physical seams.
+    vec3 gravel=texture2D(roofSediment,p*vec2(.142,.26)+.026*wear).rgb;
+    vec3 saltBed=texture2D(roofSediment,mat2(.24,.068,-.068,.24)*p).rgb;
+    float roll=(p.x+6.395)/1.38;
+    float footprint=clamp(fwidth(roll),.001,.34);
+    float joint=abs(fract(roll+.5)-.5);
+    float overlap=(1.-smoothstep(.003,.028+footprint,joint))*min(1.,.054/footprint);
+    float weathering=mix(.91,1.06,roofHash(vec2(floor(roll),49.1)));
+    float ridge=min(abs(p.y+8.13),abs(p.y-8.27));
+    float splash=(1.-smoothstep(.039,.42,ridge))*smoothstep(7.1,8.,p.x);
+    float soil=mix(.71,1.14,clamp(.30+.65*gravel.g+.32*saltBed.g+.23*wear,0.,1.));
+    float hatches=length(max(vec2(0.),abs(p-vec2(16.,-2.))-vec2(.43,.50)));
+    float service=1.-smoothstep(.0,.69,hatches+gravel.g*.14);
+    diffuseColor.rgb*=mix(.84,1.04,wear)*weathering*soil;
+    diffuseColor.rgb*=1.-.21*overlap-.20*splash-.39*service-.32*wet;
+    diffuseColor.rgb*=mix(vec3(.97,.974,.96),vec3(.81,.81,.758),smoothstep(.44,.78,wear)*saltBed.g);
+    roughnessFactor=clamp(roughnessFactor-.16*wear-.39*wet+.075*overlap,.17,.94);`)
  }
  const f=new Fabric()
  const finish=(name:string,color:number,roughness:number,metalness=0)=>
   new T.MeshStandardMaterial({name,color,roughness,metalness})
- const lamp=new T.MeshStandardMaterial({name:'Loggia · recessed lights',color:0xc9c2b3,emissive:0xffe1ba,emissiveIntensity:.69})
+ const lamp=new T.MeshStandardMaterial({name:'Loggia Â· recessed lights',color:0xc9c2b3,emissive:0xffe1ba,emissiveIntensity:.69})
  const seal=finish('Recessed seal and drip groove',0x39403e,.90)
  const sill=finish('Faded anodized aluminium',0x89908d,.42,.66)
  const fascia=finish('Warm sunshade enamel',0xbcb7a8,.65,.20)

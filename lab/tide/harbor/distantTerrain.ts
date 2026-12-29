@@ -144,6 +144,16 @@ export function districtMaterial(mat:T.MeshStandardMaterial,survey:T.Texture){
     roadBase+=vec3(.19,.17,.13)*curb;
     float medianDirt=1.-smoothstep(.24,1.46,abs(shoulder-9.1));
     roadBase*=1.-.19*medianDirt;
+    // 085: a weathered median and a narrow pale margin beside the railway.
+    float runOver=texture2D(groundGrain,vec2(side*.178,reach*.013)+dryCover*.09).g;
+    roadBase*=clamp(.75+1.29*runOver+.076*dryStone+.14*debris,.68,1.27);
+    float beds=1.-smoothstep(.68,.86+aa,shoulder);
+    roadBase=mix(roadBase,vec3(.038,.056,.024)*mottled,beds*.8);
+    float crown=1.-smoothstep(.055,.070+aa,abs(shoulder-.91));
+    roadBase+=vec3(.118,.102,.066)*crown;
+    float tirePair=abs(abs(fract((shoulder-.79)/3.77)-.5)-.193);
+    float wear=(1.-smoothstep(.017,.063+aa*.076,tirePair))*tarmac*(1.-median);
+    roadBase*=1.-wear*.16;
     diffuseColor.rgb=mix(diffuseColor.rgb,roadBase,planted);
     // Keep a broken nearshore beach rather than a featureless line where
     // the air-photo coverage stops south of the headland.
@@ -154,7 +164,15 @@ export function districtMaterial(mat:T.MeshStandardMaterial,survey:T.Texture){
     diffuseColor.rgb=mix(diffuseColor.rgb,beachTone*salt*mottled,outerBeach*.88);
     #include <alphamap_fragment>`)
    .replace('#include <aomap_fragment>',`#include <aomap_fragment>
-    reflectedLight.directDiffuse*=1.-.95*sunWall;
+    // The crossing is outside the sun shadow frustum. Intersect the sun
+    // ray with its surveyed horizontal deck and soften the rail edges.
+    float shadowRise=max(0.,14.66-hillAltitude);
+    vec2 projected=land+vec2(.7721,-.2594)*shadowRise;
+    float reachBridge=dot(projected-vec2(-331.55,17.71),vec2(.68448,.72903));
+    float sideBridge=dot(projected-vec2(-331.55,17.71),vec2(-.72903,.68448));
+    float crossShadow=(1.-smoothstep(1.14,1.72,abs(sideBridge)))*smoothstep(-.56,.23,reachBridge)*(1.-smoothstep(32.7,33.56,reachBridge));
+    reflectedLight.directDiffuse*=1.-.95*max(sunWall,crossShadow);
+    reflectedLight.indirectDiffuse*=1.-.14*crossShadow;
     reflectedLight.indirectDiffuse*=1.-.13*sunWall;
     reflectedLight.indirectSpecular*=1.-.32*sunWall;`)
  }

@@ -17,6 +17,7 @@ import skyCompact from './harbor/harbor-cloud-small.hdr?url'
 import dayCompact from './harbor/harbor-day-small.hdr?url'
 import {shot,type Landmark} from './harbor/viewpoints'
 import {WalkSurface,EYE_HEIGHT,lookDirection,orientation,turn,validSavedPose,visitorFov,lookScale,type Pose} from './harbor/navigation'
+import {coastalTraffic} from './harbor/avenueTraffic'
 import {coastalFlight} from './harbor/coastalFlight'
 import {anchorage} from './harbor/anchorage'
 import lampUrl from './world/task-light.hdr?url'
@@ -86,6 +87,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  const reflection=new T.PMREMGenerator(gl)
  const gust={value:0}
  let air:Awaited<ReturnType<typeof coastalAir>>|undefined
+ let moveTraffic:ReturnType<typeof coastalTraffic>|undefined
  let flight:Awaited<ReturnType<typeof coastalFlight>>|undefined
  let disposed=false,raf=0,observer:ResizeObserver|undefined,visibility:IntersectionObserver|undefined,visible=true,mode:SiteView='room',weather=!reduced
  let spin=false,angle=0,clock=0,previous=0,latestPan=-3,latestDrops=-3,latestDistance=-3
@@ -423,7 +425,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
      if(gl.getPixelRatio()!==ratio){gl.setPixelRatio(ratio);draw()}
     }
    }else pacer.reset()
-   if(weather){clock+=dt;flight?.update(clock);rain.update(clock,cam.position);gust.value=clock;sea!.water.material.uniforms.time.value=clock;pane.material.uniforms.t.value=clock}
+   if(weather){clock+=dt;flight?.update(clock);if(mode==='orbit')moveTraffic?.(clock);rain.update(clock,cam.position);gust.value=clock;sea!.water.material.uniforms.time.value=clock;pane.material.uniforms.t.value=clock}
    if(spin&&shaft&&needle&&small&&plunger){
     angle=(angle+dt*45)%360;const value=read(defaults,0,angle)
     shaft.rotation.x=angle*Math.PI/180;needle.rotation.z=-value*Math.PI/500;small.rotation.z=value*Math.PI/5000;plunger.position.y=value/1000
@@ -526,6 +528,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   installStrandSurface(terrain,water.maps,water.water.material.uniforms.time)
   passage.add(passageRubble(walkGround,water.maps))
   trimSlipPath(terrain)
+  moveTraffic=coastalTraffic(terrain,groundHeight)
   terrain.add(yard)
   terrain.rotation.y=T.MathUtils.degToRad(38)
   terrain.position.copy(V(-9,0,-6).applyAxisAngle(up,terrain.rotation.y))

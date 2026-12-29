@@ -32,7 +32,7 @@ const srv=await createServer({configFile:resolve(source,'lab/vite.config.mjs'),c
    assert(code.includes('  cacheMirror(water.water)'))
    return code.replace('  cacheMirror(water.water)',`
     globalThis.survey={T,gl,scene,cam,nav,control,paint,observeAt,walkGround,lighting,shot,
-      setTime(t){clock=t;gust.value=t;flight?.update(t);rain.update(t,cam.position);sea.water.material.uniforms.time.value=t}
+      setTime(t){clock=t;gust.value=t;if(typeof moveTraffic!=='undefined')moveTraffic(t);flight?.update(t);rain.update(t,cam.position);sea.water.material.uniforms.time.value=t}
     }
     cacheMirror(water.water)`)
   }
@@ -41,6 +41,12 @@ const srv=await createServer({configFile:resolve(source,'lab/vite.config.mjs'),c
 await srv.listen()
 const browser=await chromium.launch({channel:'chrome',args:['--ignore-gpu-blocklist','--enable-precise-memory-info']})
 const views={
+ bridge:[[-309,62,169],[-246,11,225],20],
+ boulevard:[[-172,48,62],[-238,7,173],27],
+ coastRoad:[[-220,55,141],[-245,6,202],49],
+ overlook:[[-115,30,120],[-380,76,217],27],
+ lock:[[-28.60,4.35,-8.69],[-28.2,3.74,-8.465],49],
+ lens:[[-27.21,3.34,-13.175],[-26.28,3.157,-13.44],50],
  clouds:[[54,2.4,-63],[121,35,-113],39],telecloud:[[52,3,-62],[125,32,-112],17],
  horizon:[[54,2.4,-63],[645,2.4,-527],47],
  sun:[[55,2.2,-44],[90,80.2,-97],45],
@@ -76,6 +82,11 @@ const views={
  pavement:[[-54.3,3.38,10.94],[-53,1.74,12.67],44],
  footway:[[-48.89,3.49,13.39],[-45,1.96,13.84],53],
  post:[[-45.6,3.495,13.18],[-44.51,2.31,14.51],54],
+ detailCycle:[[-35.96,3.47,12.71],[-35.15,2.35,14.22],50],
+ handlebar:[[-34.53,3.28,13.51],[-34.89,2.71,14.45],44],
+ yellow:[[-32.38,3.38,11.42],[-31.25,2.63,14.09],53],
+ clip:[[-44.84,3.5,13.72],[-45.2,3.13,14.51],47],
+ cover:[[-49.1,3.38,10.95],[-48.53,1.704,11.6],37],
  cycle:[[-39,3.38,11.53],[-35.5,2.39,14.11],54],
  crossRoad:[[-45,3.38,10.19],[-61,2.79,8.5],55],
  roadside:[[-64.4,3.32,7.49],[-45,6.44,8.7],55]

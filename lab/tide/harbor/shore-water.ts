@@ -414,6 +414,20 @@ export async function surf(){
   float distant=farField*openWater;
   vec3 reducedSky=mix(seaReflection,vec3(.11,.19,.31),distant*mix(.22,.49,clearDay));
   vec3 waterTone=mix(base,reducedSky*vec3(.67,.81,.96),reflection*(1.-.11*openWater-.39*distant));
+  // Looking down through the swell (047 and 085) reveals runnels of
+  // suspended material near the shoals. Recover colour and wind contrast
+  // before the same aerial perspective as the rocks and hulls is applied.
+  float clearViewAbove=clearDay*smoothstep(21.,100.,cameraPosition.y);
+  float openReach=clearViewAbove*smoothstep(39.,104.,distanceToSea)*(.55+.45*openWater);
+  float offshoreBody=smoothstep(16.,138.,shoreD+29.*gust.y);
+  vec3 waterColumn=mix(vec3(.60,.99,.99),vec3(.36,.69,1.03),offshoreBody);
+  float driftContrast=clamp(.97+.18*gust.r+.22*gust.g+.41*longWind.b+.17*windBands,.62,1.35);
+  waterTone*=mix(vec3(1.),waterColumn*driftContrast,openReach);
+  // Expose only an occasional sun-facing facet of the larger wave trains.
+  float fragmentSpan=length(fwidth(fetch));
+  float windFacet=smoothstep(.66,.81,.37*gust.g+.68*longWind.b+.54*chopA.b);
+  float onSwell=windFacet*openReach*(1.-smoothstep(2.4,6.3,fragmentSpan));
+  waterTone+=vec3(.38,.44,.49)*onSwell*shadowMask;
   // Attenuate troughs and transmit green light at the thin crest.
   float tipLight=smoothstep(.38,.91,compression+.83*crest)*damp*horizonFade;
   float swellLight=smoothstep(-.18,.08,crest+.28*(compression-.5));
