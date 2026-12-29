@@ -143,33 +143,36 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
  group.add(shells)
  const rock=new T.MeshStandardMaterial({map:capping,vertexColors:true,roughness:.81,normalMap:pores})
  rock.onBeforeCompile=s=>{
+  s.uniforms.saltGrain={value:pores}
   s.vertexShader='varying vec3 tideRock;varying float crownLight;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    tideRock=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
    crownLight=smoothstep(-.23,.62,position.y);`)
-  s.fragmentShader='varying vec3 tideRock;varying float crownLight;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  s.fragmentShader='varying vec3 tideRock;varying float crownLight;uniform sampler2D saltGrain;\n'+s.fragmentShader.replace('#include <map_fragment>',`
     vec3 rockNormal=abs(normalize(vNormal*mat3(viewMatrix)));
     vec3 weights=rockNormal*rockNormal;
     vec3 tint=texture2D(map,tideRock.xz*1.49).rgb;
     vec3 pigment=weights.y*tint+weights.x*texture2D(map,tideRock.zy*1.49).rgb+
      weights.z*texture2D(map,tideRock.xy*1.49).rgb;
     pigment*=clamp(.48+3.33*texture2D(map,tideRock.xz*3.21+tideRock.y*.78).g,.64,1.42);
-    float darkEdge=.118+.11*tint.g+.035*sin(tideRock.x*3.7+tideRock.z*4.6);
+    float darkEdge=.067+.11*tint.g+.035*sin(tideRock.x*3.7+tideRock.z*4.6);
     float algae=1.-smoothstep(darkEdge-.04,darkEdge+.13,tideRock.y);
     vec2 veins=vec2(tideRock.x+.64*tideRock.z,tideRock.y+.12*tideRock.x-.38*tideRock.z);
     float pits=texture2D(map,veins*5.36).g;
+    vec2 exposed=texture2D(saltGrain,tideRock.xz*1.87+tideRock.y*vec2(1.03,-.76)).xy*2.-1.;
+    float gnaw=clamp(.91+1.89*exposed.x-1.14*exposed.y,.36,1.42);
     float plane=tideRock.y+.14*tideRock.x-.07*tideRock.z+.012*pits;
     float cleft=abs(fract(plane*12.+.28*tint.g)-.5);
     float fissure=(1.-smoothstep(.011,.091,cleft))*(1.-smoothstep(.009,.035,fwidth(plane)));
-    pigment*=clamp(.43+4.2*pits,.55,1.47)*(1.-.31*fissure);
+    pigment*=gnaw*clamp(.44+4.2*pits,.55,1.47)*(1.-.31*fissure);
 
-    diffuseColor.rgb*=mix(pigment,vec3(pigment.g),.39)*vec3(2.02,2.19,2.54);
+    diffuseColor.rgb*=mix(pigment,vec3(pigment.g),.39)*vec3(1.93,2.24,2.60);
     diffuseColor.rgb*=mix(.36,1.23,crownLight)*mix(vec3(1.),vec3(.54,.61,.51),algae);`)
     .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-     roughnessFactor=mix(.89,.35,algae)-.14*pits;`)
+     roughnessFactor=mix(.96,.63,algae)-.09*pits;`)
   .replace('#include <normal_fragment_maps>',`
    vec3 bubble=texture2D(normalMap,veins*2.74).xyz*2.-1.;
    mat3 faceFrame=getTangentFrame(-vViewPosition,normal,veins);
-   normal=normalize(faceFrame*vec3(bubble.xy*.73,1.));`)
+   normal=normalize(faceFrame*vec3(bubble.xy*1.51+exposed*.77,1.));`)
  }
  // Contact uses the same matrices as the render. Keep larger stones
  // rounded and irregular at eye level, reduce triangle count on small chips.

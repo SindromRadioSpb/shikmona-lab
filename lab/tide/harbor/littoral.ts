@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import models from './littoral.glb?url'
 import type {Terrain} from './landscapeHabitat'
@@ -6,13 +7,13 @@ import {habitat,foredune,wheelLine} from './landscapeHabitat'
 import shoreline from './landscapeShoreline.json'
 
 export async function loadSpecimens(){
- const {scene}=await new GLTFLoader().loadAsync(models)
+ const {scene}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(models)
  const geometry=(name:string)=>{
   const found=scene.getObjectByName(name)
   if(!(found instanceof T.Mesh)||!found.geometry.hasAttribute('color'))throw Error('Invalid littoral mesh '+name)
   return found.geometry as T.BufferGeometry
  }
- return {notch:geometry('Notch'),bed:geometry('Bedrock'),flake:geometry('Flake'),
+ return {channel:geometry('Channel'),notch:geometry('Notch'),bed:geometry('Bedrock'),flake:geometry('Flake'),
   herbs:[geometry('SandSpurge'),geometry('Umbels'),geometry('StrapLeaves')]}
 }
 export type Specimens=Awaited<ReturnType<typeof loadSpecimens>>

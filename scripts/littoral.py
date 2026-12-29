@@ -192,6 +192,77 @@ for i, name in enumerate(('Bedrock', 'Notch', 'Flake')):
 fennel()
 lily()
 perennial()
+# Preserve the original photographic registration data while replacing
+# the heightfield's clipped top and extruded flank with closed volumes.
+def shoulders():
+    import ast
+    bed = Form('Channel')
+    script = root / 'concepts/environment/pilot/shore_selection.py'
+    traces = [ast.literal_eval(ast.Tuple(elts=n.value.args,ctx=ast.Load()))
+              for n in ast.parse(script.read_text(encoding='utf-8')).body
+              if isinstance(n, ast.Expr) and isinstance(n.value, ast.Call)
+              and getattr(n.value.func, 'id', '') == 'shoulder']
+    assert len(traces)==3
+
+    def trace(points,u):
+        for (x,y),(a,b) in zip(points,points[1:]):
+            if x <= u <= a:
+                return y+(b-y)*(u-x)/(a-x)
+        return points[-1][1]
+
+    def slope(pixel):
+        v = (270.-pixel)/450.
+        return (v-80/450)/(1+v*80/450)
+
+    eye = Vector((41.,69.,0))
+    approach = Vector((-41.,-69.,0)).normalized()
+    across = Vector((approach.y,-approach.x,0))
+    for piece,(top,foot,d,b,seed) in enumerate(traces):
+        origin = len(bed.p)
+        cols, rows = (66,32) if piece!=1 else (47,28)
+        for j in range(cols+1):
+            fraction = j/cols
+            fade = max(.0, min(1., 9*min(fraction,1-fraction)))
+            u = top[0][0]+fraction*(top[-1][0]-top[0][0])
+            front = -1.1/slope(trace(foot,u))
+            high = max(.025,1.1+(front+d)*slope(trace(top,u)))
+            high = high*(.73+.27*fade)
+            # Underside is below low water. Upper faces flare seaward
+            # above an eroded basal notch. Back thickness is inferred.
+            for i in range(rows):
+                a = i*2*pi/rows
+                z = sin(a)*(high if i<rows/2 else .54)
+                base = d-cos(a)*(d if cos(a)>=0 else b)
+                depth = front+.24+(base-.24)*(.66+.34*fade)
+                horiz = (u-236.)/450*(depth*.984562+(1.1-z)*.175033)
+                p = across*horiz+approach*depth+up*z
+                n = noise.noise(p*3.4)
+                crust = noise.noise(p*11.4)
+                pore = noise.noise(p*21.3)
+                folded = z-.11*horiz+.095*depth+.066*n
+                cut = exp(-((folded-.36)/.055)**2)
+                fissure = exp(-((horiz*.64+depth*.49+.06*sin(depth*4.3)+seed+.031*n)/.045)**2)
+                gnaw = exp(-((z-.148)/.069)**2)*(.64+.36*n)
+                wear = .087*n+.032*crust+.017*pore-.047*cut-.094*fissure-.057*gnaw
+                direction = -approach*cos(a)+up*sin(a)
+                p += direction*wear + across*(.046*n + .02*crust)
+                if not fade:
+                    p += across*(.038 if j else -.038)
+                k = bed.point(eye+p,(.91,.79,.56),.86+.17*n-.31*cut-.33*fissure)
+                if j:
+                    m = k+1 if i+1<rows else k+1-rows
+                    bed.faces.append((k-rows,k,m,m-rows))
+        for side in (0,cols):
+            k = origin+side*rows
+            mid = sum((Vector(pt) for pt in bed.p[k:k+rows]), Vector())/rows
+            tip = bed.point(mid+across*(.079 if side else -.079),(.58,.44,.21))
+            for i in range(rows):
+                a,b = k+i,k+(i+1)%rows
+                bed.faces.append((a,b,tip) if side==0 else (b,a,tip))
+    bed.build((0,0,0),stone)
+
+shoulders()
+
 bpy.ops.wm.save_as_mainfile(filepath=str(source/'littoral.blend'), compress=True)
 bpy.ops.export_scene.gltf(filepath=str(root/'lab/tide/harbor/littoral.glb'), export_format='GLB',
     export_materials='NONE', export_vertex_color='ACTIVE', export_active_vertex_color_when_no_material=True,

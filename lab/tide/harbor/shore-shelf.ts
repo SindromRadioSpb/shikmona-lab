@@ -129,6 +129,10 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
    vec2 bankUv=(p-vec2(25.,-79.))/vec2(30.,29.);
    float nearStone=texture2D(selectedBank,bankUv).g*
     step(0.,min(min(bankUv.x,bankUv.y),min(1.-bankUv.x,1.-bankUv.y)));
+   // The hand-traced channel shoulders now extend above the old 8-bit
+   // elevation ceiling. Use their own rock material up to the rim.
+   float channelFace=step(35.,p.x)*step(p.x,42.)*step(-68.6,p.y)*step(p.y,-64.7);
+   nearStone=max(nearStone,channelFace);
    vec3 weights=pow(abs(surfaceN)+.001,vec3(4.));
    weights/=dot(weights,vec3(1.));
    vec3 fleck=texture2D(selectedRock,ledge.zy*1.12).rgb*weights.x+
@@ -163,18 +167,40 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
    float viewFace=smoothstep(-.12,.27,dot(surfaceN,normalize(-toPoint)));
    float coverage=observedFace.a*within*viewFace*(1.-smoothstep(4.6,6.8,hor))*nearStone;
    vec3 sampleRock=observedFace.rgb*vec3(.47,.47,.43)*mix(.25,.91,1.-saturated*.77);
-   nativeRock=mix(nativeRock,sampleRock,coverage*.85)*patina;
+   nativeRock=mix(nativeRock,sampleRock,coverage*.73)*patina;
+   // Fluted weathering in the intertidal sandstone. Avoid stretching
+   // the photographs across vertical faces or interpolating their sky.
+   vec2 etched=vec2(dot(ledge,vec3(.74,.18,-.61)),ledge.y+.09*p.x+.18*p.y);
+   vec3 micro=ledge*4.12+fleck.g*.009;
+   vec3 grit=texture2D(selectedRock,micro.yz).rgb*weights.x+
+      texture2D(selectedRock,micro.xz).rgb*weights.y+
+      texture2D(selectedRock,micro.xy).rgb*weights.z;
+   vec3 specks=texture2D(grains,etched*7.4).rgb;
+   float hollow=1.-smoothstep(.104,.262,grit.g+.086*specks.r);
+   float shellFleck=smoothstep(.40,.72,specks.g+.16*grit.r);
+   float notch=1.-smoothstep(.025,.086,abs(ledge.y-.124+.09*grit.r));
+   float groove=abs(fract(etched.y*2.1+.44*mineral+.18*grit.r+.078*sin(7.9*etched.x))-.5);
+   float breaks=(1.-smoothstep(.007,.065,groove))*(1.-smoothstep(.011,.096,fwidth(etched.y)));
+   float porosity=clamp(.58+1.74*grit.g+.34*shellFleck-.69*hollow-.27*breaks-.26*notch,.17,1.62);
+   nativeRock*=mix(vec3(1.),vec3(.95,.93,.89)*porosity,channelFace);
+   nativeRock=mix(nativeRock,nativeRock*vec3(.41,.57,.34),dampHalo*hollow);
    diffuseColor.rgb=mix(diffuseColor.rgb,nativeRock,nearStone);
    float reefGrain=clamp(dot(fleck,vec3(.30,.54,.16))*2.2+.49,.60,1.32);
    // Cross-cut faces otherwise inherit a stretched photographic top projection.
    diffuseColor.rgb=mix(diffuseColor.rgb,nativeRock,cut*(1.-nearStone)*.74);
    diffuseColor.rgb*=mix(1.,reefGrain*patina,(1.-nearStone)*(.28+.12*wet));
    roughnessFactor=mix(mix(mix(.86,.35,wet),.67,visibleRock),
-    mix(.85,.34,saturated)-film*.08,nearStone);
+    mix(.93,.54,saturated)-film*.08-.115*grit.g,nearStone);
   `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
    vec2 gritTilt=texture2D(selectedPores,seamUV*2.85).rg*2.-1.;
    mat3 poreFrame=getTangentFrame(-vViewPosition,normal,seamUV);
-   normal=normalize(poreFrame*vec3(gritTilt*(.19+.40*nearStone),1.));`)
+   normal=normalize(poreFrame*vec3(gritTilt*(.19+.40*nearStone),1.));
+   vec2 gx=texture2D(selectedPores,micro.yz).rg*2.-1.;
+   vec2 gy=texture2D(selectedPores,micro.xz).rg*2.-1.;
+   vec2 gz=texture2D(selectedPores,micro.xy).rg*2.-1.;
+   vec3 rough=vec3(.0,gx)*weights.x+vec3(gy.x,0.,gy.y)*weights.y+vec3(gz,.0)*weights.z;
+   vec3 gritNormal=mat3(viewMatrix)*rough*(.57+.91*channelFace);
+   normal=normalize(normal+gritNormal-normal*dot(gritNormal,normal));`)
  }
  const root=new T.Group()
  function patch(x0:number,z0:number,x1:number,z1:number,step:number,selected=false){
@@ -210,7 +236,8 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
   }
   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
    const k=j*row+i,x=x0+i*dx,z=z0+j*dz
-   heights[k]=selected?chosen(x,z,0)*2.4-1.6:getHeight(x,z)
+   const channel=selected&&x>35&&x<42&&z> -68.6&&z< -64.7
+   heights[k]=channel?-1.4:selected?chosen(x,z,0)*2.4-1.6:getHeight(x,z)
    if(i===0||j===0)continue
    const a=k-row-1,b=k-row,c=k-1
    if(Math.max(heights[k],heights[a],heights[b],heights[c])<-.53)continue
@@ -223,6 +250,18 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
   g.setIndex(tri);g.computeVertexNormals()
   const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;root.add(mesh)
  }
+ // Use the original UV metres on the new closed shoulders as well.
+ const channel=maps.specimens.channel
+ const bankPos=channel.getAttribute('position'),bankUv=new Float32Array(bankPos.count*2)
+ for(let i=0;i<bankPos.count;i++){
+  bankUv[i*2]=(bankPos.getX(i)+.24*bankPos.getY(i))*1.28
+  bankUv[i*2+1]=(bankPos.getZ(i)+.41*bankPos.getY(i))*1.28
+ }
+ channel.setAttribute('uv',new T.BufferAttribute(bankUv,2))
+ const shoulders=new T.Mesh(channel,mat)
+ shoulders.name='Channel shoulders 022'
+ shoulders.receiveShadow=shoulders.castShadow=true
+ root.add(shoulders)
  patch(boulderRegion.x,boulderRegion.z,boulderRegion.x+boulderRegion.width,boulderRegion.z+boulderRegion.depth,.049,true)
  patch(-32,-128,24,130,.28)
  patch(34,-148,110,-129,.27)
@@ -274,17 +313,21 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
  }
  maps.apron.needsUpdate=true
  const wet=new T.MeshStandardMaterial({map:maps.capping,normalMap:normal,roughness:.62,vertexColors:true})
- wet.normalScale.setScalar(.88)
+ wet.normalScale.setScalar(1.36)
  wet.onBeforeCompile=s=>{
   s.uniforms.ledgeTime=maps.shoreTime
+  s.uniforms.karSurf={value:maps.rockSurface}
   s.vertexShader='varying vec3 rockP;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
    rockP=(instanceMatrix*vec4(position,1.)).xyz;
    vMapUv=rockP.xz*1.16+rockP.y*vec2(.42,.67);vNormalMapUv=vMapUv;`)
-  s.fragmentShader='varying vec3 rockP;uniform float ledgeTime;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  s.fragmentShader='varying vec3 rockP;uniform float ledgeTime;uniform sampler2D karSurf;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    float surge=sin(rockP.x*.58+rockP.z*.13+ledgeTime*1.15+.46*sin(rockP.z*.18+rockP.x*.05));
    float wetFilm=1.-smoothstep(.025,.18,rockP.y-.03*surge+.09*diffuseColor.g);
-   diffuseColor.rgb*=mix(vec3(.91,.94,.86),vec3(.26,.37,.30),wetFilm);
-   roughnessFactor=mix(.78,.34,wetFilm);`)
+   vec2 seam=vec2(rockP.x-.6*rockP.z,rockP.y*1.54+.48*rockP.z);
+   float pores=texture2D(karSurf,seam*1.31).g;
+   float wetFace=clamp(wetFilm+.43*(.27-pores),0.,1.);
+   diffuseColor.rgb*=mix(vec3(.89,.95,.89),vec3(.23,.37,.26),wetFace)*clamp(.36+2.31*pores,.25,1.43);
+   roughnessFactor=mix(.96,.61,wetFace)-.095*pores;`)
  }
  const outcrops=new T.InstancedMesh(fragment,wet,ledge.length)
  ledge.forEach((m,i)=>{outcrops.setMatrixAt(i,m);outcrops.setColorAt(i,shades[i])})
