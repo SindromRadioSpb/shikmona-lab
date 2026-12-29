@@ -1,0 +1,651 @@
+{
+  "date": "2026-12-30",
+  "baseline": "a24a079",
+  "scene": "cbcc0e5",
+  "labRelease": "203fec5c17ffa48a86ed",
+  "pc": {
+    "0.9.9": {
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3070 (0x00002484) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "ready": 8412,
+      "bytes": 51160396,
+      "width": 1296,
+      "height": 648,
+      "heap": 299404129,
+      "motion": {
+        "passage": {
+          "frames": 138,
+          "fps": 56.32760463805258,
+          "ms": 17.753284671445833,
+          "p95": 25.400000035762787,
+          "width": 1296,
+          "height": 648,
+          "heap": 346587810,
+          "position": "12.0738,2.0000,-5.9206"
+        },
+        "yard": {
+          "frames": 143,
+          "fps": 59.92319702946126,
+          "ms": 16.688028168930135,
+          "p95": 24.100000023841858,
+          "width": 1296,
+          "height": 648,
+          "heap": 348283368,
+          "position": "5.8889,3.0562,-41.6398"
+        },
+        "gallery": {
+          "frames": 142,
+          "fps": 60.17412086066804,
+          "ms": 16.61843971622751,
+          "p95": 24.5,
+          "width": 1296,
+          "height": 648,
+          "heap": 348168262,
+          "position": "-36.4075,3.3400,-11.5405"
+        }
+      },
+      "serviceRoad": {
+        "start": "-63.0000,3.3200,8.0400",
+        "end": "-59.3507,3.3380,8.2857"
+      },
+      "stairs": {
+        "position": "-37.5346,4.3365,-8.4600",
+        "frames": 533,
+        "fps": 59.78266976793334,
+        "p95": 24.30000001192093,
+        "width": 1296
+      },
+      "errors": []
+    },
+    "0.10.0": {
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3070 (0x00002484) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "ready": 10736,
+      "bytes": 50916037,
+      "width": 1296,
+      "height": 648,
+      "heap": 292349743,
+      "motion": {
+        "passage": {
+          "frames": 136,
+          "fps": 57.37112744976913,
+          "ms": 17.43037037010546,
+          "p95": 25.30000001192093,
+          "width": 1296,
+          "height": 648,
+          "heap": 335891348,
+          "position": "12.0738,2.0000,-5.9206"
+        },
+        "yard": {
+          "frames": 145,
+          "fps": 59.96252342286072,
+          "ms": 16.677083333333332,
+          "p95": 30,
+          "width": 1296,
+          "height": 648,
+          "heap": 348014815,
+          "position": "5.8890,3.0563,-41.6399"
+        },
+        "gallery": {
+          "frames": 144,
+          "fps": 60.28159514253669,
+          "ms": 16.588811189144643,
+          "p95": 27.400000035762787,
+          "width": 1296,
+          "height": 648,
+          "heap": 358466157,
+          "position": "-36.3821,3.3400,-11.5302"
+        }
+      },
+      "serviceRoad": {
+        "start": "-63.0000,3.3200,8.0400",
+        "end": "-59.3782,3.3378,8.2838"
+      },
+      "stairs": {
+        "position": "-37.4244,4.3365,-8.4600",
+        "frames": 530,
+        "fps": 59.329542523164626,
+        "p95": 25.099999964237213,
+        "width": 1296
+      },
+      "errors": []
+    },
+    "views": {
+      "mobile": false,
+      "errors": [],
+      "measurements": [
+        {
+          "name": "observe:hillside",
+          "wet": false,
+          "count": 122,
+          "width": 1296,
+          "height": 648,
+          "fps": 60.36,
+          "p95": 30.3,
+          "heap": 283193965
+        },
+        {
+          "name": "observe:headland",
+          "wet": false,
+          "count": 126,
+          "width": 1296,
+          "height": 648,
+          "fps": 60.04,
+          "p95": 28.3,
+          "heap": 286659472
+        },
+        {
+          "name": "observe:tower",
+          "wet": false,
+          "count": 127,
+          "width": 1296,
+          "height": 648,
+          "fps": 59.96,
+          "p95": 25,
+          "heap": 297271788
+        },
+        {
+          "name": "observe:facade",
+          "wet": false,
+          "count": 127,
+          "width": 1296,
+          "height": 648,
+          "fps": 60.05,
+          "p95": 26.1,
+          "heap": 297686380
+        },
+        {
+          "name": "observe:pools",
+          "wet": false,
+          "count": 127,
+          "width": 1296,
+          "height": 648,
+          "fps": 60.03,
+          "p95": 25.5,
+          "heap": 302494757
+        },
+        {
+          "name": "walk:lane",
+          "wet": false,
+          "count": 128,
+          "width": 1296,
+          "height": 648,
+          "fps": 60.26,
+          "p95": 24.3,
+          "heap": 360215306
+        },
+        {
+          "name": "walk:strand",
+          "wet": false,
+          "count": 127,
+          "width": 1296,
+          "height": 648,
+          "fps": 59.97,
+          "p95": 30.7,
+          "heap": 365340560
+        },
+        {
+          "name": "walk:lane",
+          "wet": true,
+          "count": 127,
+          "width": 1296,
+          "height": 648,
+          "fps": 60.03,
+          "p95": 28.8,
+          "heap": 355110048
+        },
+        {
+          "name": "walk:facade",
+          "wet": true,
+          "count": 127,
+          "width": 1296,
+          "height": 648,
+          "fps": 59.97,
+          "p95": 27.8,
+          "heap": 367381932
+        },
+        {
+          "name": "observe:sea",
+          "wet": true,
+          "count": 127,
+          "width": 1296,
+          "height": 648,
+          "fps": 59.98,
+          "p95": 19.2,
+          "heap": 352296619
+        },
+        {
+          "name": "observe:hillside",
+          "wet": true,
+          "count": 127,
+          "width": 1296,
+          "height": 648,
+          "fps": 60,
+          "p95": 29.7,
+          "heap": 358113975
+        }
+      ]
+    }
+  },
+  "touch": {
+    "0.9.9": {
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3070 (0x00002484) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "ready": 10384,
+      "bytes": 45432045,
+      "width": 481,
+      "height": 507,
+      "heap": 281138530,
+      "motion": {
+        "passage": {
+          "frames": 73,
+          "fps": 30.66831366885275,
+          "ms": 32.606944444278874,
+          "p95": 35.30000001192093,
+          "width": 481,
+          "height": 507,
+          "heap": 339416226,
+          "position": "12.0713,2.0000,-5.8932"
+        },
+        "yard": {
+          "frames": 71,
+          "fps": 30.015865529382722,
+          "ms": 33.31571428520339,
+          "p95": 34.5,
+          "width": 481,
+          "height": 507,
+          "heap": 327327022,
+          "position": "5.8889,3.0562,-41.6398"
+        },
+        "gallery": {
+          "frames": 71,
+          "fps": 30.021014709683275,
+          "ms": 33.31000000068119,
+          "p95": 34.39999997615814,
+          "width": 481,
+          "height": 507,
+          "heap": 342380885,
+          "position": "-36.3822,3.3400,-11.5303"
+        }
+      },
+      "serviceRoad": {
+        "start": "-63.0000,3.3200,8.0400",
+        "end": "-59.3780,3.3378,8.2838"
+      },
+      "stairs": {
+        "position": "-37.6445,4.3365,-8.4600",
+        "frames": 264,
+        "fps": 30.02214561315471,
+        "p95": 37.30000001192093,
+        "width": 481
+      },
+      "errors": []
+    },
+    "0.10.0": {
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3070 (0x00002484) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "ready": 14066,
+      "bytes": 47524977,
+      "width": 481,
+      "height": 507,
+      "heap": 307245813,
+      "motion": {
+        "passage": {
+          "frames": 73,
+          "fps": 30.31706598126901,
+          "ms": 32.98472222271893,
+          "p95": 43,
+          "width": 481,
+          "height": 507,
+          "heap": 320245394,
+          "position": "12.0762,2.0000,-5.9479"
+        },
+        "yard": {
+          "frames": 71,
+          "fps": 30.00557246376415,
+          "ms": 33.32714285680226,
+          "p95": 34.5,
+          "width": 481,
+          "height": 507,
+          "heap": 312124943,
+          "position": "5.8889,3.0562,-41.6398"
+        },
+        "gallery": {
+          "frames": 71,
+          "fps": 30.01972724918181,
+          "ms": 33.31142857159887,
+          "p95": 34.40000003576279,
+          "width": 481,
+          "height": 507,
+          "heap": 329098100,
+          "position": "-36.3821,3.3400,-11.5302"
+        }
+      },
+      "serviceRoad": {
+        "start": "-63.0000,3.3200,8.0400",
+        "end": "-59.3780,3.3378,8.2838"
+      },
+      "stairs": {
+        "position": "-37.6996,4.3365,-8.4600",
+        "frames": 263,
+        "fps": 29.97848871793735,
+        "p95": 42.69999998807907,
+        "width": 481
+      },
+      "errors": []
+    },
+    "views": {
+      "mobile": true,
+      "errors": [],
+      "measurements": [
+        {
+          "name": "observe:hillside",
+          "wet": false,
+          "count": 63,
+          "width": 502,
+          "height": 529,
+          "fps": 30,
+          "p95": 34.4,
+          "heap": 289519113
+        },
+        {
+          "name": "observe:headland",
+          "wet": false,
+          "count": 63,
+          "width": 502,
+          "height": 529,
+          "fps": 29.99,
+          "p95": 34.3,
+          "heap": 301013544
+        },
+        {
+          "name": "observe:tower",
+          "wet": false,
+          "count": 64,
+          "width": 502,
+          "height": 529,
+          "fps": 30,
+          "p95": 34.4,
+          "heap": 301884832
+        },
+        {
+          "name": "observe:facade",
+          "wet": false,
+          "count": 64,
+          "width": 502,
+          "height": 529,
+          "fps": 30.01,
+          "p95": 34.1,
+          "heap": 285493292
+        },
+        {
+          "name": "observe:pools",
+          "wet": false,
+          "count": 64,
+          "width": 502,
+          "height": 529,
+          "fps": 29.98,
+          "p95": 34,
+          "heap": 299500401
+        },
+        {
+          "name": "walk:lane",
+          "wet": false,
+          "count": 64,
+          "width": 502,
+          "height": 529,
+          "fps": 30.11,
+          "p95": 34.3,
+          "heap": 343092862
+        },
+        {
+          "name": "walk:strand",
+          "wet": false,
+          "count": 63,
+          "width": 502,
+          "height": 529,
+          "fps": 30.01,
+          "p95": 34.5,
+          "heap": 348458558
+        },
+        {
+          "name": "walk:lane",
+          "wet": true,
+          "count": 64,
+          "width": 502,
+          "height": 529,
+          "fps": 30,
+          "p95": 43.2,
+          "heap": 350794568
+        },
+        {
+          "name": "walk:facade",
+          "wet": true,
+          "count": 64,
+          "width": 502,
+          "height": 529,
+          "fps": 29.99,
+          "p95": 43.9,
+          "heap": 351257484
+        },
+        {
+          "name": "observe:sea",
+          "wet": true,
+          "count": 63,
+          "width": 502,
+          "height": 529,
+          "fps": 30,
+          "p95": 34.4,
+          "heap": 361056875
+        },
+        {
+          "name": "observe:hillside",
+          "wet": true,
+          "count": 64,
+          "width": 502,
+          "height": 529,
+          "fps": 30,
+          "p95": 34.3,
+          "heap": 346367619
+        }
+      ]
+    }
+  },
+  "memory": {
+    "previous": {
+      "entry": {
+        "count": 7,
+        "privateBytes": 2435588096,
+        "workingSetSum": 1788022784,
+        "liveJS": 90957636,
+        "backingStorage": 189667680
+      },
+      "walk": {
+        "count": 8,
+        "privateBytes": 2310889472,
+        "workingSetSum": 1692991488,
+        "liveJS": 92311932,
+        "backingStorage": 216060909
+      }
+    },
+    "current": {
+      "entry": {
+        "count": 7,
+        "privateBytes": 2665209856,
+        "workingSetSum": 1943347200,
+        "liveJS": 99147748,
+        "backingStorage": 178620408
+      },
+      "walk": {
+        "count": 8,
+        "privateBytes": 2387738624,
+        "workingSetSum": 1779585024,
+        "liveJS": 100860952,
+        "backingStorage": 205013930
+      }
+    }
+  },
+  "blender": {
+    "dockside.blend": {
+      "objects": 5,
+      "meshes": 5,
+      "faces": 14786,
+      "cameras": 0,
+      "missing": []
+    },
+    "architecture-portal.blend": {
+      "objects": 3,
+      "meshes": 3,
+      "faces": 4564,
+      "cameras": 0,
+      "missing": []
+    },
+    "architecture-rooms.blend": {
+      "objects": 3,
+      "meshes": 3,
+      "faces": 5760,
+      "cameras": 0,
+      "missing": []
+    },
+    "distant-groves.blend": {
+      "objects": 5,
+      "meshes": 5,
+      "faces": 1267,
+      "cameras": 0,
+      "missing": []
+    },
+    "gull.blend": {
+      "objects": 1,
+      "meshes": 1,
+      "faces": 616,
+      "cameras": 0,
+      "missing": []
+    },
+    "littoral.blend": {
+      "objects": 7,
+      "meshes": 7,
+      "faces": 10684,
+      "cameras": 0,
+      "missing": []
+    },
+    "palm-studies.blend": {
+      "objects": 6,
+      "meshes": 6,
+      "faces": 3001,
+      "cameras": 0,
+      "missing": []
+    },
+    "quay-metal.blend": {
+      "objects": 7,
+      "meshes": 7,
+      "faces": 14255,
+      "cameras": 0,
+      "missing": []
+    },
+    "tidal-concrete.blend": {
+      "objects": 2,
+      "meshes": 2,
+      "faces": 24438,
+      "cameras": 0,
+      "missing": []
+    },
+    "Shikmona-0.10.0.blend": {
+      "objects": 2039,
+      "meshes": 474,
+      "faces": 5422329,
+      "cameras": 45,
+      "missing": [],
+      "lightCheck": [
+        [
+          0.0,
+          0.5899999737739563
+        ],
+        [
+          1.0,
+          4.010000228881836
+        ],
+        [
+          0.5,
+          2.299999952316284
+        ],
+        [
+          1.0,
+          4.010000228881836
+        ]
+      ]
+    }
+  },
+  "route": {
+    "failures": [],
+    "end": [
+      11.711484500000001,
+      1.9999999928474426,
+      -1.9256850000000008
+    ],
+    "origin": [
+      11.711484500000001,
+      1.9999999928474426,
+      -1.9256850000000005
+    ],
+    "straight": [
+      13.535861999999913,
+      2.185725491552814,
+      -18.52357504500003
+    ]
+  },
+  "cacheAB": {
+    "runs": [
+      {
+        "condition": false,
+        "mirror": 116,
+        "frames": 120,
+        "fps": 36.75675675675676,
+        "p95": 35.30000001192093,
+        "width": 1296,
+        "position": "24.5831,2.6193,-58.8111"
+      },
+      {
+        "condition": true,
+        "mirror": 50,
+        "frames": 198,
+        "fps": 59.61206766142483,
+        "p95": 31.30000001192093,
+        "width": 1296,
+        "position": "24.5657,2.6306,-58.7305"
+      },
+      {
+        "condition": true,
+        "mirror": 47,
+        "frames": 176,
+        "fps": 53.11560991915294,
+        "p95": 36,
+        "width": 1296,
+        "position": "24.5958,2.6109,-58.8703"
+      },
+      {
+        "condition": false,
+        "mirror": 164,
+        "frames": 167,
+        "fps": 51.39478002358029,
+        "p95": 26.400000035762787,
+        "width": 1296,
+        "position": "24.5888,2.6155,-58.8379"
+      },
+      {
+        "condition": false,
+        "mirror": 149,
+        "frames": 153,
+        "fps": 46.839850851709734,
+        "p95": 28,
+        "width": 1296,
+        "position": "24.5888,2.6155,-58.8379"
+      },
+      {
+        "condition": true,
+        "mirror": 48,
+        "frames": 193,
+        "fps": 60.06381780597133,
+        "p95": 29.299999952316284,
+        "width": 1296,
+        "position": "24.5889,2.6155,-58.8382"
+      }
+    ],
+    "errors": []
+  }
+}
