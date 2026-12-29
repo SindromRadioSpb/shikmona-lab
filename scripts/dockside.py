@@ -89,26 +89,67 @@ for x in [-.148,.148]:
     for y in [-.165,.165]:screw(x,y,.045)
     box(x,.115,.117,.028,.08,.194,zinc)
     box(x,.145,.211,.028,.15,.026,zinc)
-for i in range(6):
-    loop(.003*i,-.122-i*.009,.062+i*.023,.217+i*.01,.316+i*.009,.013,'354d49' if i%2 else '394f4b',52,.008)
-tube([(-.25,-.15,.18),(-.241,-.315,.19),(-.19,-.53,.18),(-.172,-.68,.16)],.013,'354d49')
-tube([(-.172,-.68,.16),(-.17,-.715,.16),(-.163,-.765,.16),(-.16,-.842,.16)],[.022,.022,.016,.011],'b3955e',12)
-tube([(.257,-.14,.116),(.321,.088,.112),(.386,.149,.112),(.453,.124,.112),(.47,.034,.112)],.014,'354d49')
-tube([(.47,.034,.11),(.47,-.062,.11),(.47,-.062,-.01)],.029,'99845e')
-tube([(.47,-.062,.11),(.47,-.062,.216)],.014,zinc)
-loop(.47,-.062,.217,.066,.066,.007,red,24)
-for j in range(3):tube([(.47,-.062,.217),(.47+.064*cos(j*2*pi/3),-.062+.064*sin(j*2*pi/3),.217)],.006,red)
+# A single continuous winding passes over the two saddles. The two
+# loose ends blend into the nozzle and into the clamped wall fitting.
+def bezier(a,b,c,d,steps):
+    ans=[]
+    for j in range(steps+1):
+        t=j/steps;u=1-t
+        ans.append(u**3*V(a)+3*u*u*t*V(b)+3*t*t*u*V(c)+t**3*V(d))
+    return ans
+pipe=[]
+turns=5.5
+for i in range(331):
+    t=i/330; a=pi-turns*2*pi*t
+    rise=.003*sin(3*a+6.2*t)+.009*sin(1.15*a)
+    pipe.append((.010*t+(.256-.046*t)*cos(a),-.151+.037*t+(.364-.044*t)*sin(a)+rise,.199-.137*t+.002*sin(4*a)))
+tail=bezier((-.172,-.66,.207),(-.159,-.46,.232),(-.264,-.394,.208),pipe[0],19)
+bend=bezier(pipe[-1],(.221,-.31,.061),(.345,-.327,.114),(.345,-.05,.114),16)
+head=bend[:-1]+bezier(bend[-1],(.345,.185,.114),(.47,.22,.113),(.47,.036,.113),20)
+tube(tail[:-1]+pipe+head[1:],.0126,'3c544c',10)
+tube([(-.172,-.65,.207),(-.17,-.694,.208),(-.167,-.765,.21),(-.164,-.824,.215)],[.018,.023,.016,.011],'b3955e',16)
+for j in range(3):
+    tube([(-.17,-.677-.012*j,.206),(-.17,-.682-.012*j,.206)],.024,'826038',12)
+tube([(-.164,-.825,.215),(-.164,-.826,.215)],.008,rubber,12)
+# Bronze isolation valve, gland, two union nuts and a recessed flange.
+tube([(.47,-.062,-.014),(.47,-.062,.01),(.47,-.062,.022),(.47,-.062,.031)],
+     [.069,.074,.073,.044],zinc,28)
+for j in range(4):screw(.47+.057*cos(j*pi/2),-.062+.057*sin(j*pi/2),.019)
+def shaft(depth,length,r,c,n=16):
+    tube([(.47,-.062,depth),(.47,-.062,depth+length)],r,c,n)
+shaft(.017,.138,.025,'806034')
+shaft(.047,.026,.036,'b28b57',6)
+shaft(.079,.062,.043,'8d6940',16)
+shaft(.141,.029,.029,'a58a56',6)
+shaft(.17,.052,.012,zinc,12)
+shaft(.211,.018,.021,red)
+shaft(.226,.013,.012,zinc,6)
+tube([(.47,-.064,.113),(.47,.016,.113)],.024,'9c7d50',14)
+for y,h,r,c in [(-.013,.028,.033,'9e8055'),(.016,.022,.024,zinc),(.039,.021,.018,'9d7842'),(.061,.008,.018,iron)]:
+    tube([(.47,y,.113),(.47,y+h,.113)],r,c,12)
+for y in [.074,.088]:tube([(.47,y,.113),(.47,y+.006,.113)],.015,iron,12)
+loop(.47,-.062,.217,.072,.072,.008,'9c3527',42)
+for j in range(5):tube([(.47,-.062,.215),(.47+.069*cos(j*2*pi/5),-.062+.069*sin(j*2*pi/5),.217)],.0058,red)
 finish('Hose',(1.2,0,1.3))
 # Salvage float on two galvanized hooks. Interrupted grab line, four pale tape wraps.
 for x in [-.226,.226]:
     box(x,0,.017,.063,.736,.039,zinc)
     for y in [-.334,.334]:screw(x,y,.037)
     tube([(x,-.213,.02),(x,-.251,.11),(x,-.238,.194),(x,-.171,.208)],.015,iron)
-loop(0,0,.119,.302,.302,.077,'cc5934',64)
+tube([(.302*cos(a*pi/42),.302*sin(a*pi/42),.119) for a in range(85)],.077,'c34e2c',18)
 for i in range(4):
     a=i*pi/2+.785
-    tube([(.302*cos(a+j*.05),.302*sin(a+j*.05),.119) for j in range(-3,4)],.079,salt,12)
+    tube([(.302*cos(a+j*.05),.302*sin(a+j*.05),.119) for j in range(-3,4)],.079,salt,18)
     tube([((.364+.062*sin(j*pi/24))*cos(a+j*pi/48),(.364+.062*sin(j*pi/24))*sin(a+j*pi/48),.115+.028*sin(j*pi/24)) for j in range(25)],.009,rope,6)
+for i in range(4):
+    a=i*pi*.5+.785
+    x,y=.366*cos(a),.366*sin(a)
+    tube([(x,y,.097),(x,y,.125),(x,y,.134)],[.019,.019,.014],iron,12)
+    tube([(x,y,.133),(x,y,.138)],.012,zinc,6)
+    for j in [-1,1]:
+        p=a+.049*j
+        r=.374
+        tube([(r*cos(p),r*sin(p),.118),(r*cos(p+.016*j),r*sin(p+.016*j),.118)],.0128,'776c54',8)
 finish('Float',(2.5,0,1.4))
 # Service box vents, cover rails, captive locks, cable glands.
 for x in [-.24,.25]:

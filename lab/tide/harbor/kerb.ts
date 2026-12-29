@@ -21,7 +21,7 @@ export function kerbFinish(grain:T.Texture,wear:T.Texture){
     float shoulder=castEdge.y;
     float impact=castEdge.z;
     float scar=dot(wash,vec3(.37,.19,.09))+.31*fleck.r+.16*grit.g;
-    float loss=smoothstep(.596,.715,scar+.099*shoulder+.141*impact+.068*foot);
+    float loss=smoothstep(.596,.715,scar+.066*shoulder+.104*impact+.068*foot);
     float whiteDust=smoothstep(.55,.79,grit.r+.37*(wash.g-.53));
     vec3 fade=mix(diffuseColor.rgb,vec3(.323,.285,.245),.28*whiteDust);
     vec3 chip=mix(vec3(.076,.068,.052),vec3(.33,.318,.29),clamp(1.48*grit.g+.42*fleck.g,0.,1.));
@@ -49,7 +49,7 @@ export function kerbCourse(pt:Course,side:number,segment:number,count:number,mat
   tag.set(i%2===0?0xcac7ba:side>0?0xaf5547:0x527896)
   tag.lerp(new T.Color(0xa3a093),.055+.16*hue).multiplyScalar(.87+.19*rand())
   const crack=.08+.84*rand(),damage=.48+rand()*.52,skew=rand()-.5
-  const gap=.0028+rand()*.002,base=vertices.length/3
+  const gap=.0021+rand()*.0013,base=vertices.length/3
   // Exterior bottom, shaft, two chamfers and the top. Duplicate the two
   // right-angle turns at the toe and keep the upper arris slightly soft.
   const rings=[0,.011,.038,.113,.261,.397,.52,.67,.81,.937,.986,1]
@@ -57,9 +57,9 @@ export function kerbCourse(pt:Course,side:number,segment:number,count:number,mat
   for(let ring=0;ring<rings.length;ring++){
    const f=rings[ring],along=gap+f*(len-2*gap)
    const edge=Math.min(f,1-f)
-   const endBevel=1-T.MathUtils.smoothstep(edge,0,.015)
+   const endBevel=1-T.MathUtils.smoothstep(edge,0,.014)
    const breakage=damage*Math.exp(-Math.pow((f-crack)*13,2))*(.56+.44*rand())
-   const top=height-.008*endBevel+.0016*(rand()-.5)-.007*breakage
+   const top=height-.005*endBevel+.0016*(rand()-.5)-.007*breakage
    const chip=.006+breakage*.022+.0015*rand()
    const width=.100-.007*endBevel
    const profile=[
@@ -72,13 +72,13 @@ export function kerbCourse(pt:Course,side:number,segment:number,count:number,mat
     const offset=lateral+skew*(f-.5)*.006+rand()*.00066
     const x=start[0]+c*along-s*offset,z=start[2]+s*along+c*offset
     const y=start[1]+(end[1]-start[1])*f+rise
-    const weight=(.88+.11*rand())*(1-.39*endBevel)
+    const weight=(.88+.11*rand())*(1-.19*endBevel)
     vertices.push(x,y,z)
     colors.push(tag.r*weight,tag.g*weight,tag.b*weight)
     uv.push((x+.23*z)*2.7,(z-.23*x+1.13*rise)*2.13)
     wear.push(rise,risk,Math.min(1,breakage+endBevel*.81))
    }
-   if(ring)for(let j=0;j<span;j++){
+   if(ring)for(let j=0;j<span-1;j++){
     const a=base+(ring-1)*span+j,b=base+(ring-1)*span+(j+1)%span
     indices.push(a,b,b+span,a,b+span,a+span)
    }

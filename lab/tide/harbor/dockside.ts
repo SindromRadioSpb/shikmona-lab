@@ -60,7 +60,7 @@ export function placeDock(asset:Awaited<ReturnType<typeof dockModels>>,grain:T.T
   else{const other=group.getObjectByName('Bulkhead')!.clone();other.position.set(...at);group.add(other)}
  }
  fit('Louvers',[-51,2.70+vergeRise,13.168],Math.PI,.43,[1,1.64,.07])
- fit('Hose',[-53.19,2.687,6.39],-.163,.12,[1,.98,.23])
+ fit('Hose',[-53.19,2.687,6.39],-.163,.18,[1.16,1.19,.25])
  fit('Float',[-46.1,2.92,laneAt(-46.1,fenceOffset)-.081],Math.PI-.05,.045,[.81,.81,.20])
  const x=-14.94,z=-26.86,base=floor(x,z)
  fit('FishBox',[x,base-.045,z],Math.PI-.19,.013,[1.02,1.08,.66])

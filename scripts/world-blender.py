@@ -22,7 +22,7 @@ def bake():
  for r in rows:
   if r['group'] not in ['campus','passage','yard','palms','terrain'] or 'transforms' in r or r['alpha']<.8: continue
   if r['group']=='terrain' and r['texture']!='landscapeGround.jpg':continue
-  if 'glass' in r['material'].lower() or r['name']=='Wave-worn_kurkar_apron':continue
+  if 'glass' in r['material'].lower() or r['name'] in ['Wave-worn_kurkar_apron','Yard · wire']:continue
   if r['group']=='palms' and 'colorData' in r:continue
   v=read(r,'positionData')@world(r)[:3,:3].T+world(r)[:3,3]
   fi=faces(r)
@@ -31,15 +31,17 @@ def bake():
   if mask.any():verts.append(v);tris.append(fi[mask]+idx);idx+=len(v)
  bvh=BVHTree.FromPolygons(np.vstack(verts).tolist(),np.vstack(tris).tolist(),all_triangles=True)
  say('BVH',idx)
- w,h=800,480
+ density=14
+ w,h=100*density,60*density
  dirs=[]
- for i in range(18):
-  y=(i+.5)/18
+ rays=24
+ for i in range(rays):
+  y=(i+.5)/rays
   dirs.append(Vector((math.cos(i*2.4)*math.sqrt(1-y*y),y,math.sin(i*2.4)*math.sqrt(1-y*y))))
  xyz=np.zeros((h,w,3),dtype='uint8')
  for j in range(h):
   for i in range(w):
-   x,z=i*.125-78+.0625,j*.125-36+.0625
+   x,z=(i+.5)/density-78,(j+.5)/density-36
    hit,normal,_,dist=bvh.ray_cast((x,3.18,z),(0,-1,0),3.5)
    if not hit or abs(normal.y)<.48:continue
    hit.y+=.045
@@ -48,7 +50,7 @@ def bake():
     d=bvh.ray_cast(hit,direction,5.5)[3]
     if d is not None:occ+=1/(1+.9*d)
    roof=bvh.ray_cast(hit,(0,1,0),23)[3]
-   xyz[j,i]=(int(255*min(1,occ/12)),224 if roof is not None else 0,max(1,min(255,round((hit.y+.25)*72))))
+   xyz[j,i]=(int(255*min(1,occ/(rays*.67))),224 if roof is not None else 0,max(1,min(255,round((hit.y+.25)*72))))
   if j%100==0:say('baked row',j)
  # A porous canopy cuts only a fraction of the sky. Bin the leaf
  # anchors in the same grid as the BVH for a soft basal shadow.
@@ -57,15 +59,22 @@ def bake():
   if 'transforms' not in row or not row.get('cutout') or row['group'] not in ['palms','yard','campus']:continue
   sites=world(row)@read(row,'transforms',16).reshape(-1,4,4).transpose(0,2,1)
   for mat in sites:
-   x0,z0=(mat[0,3]+78)*8,(mat[2,3]+36)*8
+   x0,z0=(mat[0,3]+78)*density,(mat[2,3]+36)*density
    if not (0<=x0<w and 0<=z0<h):continue
    grid_z,grid_x=np.ogrid[:h,:w]
    a,b=int(z0),int(x0)
-   i,j=slice(max(0,a-10),a+11),slice(max(0,b-10),b+11)
-   kernel=np.exp(-.065*((grid_z[i]-z0)**2+(grid_x[:,j]-x0)**2))
+   r=round(1.3*density)
+   i,j=slice(max(0,a-r),a+r+1),slice(max(0,b-r),b+r+1)
+   kernel=np.exp(-.065*(8/density)**2*((grid_z[i]-z0)**2+(grid_x[:,j]-x0)**2))
    plants[i,j]+=kernel
  strength=1-np.exp(-.43*plants)
  xyz[:,:,0]=255-(255-xyz[:,:,0].astype('f'))*(1-.44*strength)
+ # A light cone, not a point shadow. Soften occlusion and rain shelter
+ # only. Preserve the metric height code in B for discontinuity tests.
+ field=xyz[:,:,:2].astype('f')
+ for axis in [0,1]:
+  field=(np.roll(field,1,axis)+2*field+np.roll(field,-1,axis))*.25
+ xyz[:,:,:2]=np.rint(field).astype('uint8')
  def chunk(t,data):return struct.pack('>I',len(data))+t+data+struct.pack('>I',zlib.crc32(t+data))
  data=b''.join(bytes(1)+row.tobytes() for row in xyz)
  png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(data,9))+chunk(b'IEND',b'')

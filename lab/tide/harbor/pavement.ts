@@ -87,6 +87,13 @@ export function finishPaving(material:T.MeshStandardMaterial,label:string,maps:G
     float stone=smoothstep(.55,.77,surface+.19*(heights.b-.50));
     float scuff=smoothstep(.64,.91,a.r+.14*materialB.g);
     float binder=.64+coarse*.73+.35*(heights.b-.5);
+    ${kind==='parking'?`
+     vec2 lip=vec2(min(abs(U.x+54.20),abs(U.x+71.50)),abs(U.y+11.18))-vec2(.376,.254);
+     float dx=max(lip.x,lip.y);
+     if(nGround.y>.89&&dx<.0)discard;
+     float seat=1.-smoothstep(.0,.022,dx+.034*(heights.r-.51));
+     binder*=1.-.67*seat;
+    `:''}
     vec3 road=vec3(${kind==='parking'?'.169,.153,.134':'.121,.114,.109'})*binder;
     road*=max(.27,1.+(surface-.5)*2.12-.68*scars);
     road+=stone*vec3(.075,.066,.056)+scuff*vec3(.035,.034,.03);
