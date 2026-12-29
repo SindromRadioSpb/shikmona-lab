@@ -13,7 +13,11 @@ export const avenue={x:-293.25,z:62.23,dx:-.72514,dz:.68860}
 // the existing survey polyline on either side of the pedestrian bridge.
 function boulevardOffset(t:number){
  const south=Math.max(0,-t-286),north=Math.max(0,t-385)
- return 18.1-.009*Math.min(t,0)+.00069*south*south+.000755*north*north
+ // The inner bridge supports are 27.77 and 56.56 m from the
+ // railway datum. Keep the carriageways under the level deck, clear
+ // of the turning landing and the two pedestrian ramps.
+ const span=24.06*(1-T.MathUtils.smoothstep(Math.abs(t),90,315))
+ return 18.1+span-.009*Math.min(t,0)+.00069*south*south+.000755*north*north
 }
 export function boulevard(t:number,offset:number){
  const {x,z,dx,dz}=avenue
@@ -113,7 +117,8 @@ export function districtMaterial(mat:T.MeshStandardMaterial,survey:T.Texture){
     vec2 deltaRoad=land-vec2(-293.25,62.23);
     float reach=dot(deltaRoad,vec2(-.72514,.68860));
     float south=max(0.,-reach-286.),north=max(0.,reach-385.);
-    float bend=.00069*south*south+.000755*north*north;
+    float spanOffset=24.06*(1.-smoothstep(90.,315.,abs(reach)));
+    float bend=spanOffset+.00069*south*south+.000755*north*north;
     float side=dot(deltaRoad,vec2(-.68860,-.72514))-18.1+.009*min(reach,0.)-bend;
     float shoulder=abs(side);
     float aa=clamp(.62*fwidth(side),.04,2.35);
