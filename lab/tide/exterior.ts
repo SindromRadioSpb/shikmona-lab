@@ -1,3 +1,4 @@
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -23,6 +24,7 @@ import {inspectMaterials,coastMaterials,surf} from './harbor/materials'
 import {macroLens} from './harbor/optics'
 import {cacheMirror,FramePacer,shoreDetail} from './harbor/performance'
 import {shelter} from './harbor/shelter'
+import {marineLight} from './harbor/marineLight'
 import {fieldCamera} from './harbor/fieldCamera'
 import {groundFall} from './harbor/groundFall'
 import {wetCourt} from './harbor/wetCourt'
@@ -61,7 +63,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  const view=gl.domElement;view.tabIndex=0;view.setAttribute('aria-label','Объёмная станция. Поворот мышью или стрелками, масштаб колесом, жестом или клавишами плюс и минус.')
  root.replaceChildren(view)
  const control=new OrbitControls(cam,view);control.enablePan=false;control.enableDamping=false
- const loader=new GLTFLoader()
+ const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
  const cabin=new T.Group()
  cabin.rotation.y=.32
  cabin.position.copy(V(30,1.32,111)).add(V(-.06,1.1175,1.09).applyAxisAngle(up,.32))
@@ -154,15 +156,8 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   // Build the specular environment for the active sky only. Cache it on first use.
   scene.environment=clear?(dayEnv??=reflection.fromEquirectangular(dayMap)).texture
     :(skyEnv??=reflection.fromEquirectangular(skyMap)).texture
-  scene.backgroundIntensity=clear?1.02:mode==='orbit'?.87:.65
-  scene.environmentIntensity=clear?.71:mode==='orbit'?.54:.75
-  gl.toneMappingExposure=mode==='orbit'?(clear?1.02:.97):1.05
-  scene.backgroundRotation.y=clear?1.58:1.74;scene.environmentRotation.y=scene.backgroundRotation.y
-  const fog=scene.fog as T.FogExp2;fog.color.set(clear?0xc1d3df:0x9fabba);fog.density=clear?(far?.000185:.00064):far?.00040:.00165
-  sun.position.copy(clear?V(35,78,-53):V(-18,70,-78))
+  marineLight(scene,sun,hemisphere,gl,mode==='orbit',clear,far,compact)
   if(sea)sea.water.material.uniforms.sunDirection.value.copy(sun.position).normalize()
-  sun.color.set(clear?0xffefd3:0xffefd9);sun.intensity=clear?3.91:mode==='orbit'?.92:1.78
-  hemisphere.intensity=clear?.58:mode==='orbit'?.65:.78
   rain.lines.visible=mode==='orbit'&&!clear
   if(rainFilm)rainFilm.value=clear?0:1
   sea?.day(clear)

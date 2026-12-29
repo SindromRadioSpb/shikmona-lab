@@ -1,3 +1,4 @@
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {installWorkshop,lessonRoom} from '../tide/workshop'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -408,7 +409,7 @@ export type StationCamera={world:number[],projection:number[],aspect:number}
 export type BenchStation={environment:string,pose:(mode:Mode)=>StationCamera}
 export async function createBench(root: HTMLElement,station?:BenchStation) {
  const [bundle, map] = await Promise.all([
-  new GLTFLoader().loadAsync(glb), new HDRLoader().loadAsync(station?.environment??hdri),
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(glb), new HDRLoader().loadAsync(station?.environment??hdri),
  ])
  const scene = new T.Scene()
  const rig = bundle.scene
