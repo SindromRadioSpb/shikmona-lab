@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {inLanePlanting} from './serviceLane'
 
 export const EYE_HEIGHT=1.68
 export const WALK_RADIUS=.24
@@ -72,6 +73,7 @@ export class WalkSurface{
   return Number.isFinite(floor)?floor:undefined
  }
  private clearance(x:number,z:number,y:number){
+  if(inLanePlanting(x,z))return false
   // Planter crowns overhang the kerb. Use the bed footprint, not individual
   // leaves, so the camera stays clear of the foliage on both sides.
   if(x> -53.19&&x< -34.93&&z>1.66&&z<5.6)return false

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {lane,laneEdge,laneAt,laneLevel,fenceOffset,vergeRise,hedgePatches,rosettes} from './serviceLane'
+import {kerbFinish,kerbCourse} from './kerb'
 import weatherSample from './entry-weather.jpg'
 import {parkedCars} from './cars'
 import {mergeGeometries,toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -8,7 +10,7 @@ import paintUrl from './yardSurveyPaint.jpg'
 
 type Point=[number,number,number]
 type Plan=[number,number]
-type Finish='soil'|'asphalt'|'concrete'|'render'|'paving'|'galvanized'|'rust'|'blue'|'ochre'|'rubber'|'glazing'|'white'|'red'|'kerbBlue'|'hoop'|'paint'|'screen'|'wire'|'diffuser'
+type Finish='soil'|'asphalt'|'concrete'|'render'|'paving'|'galvanized'|'rust'|'blue'|'ochre'|'rubber'|'glazing'|'white'|'red'|'kerbBlue'|'hoop'|'paint'|'screen'|'wire'|'diffuser'|'flagstone'
 const up=new T.Vector3(0,1,0)
 
 /** Coastal service yard in the local frame of the laboratory. Anchors follow the public overhead view.
@@ -17,7 +19,6 @@ const up=new T.Vector3(0,1,0)
 export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
  const loader=new T.TextureLoader()
  const deck=1.612
- const laneLevel=(x:number)=>1.625+.075*T.MathUtils.smoothstep(x,-69,-48)
  const [aggregate,road,paint,cars,wearMap]=await Promise.all([loader.loadAsync(concreteUrl),loader.loadAsync(asphaltUrl),
   loader.loadAsync(paintUrl),parkedCars(deck,laneLevel(-36)),loader.loadAsync(weatherSample)])
  wearMap.wrapS=wearMap.wrapT=T.RepeatWrapping;wearMap.anisotropy=4
@@ -25,6 +26,7 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
  for(const tex of [aggregate,road])tex.wrapS=tex.wrapT=T.RepeatWrapping
  const surface=(color:number,roughness:number,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness})
  const materials:Record<Finish,T.MeshStandardMaterial>={
+  flagstone:surface(0xb4ac9c,.81),
   diffuser:new T.MeshStandardMaterial({color:0xcfc3aa,roughness:.63,emissive:0xffdfac,emissiveIntensity:.54}),
   soil:surface(0x473d2e,.95),asphalt:surface(0xd7cfc4,.94),
   concrete:surface(0xd6d6ca,.88),render:surface(0xd0d1c5,.84),paving:surface(0xc8cbca,.90),
@@ -145,18 +147,39 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
      roughnessFactor=clamp(.15+.88*roughnessFactor+.38*spots,.25,.99);`)
   }
  }
+ materials.flagstone.map=aggregate
+ materials.flagstone.bumpMap=aggregate;materials.flagstone.bumpScale=.009
+ materials.flagstone.onBeforeCompile=s=>{
+  s.uniforms.leak={value:wearMap}
+  s.fragmentShader='uniform sampler2D leak;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   vec2 paving=vMapUv;
+   vec3 pressure=texture2D(leak,paving*.62).rgb;
+   float yRow=floor(paving.y/.203);
+   vec2 cell=vec2(paving.x/.307+.5*mod(yRow,2.),paving.y/.203);
+   float grit=texture2D(leak,paving*2.46).b;
+   vec2 margin=abs(fract(cell)-.5);
+   float joint=.5-max(margin.x,margin.y);
+   float aa=max(fwidth(cell).x,fwidth(cell).y);
+   float crack=1.-smoothstep(.004,.019+aa*.46,joint+.015*(grit-.5));
+   float variation=fract(sin(dot(floor(cell),vec2(11.63,6.81)))*2398.04);
+   diffuseColor.rgb=mix(vec3(.315,.279,.229),diffuseColor.rgb,.48);
+   diffuseColor.rgb*=.64+.23*variation+.29*pressure.r+.21*grit;
+   diffuseColor.rgb*=1.-.62*crack*(1.-smoothstep(.19,.84,aa));`)
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    roughnessFactor=clamp(.77+.23*(pressure.g-.45)+.1*crack,.49,.98);`)
+ }
  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256
  const ctx=canvas.getContext('2d')!
- ctx.clearRect(0,0,256,256);ctx.strokeStyle='rgba(239,239,232,.94)';ctx.lineWidth=3.3
+ ctx.clearRect(0,0,256,256);ctx.strokeStyle='rgba(239,239,232,.94)';ctx.lineWidth=1.65
  ctx.beginPath()
- for(let x=0;x<=256;x+=32){ctx.moveTo(x,0);ctx.lineTo(x,256)}
+ for(let x=0;x<=256;x+=256/12){ctx.moveTo(x,0);ctx.lineTo(x,256)}
  for(const y of [0,36,74,112,150,188,225,256]){ctx.moveTo(0,y);ctx.lineTo(256,y)}
  ctx.stroke()
  const gridTex=new T.CanvasTexture(canvas);gridTex.wrapS=gridTex.wrapT=T.RepeatWrapping;gridTex.anisotropy=8
  materials.wire.alphaMap=gridTex
  // AlphaMap reads the green channel. Set the line pattern in RGB on a black backing, including antialiased edges.
  ctx.globalCompositeOperation='destination-over';ctx.fillStyle='black';ctx.fillRect(0,0,256,256);gridTex.needsUpdate=true
- materials.wire.transparent=true;materials.wire.opacity=.88;materials.wire.depthWrite=false
+ materials.wire.transparent=true;materials.wire.opacity=.93;materials.wire.depthWrite=false
  materials.wire.side=T.DoubleSide;materials.wire.forceSinglePass=true
 
  const group=new T.Group();group.name='Photographed service frontage'
@@ -507,18 +530,13 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
 
  // Gate-side access lane. Its left retaining wall and the lighter, open fencing on the seaward side
  // provide the paired vanishing lines apparent in 106. The terminal apron joins the elevated slab.
- const lane:Plan[]=[[-81,1.32],[-67,7.02],[-52,9.5],[-38,10.2],[-24.1,10.4]]
- // The mapped road, asphalt and raised service apron overlap in plan.
- // A single shallow grade clears all three and meets the slab at the shed.
- function edge(i:number,side:number):Plan{
-  const [x,z]=lane[i],a=lane[Math.max(0,i-1)],b=lane[Math.min(lane.length-1,i+1)]
-  const len=Math.hypot(b[0]-a[0],b[1]-a[1])
-  return [x-side*(b[1]-a[1])/len,z+side*(b[0]-a[0])/len]
- }
+ const kerbs=kerbFinish(aggregate,wearMap)
+ // The paved strip in 106 lies between the cabinet and the road. The
+ // transverse return at the bend and last bay seals the raised shoulder.
  for(let j=0;j<lane.length-1;j++){
   const a=lane[j],b=lane[j+1],len=Math.hypot(b[0]-a[0],b[1]-a[1])
   const pt=(t:number,side:number):Point=>{
-   const [x,z]=between(edge(j,side),edge(j+1,side),t)
+   const [x,z]=between(laneEdge(j,side),laneEdge(j+1,side),t)
    return [x,laneLevel(x),z]
   }
   const segs=Math.ceil(len/2)
@@ -527,25 +545,53 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
    const a=pt(i/segs,-2.81),b=pt(i/segs,2.81),c=pt((i+1)/segs,2.81),d=pt((i+1)/segs,-2.81)
    quad('paving',a,b,c,d)
    skirt(a,d);skirt(c,b)
+   if(j>0){
+    const tile=(f:number,side:number):Point=>{const [x,y,z]=pt(f,side);return [x,y+vergeRise,z]}
+    const h=tile(i/segs,2.83),l=tile(i/segs,fenceOffset)
+    const r=tile((i+1)/segs,fenceOffset),m=tile((i+1)/segs,2.83)
+    const span=(p:Point)=>p[0]-81
+    const w=fenceOffset-2.83
+    quad('flagstone',h,l,r,m,[span(h),0,span(h),w,span(m),w,span(m),0])
+    skirt(l,r);skirt(m,h)
+    if(j===1&&!i)skirt(h,l)
+    if(j===lane.length-2&&i===segs-1)skirt(r,m)
+   }
    if(!j&&!i)skirt(b,a)
    if(j===lane.length-2&&i===segs-1)skirt(d,c)
   }
   const curbCount=Math.ceil(len/.86)
   for(const side of [-1,1]){
-   for(let i=0;i<curbCount;i++){
-    if(j===0&&side<0&&i<4)continue
-    const a0=pt(i/curbCount,side*2.75),a1=pt((i+1)/curbCount,side*2.75)
-    rail(i%2===0?'white':side===1?'red':'kerbBlue',[a0[0],a0[2]],[a1[0],a1[2]],(a0[1]+a1[1])*.5+.059,.142,.20)
-   }
+   group.add(kerbCourse(pt,side,j,curbCount,kerbs))
+   const left=pt(j===0&&side<0?4/curbCount:0,side*2.75),right=pt(1,side*2.75)
+   rail('concrete',[left[0],left[2]],[right[0],right[2]],(left[1]+right[1])*.5+.016,.044,.195)
   }
   if(j>0){
-   const a0=pt(0,3.13),a1=pt(1,3.13);fence([a0[0],a0[2]],[a1[0],a1[2]],Math.max(a0[1],a1[1])+.24,1.94,false)
+   const a0=pt(0,fenceOffset),a1=pt(1,fenceOffset)
+   fence([a0[0],a0[2]],[a1[0],a1[2]],Math.max(a0[1],a1[1])+.42,1.83,false)
    const l0=pt(0,-3.05),l1=pt(1,-3.05);fence([l0[0],l0[2]],[l1[0],l1[2]],Math.max(l0[1],l1[1])+1.75,0,true)
   }
  }
  // On the seaward fence the rescue float is mounted on a small backing plate.
- box('blue',-46.1,2.92,12.775,.62,.82,.051,-.05)
- const cabinetY=laneLevel(-51)
+ const floatZ=laneAt(-46.1,fenceOffset)
+ box('blue',-46.1,2.92,floatZ-.052,.62,.82,.051,-.05)
+ for(const side of [-1,1]){
+  const x=-46.10+side*.245,z=laneAt(x,fenceOffset)
+  beam('galvanized',[x,1.98,z-.061],[x,3.38,z-.061],.029)
+  box('rust',x,2.136,z-.112,.094,.203,.042,-.05)
+ }
+ for(const [a,b] of hedgePatches){
+  const zA=laneAt(a,-2.513),zB=laneAt(b,-2.513)
+  rail('soil',[a,zA],[b,zB],laneLevel((a+b)*.5)+.104,.085,.586)
+  rail('concrete',[a,zA+.32],[b,zB+.32],laneLevel((a+b)*.5)+.078,.175,.079)
+  for(const [x,z] of [[a,zA],[b,zB]])box('concrete',x,laneLevel(x)+.076,z,.079,.185,.688)
+ }
+ for(const [x,h] of rosettes){
+  const y=laneLevel(x)+vergeRise,z=laneAt(x,3.92),r=.19+h*.25
+  const ring=new T.CylinderGeometry(r,r-.025,.12,12)
+  add('concrete',ring.translate(x,y+.051,z))
+  add('soil',new T.CylinderGeometry(r-.026,r-.029,.049,12).translate(x,y+.105,z))
+ }
+ const cabinetY=laneLevel(-51)+vergeRise
  box('concrete',-51,cabinetY-.42,13.55,1.38,.92,.87)
  box('render',-51,cabinetY+.94,13.55,1.22,1.89,.71)
  box('white',-51,cabinetY+1.90,13.55,1.32,.10,.82)

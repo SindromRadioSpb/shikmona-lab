@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {laneAt,laneLevel,vergeRise,hedgePatches,rosettes} from './serviceLane'
 import bushModel from './shrub_02.glb?url'
 import shootModel from './shrub_03.glb?url'
 import bushCut from './shrub_02-cut.png'
@@ -250,6 +251,23 @@ export async function beds(wind:{value:number}){
   const x=-57.42+.84*i
   const size=.33+.22*rand()
   place(5,x,x< -49.4?1.64:1.664,-6.14+.11*rand(),size,.87,.67)
+ }
+ // Gaps at the hose saddle, drain and gate are intentional. The old
+ // wall shrubbery is kept above this lower, wind-pruned road margin.
+ for(const [a,b] of hedgePatches){
+  const n=Math.ceil((b-a)/.53)
+  for(let i=0;i<n;i++){
+   const x=a+(b-a)*(i+.5)/n,z=laneAt(x,-2.513)
+   const h=.36+.54*rand()+.14*Math.sin(x*1.31)
+   const y=laneLevel((a+b)*.5)+.142
+   place(0,x,y,z,h,.89+.11*rand(),.69)
+   if(i%2===0)place(5,x+.08,y+.052,z,h*.93,.78,.65)
+   if(i%3===1)place(2,x-.047,y,z+.06,h*.81,.41,.52)
+   fray(x,y,z+.126,.28,2)
+  }
+ }
+ for(const [x,h] of rosettes){
+  place(3,x,laneLevel(x)+vergeRise+.118,laneAt(x,3.92),h,1.17*h,1.11*h)
  }
  // The camera sees leaf tops, shaded undersides and irregular openings
  // independently in both reflection passes. Keep a single draw per cultivar.
