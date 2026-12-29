@@ -12,18 +12,18 @@ import {removeOldTowerStem} from './harbor/fieldTower'
 import {towerFinish} from './harbor/towerFinish'
 import shoreUrl from './harbor/shore.glb?url'
 import benchUrl from '../bench/bench.glb?url'
-import dayUrl from './harbor/harbor-day.hdr?url'
+import {coastalAir} from './harbor/air'
 import skyCompact from './harbor/harbor-cloud-small.hdr?url'
 import dayCompact from './harbor/harbor-day-small.hdr?url'
 import {shot,type Landmark} from './harbor/viewpoints'
 import {WalkSurface,EYE_HEIGHT,lookDirection,orientation,turn,validSavedPose,visitorFov,lookScale,type Pose} from './harbor/navigation'
 import {coastalFlight} from './harbor/coastalFlight'
 import {anchorage} from './harbor/anchorage'
-import skyUrl from './harbor/harbor-cloud.hdr?url'
 import lampUrl from './world/task-light.hdr?url'
 import {inspectMaterials,coastMaterials,surf} from './harbor/materials'
 import {macroLens} from './harbor/optics'
 import {cacheMirror,FramePacer,shoreDetail,sceneRatio} from './harbor/performance'
+import {bindGlazing} from './harbor/glazing'
 import {shelter} from './harbor/shelter'
 import {marineLight} from './harbor/marineLight'
 import {fieldCamera,warmHarbor} from './harbor/fieldCamera'
@@ -85,6 +85,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  const pane=wetPanes();cabin.add(pane.group)
  const reflection=new T.PMREMGenerator(gl)
  const gust={value:0}
+ let air:Awaited<ReturnType<typeof coastalAir>>|undefined
  let flight:Awaited<ReturnType<typeof coastalFlight>>|undefined
  let disposed=false,raf=0,observer:ResizeObserver|undefined,visibility:IntersectionObserver|undefined,visible=true,mode:SiteView='room',weather=!reduced
  let spin=false,angle=0,clock=0,previous=0,latestPan=-3,latestDrops=-3,latestDistance=-3
@@ -164,6 +165,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   scene.environment=clear?(dayEnv??=reflection.fromEquirectangular(dayMap)).texture
     :(skyEnv??=reflection.fromEquirectangular(skyMap)).texture
   marineLight(scene,sun,hemisphere,gl,mode==='orbit',clear,far,compact)
+  air?.select(scene,mode==='orbit',clear,sun.position)
   if(sea)sea.water.material.uniforms.sunDirection.value.copy(sun.position).normalize()
   rain.lines.visible=mode==='orbit'&&!clear
   if(rainFilm)rainFilm.value=clear?0:1
@@ -445,7 +447,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   const geo=new Set<T.BufferGeometry>(),mats=new Set<T.Material>(),textures=new Set<T.Texture>()
   if(!cabin.parent)scene.add(cabin)
   scene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.LineSegments||o instanceof T.Points){if(o instanceof T.InstancedMesh)o.dispose();geo.add(o.geometry);for(const m of ([] as T.Material[]).concat(o.material)){mats.add(m);for(const v of [...Object.values(m),...Object.values(m.userData)])if(v instanceof T.Texture)textures.add(v)}}})
-  cameraFinish?.dispose();wetSurface?.dispose();detailLevel?.dispose();sea?.water.dispose();sea?.nm.dispose();sea?.shallows.dispose();sea?.bed.dispose();outgoing?.remove()
+  air?.dispose();cameraFinish?.dispose();wetSurface?.dispose();detailLevel?.dispose();sea?.water.dispose();sea?.nm.dispose();sea?.shallows.dispose();sea?.bed.dispose();outgoing?.remove()
   geo.forEach(x=>x.dispose());mats.forEach(x=>x.dispose());textures.forEach(x=>x.dispose())
   dayEnv?.dispose();dayMap?.dispose();lampEnv?.dispose();skyEnv?.dispose();skyMap?.dispose();reflection.dispose();optics.dispose();sun.shadow.dispose();key.shadow.dispose();gl.dispose();gl.forceContextLoss();view.remove()
  }
@@ -466,12 +468,13 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   const gardenPromise=beds(gust).then(attach)
   const loads=[roomPromise,benchPromise,bodyPromise,shorePromise,
    new HDRLoader().loadAsync(lampUrl).then(t=>lampEnv=t),
-   new HDRLoader().loadAsync(compact?skyCompact:skyUrl).then(t=>skyMap=t),
+   new HDRLoader().loadAsync(skyCompact).then(t=>skyMap=t),
    surf().then(w=>{sea=w;scene.add(w.water);return w}),
-   new HDRLoader().loadAsync(compact?dayCompact:dayUrl).then(t=>dayMap=t),
+   new HDRLoader().loadAsync(dayCompact).then(t=>dayMap=t),
    load(stoneApronUrl,scene),fieldPassage().then(attach),approach().then(attach),gardenPromise,dockModels(),new T.TextureLoader().loadAsync(dockGrain),
    facadeDetails().then(attach),yardPalms(nearGround,gust).then(attach),towerFinish().then(attach),siteYard(groundHeight).then(attach),
    gardenPromise.then(gardens=>inland(gust,gardens,signal)).then(attach),
+   coastalAir(compact||gl.capabilities.maxTextureSize<6144,gust).then(a=>{air=a;scene.add(a.mesh)}),
    coastalFlight().then(f=>{flight=f;scene.add(f.group)})
   ] as const
   let completed=0
@@ -532,6 +535,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   const dock=placeDock(fittings,grain,walkGround)
   scene.add(dock.group);dock.index(nav)
   rainFilm=shelter(campus,yard,terrain,palms)
+  bindGlazing(campus,rainFilm,gust)
   wetSurface=await wetCourt(scene,campus,yard,terrain,water.water,matchMedia('(pointer: coarse)').matches)
   campus.add(groundFall(campus,yard))
   cacheMirror(water.water)

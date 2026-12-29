@@ -26,7 +26,8 @@ export function marineLight(scene:T.Scene,sun:T.DirectionalLight,hemisphere:T.He
   return
  }
  haze.color.set(clear?0xabc7de:0xa1b0c2)
- haze.density=clear?(far?.00021:.00051):far?.00043:.00152
+ haze.density=compact?(clear?(far?.00038:.00058):far?.00058:.00142)
+   :clear?(far?.00016:.000366):far?.00031:.00103
  scene.backgroundIntensity=clear?.83:.84
  scene.environmentIntensity=clear?.61:.55
  // Neutral concrete in direct light, cool sky bounce in the shade.
