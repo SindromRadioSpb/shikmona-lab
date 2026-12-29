@@ -16,6 +16,14 @@ import grassUrl from './foliage.png'
 
 export const tidalRegion = {x:-80,z:-150,width:300,depth:300}
 export const poolRegion = {x:67,z:-129,width:24,depth:24}
+// Approximate envelope of the roof edge projected into the 2021 survey.
+// It contaminates both the photographic whitewater and the inferred reef.
+function wingOcclusion(x:number,z:number){
+ if(x<=-22||x>=34||z<2||z>41)return 0
+ const margin=z-(21.2+.42*x-.0041*x*x)
+ return (1-T.MathUtils.smoothstep(Math.abs(margin),3.4,8))*T.MathUtils.smoothstep(x,-22,-15)
+  *(1-T.MathUtils.smoothstep(x,24,34))
+}
 // Camera match to Or Bialik's 4:3 frame, with a 496:1140 crop of the 1200px image.
 export const projectPool=`
  vec2 poolPhotoUV(vec3 point){
@@ -43,6 +51,11 @@ type ShelfMaps=Awaited<ReturnType<typeof shelfMaps>>
 // The water and terrain use the same metre-to-texel registration. This keeps the
 // optical depth and foam edge fixed to the actual ledge when either camera moves.
 export const shelfCoordinates=`
+ float wingOcclusion(vec2 p){
+  float margin=p.y-(21.2+.42*p.x-.0041*p.x*p.x);
+  return (1.-smoothstep(3.4,8.,abs(margin)))*smoothstep(-22.,-15.,p.x)
+   *(1.-smoothstep(24.,34.,p.x));
+ }
  vec2 reliefUV(vec2 p){return (p-vec2(-80.,-150.))/300.;}
  vec2 poolUV(vec2 p){return (p-vec2(67.,-129.))/24.;}
  float validUV(vec2 uv){vec2 m=min(uv,1.-uv);return step(0.,min(m.x,m.y));}
@@ -85,12 +98,13 @@ function sampler(texture:T.Texture,rect:typeof tidalRegion){
 export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
  const regional=sampler(maps.relief,tidalRegion),local=sampler(maps.poolShape,poolRegion)
  const mid=sampler(maps.outcrop,{x:51,z:-114,width:37,depth:27})
- const getHeight=(x:number,z:number)=>{
+ const rawHeight=(x:number,z:number)=>{
   const blend=local(x,z,2)
   const broad=regional(x,z,0)*2.4-1.6
   const detail=T.MathUtils.lerp(broad,mid(x,z,0)*.69-.36,mid(x,z,2))
   return T.MathUtils.lerp(detail,local(x,z,0)*2.4-1.6,blend)
  }
+ const getHeight=(x:number,z:number)=>T.MathUtils.lerp(rawHeight(x,z),-1.528,wingOcclusion(x,z))
  const chosen=sampler(maps.rockBank,boulderRegion)
  const mat=new T.MeshStandardMaterial({map:maps.kurkar,normalMap:normal,roughness:.76,metalness:.025,side:T.DoubleSide})
  mat.normalScale.set(.46,.46)
@@ -278,12 +292,15 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
  for(let i=0;i<7100;i++){
   const south=rand()<.27,z=south?-139+rand()*66:-126+rand()*249
   const edge=south?76-(z+117)*.47+3*Math.sin((z+117)*.09):-6.4+.022*z+4.9*Math.sin((111-z)*.105+.38)+2.5*Math.sin((111-z)*.34+.15)
-  const x=edge+(rand()-.49)*20,y=getHeight(x,z)
+  const x=edge+(rand()-.49)*20,y=rawHeight(x,z)
   if(y<-.22||y>.33||(!south&&Math.abs(z)<19)||local(x,z,2)>.05)continue
   const length=.035+.26*rand()**3,width=length*(.42+.48*rand()),height=length*(.23+.32*rand())
   const orientation=new T.Quaternion().setFromEuler(new T.Euler((rand()-.5)*.23,rand()*Math.PI,(rand()-.5)*.31))
-  stones.push(new T.Matrix4().compose(new T.Vector3(x,y+height*.26,z),orientation,new T.Vector3(length,height,width)))
   const pale=rand()**1.5
+  // Consume the same random draws before removing spurious chips. This
+  // keeps the unrelated stone ridge and its collision field registered.
+  if(wingOcclusion(x,z)>.01)continue
+  stones.push(new T.Matrix4().compose(new T.Vector3(x,y+height*.26,z),orientation,new T.Vector3(length,height,width)))
   tones.push(new T.Color().setRGB(.079+.27*pale,.074+.21*pale,.057+.13*pale).multiplyScalar(y<.08?.68:1.))
  }
  // Low, broken ledge by the seaward piles (144 and 152). No walk surface.

@@ -3,6 +3,7 @@ import {contactCoordinates} from './beachSwash'
 import {Water} from 'three/addons/objects/Water.js'
 import normalsUrl from './marine-wind.png'
 import coastTrace from './landscapeShoreline.json'
+import northTrace from './yardSurveyShore.json'
 import {groundHeight} from './landscape'
 import offshoreUrl from './shore-offshore.jpg'
 import spindriftUrl from './shore-spindrift.png'
@@ -14,11 +15,16 @@ function groundAtWater(){
  const n=512,values=new Uint8Array(n*n*4),angle=T.MathUtils.degToRad(38),cs=Math.cos(angle),sn=Math.sin(angle)
  // Refraction bends a wave train around a headland, not around each
  // individual rock. Smooth only the phase field, never the depth mask.
- const wavefront=coastTrace.map((_,i)=>{
+ const trace=Array.from({length:886},(_,i)=>{
+  const z=i*.5-132,k=T.MathUtils.clamp(z-46,0,northTrace.length-1.001),j=Math.floor(k)
+  const north=T.MathUtils.lerp(northTrace[j],northTrace[j+1],k-j)
+  return T.MathUtils.lerp(coastTrace[Math.min(i,coastTrace.length-1)],north,T.MathUtils.smoothstep(z,60,86))
+ })
+ const wavefront=trace.map((_,i)=>{
   let sum=0,weight=0
   for(let d=-9;d<=9;d++){
    const w=Math.exp(-d*d/18)
-   sum+=w*coastTrace[T.MathUtils.clamp(i+d,0,coastTrace.length-1)];weight+=w
+   sum+=w*trace[T.MathUtils.clamp(i+d,0,trace.length-1)];weight+=w
   }
   return sum/weight
  })
@@ -26,11 +32,13 @@ function groundAtWater(){
   const k=T.MathUtils.clamp((z+132)*2,0,wavefront.length-1.001),k0=Math.floor(k)
   return T.MathUtils.lerp(wavefront[k0],wavefront[k0+1],k-k0)
  }
+ // Spend fewer texels per metre on the distant northern crescent. Blue
+ // and alpha still carry the original close-range shingle registration.
  for(let j=0;j<n;j++){
-  const z=-150+300*(j+.5)/n,shoreX=phaseX(z)
+  const v=-150+300*(j+.5)/n,z=v+3*Math.max(0,v-60),shoreX=phaseX(z)
   const projection=1/Math.hypot(1,(phaseX(z+1.5)-phaseX(z-1.5))/3)
   for(let i=0;i<n;i++){
-   const x=-80+300*(i+.5)/n
+   const u=-80+300*(i+.5)/n,x=u+3*Math.min(0,u+5)
    const y=groundHeight(x*cs-z*sn+9,x*sn+z*cs+6)
    const distance=(x-shoreX)*projection
    values[(j*n+i)*4]=Math.round(T.MathUtils.clamp((y+3.5)/5,0,1)*255)
@@ -91,8 +99,12 @@ export async function surf(){
  varying vec3 breaker;
  uniform float clearDay;
  uniform sampler2D terrainDepth;
+ vec2 seaDepthUV(vec2 p){
+  vec2 cell=p-.75*vec2(min(0.,p.x+5.),max(0.,p.y-60.));
+  return (cell-vec2(-80.,-150.))/300.;
+ }
  float beachDistance(vec2 p){
-  vec2 uv=(p-vec2(-80.,-150.))/300.;
+  vec2 uv=seaDepthUV(p);
   vec2 m=min(uv,1.-uv);
   return mix(30.,texture2D(terrainDepth,uv).g*40.-10.,smoothstep(.0,.04,min(m.x,m.y)));
  }
@@ -151,23 +163,28 @@ export async function surf(){
  `+shelfCoordinates
  mat.vertexShader='uniform float time;'+waves+'\n'+mat.vertexShader
   .replace('mirrorCoord = modelMatrix * vec4( position, 1.0 );',`vec3 displaced=position;
-   vec2 seaP=vec2(position.x,-position.y);float shelter=readShelf(seaP).b;
+   vec2 seaP=vec2(position.x,-position.y);float shelter=readShelf(seaP).b*(1.-wingOcclusion(seaP));
    vec2 slope;
-   float crest=wave(seaP,time,slope);
-   breaker=vec3(slope,crest);
+   // Outside the dense grid the vertex spacing grows cubically. Stop
+   // displacing there before metre-scale waves become giant triangles.
+   float density=1.-smoothstep(117.,174.,max(abs(seaP.x),abs(seaP.y)));
+   float crest=wave(seaP,time,slope)*density;
+   breaker=vec3(slope*density,crest);
    displaced.z=crest*(1.-.965*shelter);
    mirrorCoord=modelMatrix*vec4(displaced,1.);`)
   .replace('modelViewMatrix * vec4( position, 1.0 )','modelViewMatrix * vec4(displaced,1.)')
  mat.fragmentShader=waves+projectPool+'\nuniform sampler2D seabed,foamAtlas,poolColor,offshore,spindrift,observation,fieldRipple,apronMask;\n'+mat.fragmentShader.replace('vec4 noise = getNoise( worldPosition.xz * size );','').replace(
   'vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );',`vec2 p=worldPosition.xz;
-  vec3 shelf=readShelf(p);
+  float wing=wingOcclusion(p);
+  vec3 shelf=mix(readShelf(p),vec3(.03,0.,0.),wing);
   float damp=1.-.965*shelf.b;
   float t=time,crest=breaker.z,dz=worldPosition.y;
   vec2 blockUV=(p+vec2(72.,32.))/vec2(102.4,64.);
   vec2 block=texture2D(apronMask,blockUV).rg*validUV(blockUV);
   float blockDepth=dz-(block.r*1.5-.55);
   float closeRock=block.g*(1.-smoothstep(.04,.56,blockDepth));
-  float terrain=texture2D(terrainDepth,reliefUV(p)).r*5.*tidalConfidence(reliefUV(p))-3.5;
+  vec2 depthUV=seaDepthUV(p);
+  float terrain=texture2D(terrainDepth,depthUV).r*5.*tidalConfidence(depthUV)-3.5;
   vec2 washUV=beachUV(p);
   vec2 wetEdge=min(washUV,1.-washUV);
   vec2 detailBed=texture2D(terrainDepth,washUV).ba;
@@ -200,7 +217,16 @@ export async function surf(){
   // high-frequency field has vanished. The two UV frames drift independently.
   // Refract short wave trains around larger moving swells. This keeps
   // crests from reading as parallel stripes when seen from below the wing.
-  vec2 driftWave=texture2D(normalSampler,p*.009+vec2(.019*t,-.004*t)).rg-.5;
+  vec3 longWind=texture2D(normalSampler,p*.009+vec2(.019*t,-.004*t)).rgb-.5;
+  vec2 driftWave=longWind.rg;
+  // In the distance derive shading from a second continuous spectrum.
+  // Bend its coordinates on the scale of entire wind fields. Separate
+  // this from the geometric height used by the rock contact tests.
+  vec2 fetch=p+vec2(11.*sin(.022*p.y+.011*p.x),8.*sin(.019*p.x-.012*p.y));
+  vec3 gust=texture2D(normalSampler,mat2(.78,.626,-.626,.78)*fetch/390.+vec2(t*.014,.003*t)).rgb-.5;
+  float distantWeight=smoothstep(20.,92.,length(p-cameraPosition.xz));
+  float remoteCrest=(.44*gust.b+.36*longWind.b)*mix(1.,.78,clearDay);
+  crest=mix(crest,remoteCrest,distantWeight);
   vec2 bent=mat2(.66,.75,-.75,.66)*p+driftWave*.35+vec2(.44*crest,.24*sin(advance.x*.81+t*.67));
   // RG are the horizontal normal in the wind basis. B records orbital
   // compression. Phase speed per octave scales as sqrt(wavelength).
@@ -210,11 +236,11 @@ export async function surf(){
   vec2 windB=mat2(.94,.34,-.34,.94)*(chopB.rg*2.-1.);
   float distanceToSea=length(p-cameraPosition.xz);
   float farField=smoothstep(12.,85.,distanceToSea);
-  vec2 chopUV=mat2(.93,.37,-.37,.93)*p/40.;
+  vec2 chopUV=mat2(.93,.37,-.37,.93)*(p+gust.xy*2.)/40.;
   vec2 crossWind=mat2(.93,-.37,.37,.93)*(texture2D(normalSampler,chopUV+vec2(.042*t,-.0017*t)).rg*2.-1.);
   float horizonFade=1.-smoothstep(92.,310.,distanceToSea);
   vec2 slope=damp*(breaker.xy*(1.-.71*farField)*horizonFade+(windA*.41+windB*.31+crossWind*(.22+.13*farField))*mix(1.,.88,clearDay));
-  slope+=micro*(1.-.69*shelf.b)*.67;
+  slope+=micro*(1.-.69*shelf.b)*.67+distantWeight*damp*(.28*gust.xy+.19*driftWave);
   float rippleLife=1.-smoothstep(.11,1.1,length(fwidth(p)));
   float waveRun=clamp(1.51*windA.y-1.75*windB.y+driftWave.x,-1.,1.);
   slope+=vec2(.84,-.31)*waveRun*rippleLife*damp*mix(.052,.037,clearDay);
@@ -232,17 +258,23 @@ export async function surf(){
   vec2 bedAt=p+surfaceNormal.xz*(.20+.77*column)+wobble*.037;
   vec3 stones=texture2D(seabed,bedAt*.47+vec2(.31,.12)).rgb;
   vec2 roll=vec2(dot(p,vec2(.91,-.41)),dot(p,vec2(.41,.91)));
-  vec2 tideUv=roll/vec2(68.,34.)+vec2(t*.0007,t*.00038);
+  vec2 tideUv=(roll+gust.xy*8.+.53*(fetch-p))/vec2(68.,34.)+vec2(t*.0007,t*.00038);
   vec3 photographic=texture2D(offshore,tideUv+.052*sin(tideUv.yx*3.6+t*.11)+.035*windA).rgb;
   vec3 currents=texture2D(offshore,mat2(.74,.67,-.67,.74)*tideUv*.39+vec2(.47,.27)).rgb;
   vec3 deep=(photographic*.55+currents*.45)*mix(vec3(.61,.65,.68),vec3(.58,.71,.91),clearDay);
+  // Large patches of wind stress and suspensions in the outer shallows
+  // are resolved even when photographing from the slope of Carmel.
+  float shoreD=beachDistance(p);
+  float distanceNorth=smoothstep(48.,120.,p.y);
+  float bankTint=distanceNorth*(1.-smoothstep(1.,41.,shoreD))*smoothstep(-2.,6.,shoreD);
+  deep+=bankTint*vec3(.009,.047,.022);
   deep+=vec3(.011,.018,.017)*(1.-clearDay);
   vec3 base=mix(deep,vec3(.050,.12,.124)+stones*vec3(.28,.31,.20),shallow);
   vec2 sourceUV=poolPhotoUV(vec3(bedAt.x,.22,bedAt.y));
   localConfidence*=smoothstep(.0,.03,min(min(sourceUV.x,sourceUV.y),min(1.-sourceUV.x,1.-sourceUV.y)));
   vec3 captured=texture2D(poolColor,sourceUV).rgb;
   vec3 observed=texture2D(observation,reliefUV(p+surfaceNormal.xz*.32)).rgb;
-  observed.b*=tidalConfidence(reliefUV(p));
+  observed.b*=tidalConfidence(reliefUV(p))*(1.-wing);
   vec3 drowned=mix(deep,vec3(.047,.066,.069)+stones*.052,observed.g);
   base=mix(base,drowned,observed.b*.91);
   float sight=mix(.70,1.,max(.0,eyeDirection.y));
@@ -307,6 +339,9 @@ export async function surf(){
   float variance=mix(.018,.0019,resolved);
   float highlight=variance/max(.000001,pow(1.-pinch*pinch*(1.-variance),2.));
   waterTone+=vec3(1.,.957,.88)*highlight*.016*shadowMask*clearDay;
+  float flecks=smoothstep(.64,.94,compression+.34*gust.x+.27*longWind.b);
+  float beam=pow(max(0.,pinch),24.);
+  waterTone+=distantWeight*shadowMask*clearDay*flecks*beam*vec3(1.8,1.84,1.88);
   vec2 drift=vec2(time*.15,-time*.049);
   vec2 warp=texture2D(foamAtlas,p*.057+drift*.035).gb-.5;
   vec2 ebb=warp*.12+vec2(.061*waveRun,.029*crest)*rippleLife;
@@ -386,9 +421,8 @@ export async function surf(){
    float fres=.055+.87*reflectance;
    waterTone=mix(waterTone,mix(pocket,mirrored,max(fres,.53*covered)),lee);
   }
-  float shoreD=beachDistance(p);
   float offshore=smoothstep(4.,20.,shoreD)*(1.-localConfidence)*(1.-shelf.b);
-  float advancing=smoothstep(.76,.985,sin(swellPhase(p,t)+.43*warp.y+.24*windA.x));
+  float advancing=smoothstep(.76,.985,sin(swellPhase(fetch,t)+.43*warp.y+.24*windA.x+1.65*gust.r));
   float gustBand=.5+.5*sin(p.x*.059+p.y*.036+t*.27);
   float capPatch=smoothstep(.34,.78,.53*smallSpray+.41*spray.g+.20*ripA.b);
   // A whitecap only tips where the long swell and short crests coincide.
@@ -448,6 +482,7 @@ export async function surf(){
   float runup=beachRange*trails*shorePulse(phase-.69)*(.32+.68*swashPack(p,t));
   float laceEdge=smoothstep(.31,.62,.33*sprayFilm.r+.27*spray.r+.41*smallSpray+.33*froth.r);
   foam=clamp(foam+whiteLip+runup*laceEdge*.92,0.,.94);
+  foam*=1.-distanceNorth*mix(.79,.16,smoothstep(.22,.78,.48+gust.b+longWind.b));
   waterTone=mix(waterTone,stones*vec3(.57,.57,.49),strandFilm*(.71-.48*shoreInside));
   // Expose real grain through the last centimetres of water. Whitewater
   // remains visible longer on the advancing front than in the backwash.
