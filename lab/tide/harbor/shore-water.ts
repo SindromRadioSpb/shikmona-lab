@@ -12,15 +12,30 @@ import {projectPool,shelfCoordinates,shelfMaps} from './shore-shelf'
  * coastline automatically move the suspension, wetting and breaking zones. */
 function groundAtWater(){
  const n=512,values=new Uint8Array(n*n*4),angle=T.MathUtils.degToRad(38),cs=Math.cos(angle),sn=Math.sin(angle)
- for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-  const x=-80+300*i/(n-1),z=-150+300*j/(n-1)
-  const y=groundHeight(x*cs-z*sn+9,x*sn+z*cs+6)
-  const k=T.MathUtils.clamp((z+132)*2,0,coastTrace.length-1.001),k0=Math.floor(k)
-  const shoreX=T.MathUtils.lerp(coastTrace[k0],coastTrace[k0+1],k-k0)
-  const slope=(coastTrace[Math.min(coastTrace.length-1,k0+3)]-coastTrace[Math.max(0,k0-3)])/3
-  const distance=(x-shoreX)/Math.hypot(1,slope)
-  values[(j*n+i)*4]=Math.round(T.MathUtils.clamp((y+3.5)/5,0,1)*255)
-  values[(j*n+i)*4+1]=Math.round(T.MathUtils.clamp((distance+10)/40,0,1)*255)
+ // Refraction bends a wave train around a headland, not around each
+ // individual rock. Smooth only the phase field, never the depth mask.
+ const wavefront=coastTrace.map((_,i)=>{
+  let sum=0,weight=0
+  for(let d=-9;d<=9;d++){
+   const w=Math.exp(-d*d/18)
+   sum+=w*coastTrace[T.MathUtils.clamp(i+d,0,coastTrace.length-1)];weight+=w
+  }
+  return sum/weight
+ })
+ const phaseX=(z:number)=>{
+  const k=T.MathUtils.clamp((z+132)*2,0,wavefront.length-1.001),k0=Math.floor(k)
+  return T.MathUtils.lerp(wavefront[k0],wavefront[k0+1],k-k0)
+ }
+ for(let j=0;j<n;j++){
+  const z=-150+300*(j+.5)/n,shoreX=phaseX(z)
+  const projection=1/Math.hypot(1,(phaseX(z+1.5)-phaseX(z-1.5))/3)
+  for(let i=0;i<n;i++){
+   const x=-80+300*(i+.5)/n
+   const y=groundHeight(x*cs-z*sn+9,x*sn+z*cs+6)
+   const distance=(x-shoreX)*projection
+   values[(j*n+i)*4]=Math.round(T.MathUtils.clamp((y+3.5)/5,0,1)*255)
+   values[(j*n+i)*4+1]=Math.round(T.MathUtils.clamp((distance+10)/40,0,1)*255)
+  }
  }
  const map=new T.DataTexture(values,n,n,T.RGBAFormat)
  map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true
@@ -120,6 +135,15 @@ export async function surf(){
   float packet=group*seaState*(.032+.024*c);
   float ride=sin(shortPhase);
   slope-=vec2(1.49,-.43)*packet*cos(shortPhase)*(1.+.61*ride);
+  if(edge>.01){
+   // Resolve the gradient of the moving bore in the beach frame. A
+   // difference across two terrain texels suppresses staircase noise.
+   float along=(beachDistance(p+vec2(0.,.59))-beachDistance(p-vec2(0.,.59)))/1.18;
+   float a0=phase-1.5707963;
+   float u=a0+.39*(cos(a0)-1.);
+   float derivative=-(.5+.5*cos(u))*sin(u)*(1.-.39*sin(a0));
+   slope-=1.11*normalize(vec2(1.,along))*mix(.13,.23,shoreBreak)*derivative*pack*edge;
+  }
   return openWave*(1.-.52*edge)+rush*edge+packet*(ride+.305*ride*ride)+
     offshore*envelope*(swell+.16*swell*swell)*mix(.30,.14,clearDay);
  }
@@ -238,7 +262,7 @@ export async function surf(){
   float apronShelf=inlet*(1.-smoothstep(.30,3.9,abs(p.x+.145*p.y-11.75+.36*sin(p.y*1.15)+windB.y)))
     *(1.-smoothstep(4.,9.,abs(p.y+4.)));
   transparentBed=mix(transparentBed,stones*vec3(.56,.69,.56),apronShelf);
-  base=mix(base,coastalLight*(.61+.23*currents.g)+vec3(.004,.003,.013),inlet*.56);
+  base=mix(base,coastalLight*(.48+.53*currents.g)+vec3(.013,.002,.002),inlet*.74);
   float band=max(.84*atBeach,.66*apronShelf)*(1.-localConfidence);
   base=mix(base,transparentBed,band*.96);
   base=mix(base,captured*mix(vec3(.51,.69,.64),vec3(.75,.85,.77),clearDay),localConfidence*(.76+.24*shallow));
@@ -385,6 +409,14 @@ export async function surf(){
   float crestVisible=smoothstep(.0,.09,min(crestUv,1.-crestUv));
   float strandFroth=clamp((texture2D(fieldRipple,vec2(p.y*.113+warp.x*.10-t*.052,crestUv)).a-.282)/.718,0.,1.);
   float surge=beachRange*(.34*rolling*lace+.82*strandFroth*crestVisible)*(.41+.59*spray.g);
+  // A narrow curling lip rides above a darker face. The pocket of
+  // entrained air breaks into filaments behind the moving line.
+  float nose=toFront+.17+.11*warp.x+.09*(compression-.5);
+  float lifting=beachRange*swashPack(p,t)*smoothstep(.06,.28,landDepth);
+  float face=1.-smoothstep(.04,.27,abs(nose+.21));
+  float lip=1.-smoothstep(.015,.145,abs(nose));
+  waterTone*=1.-lifting*face*vec3(.49,.31,.23);
+  surge+=lifting*lip*(.52+.96*lace);
   float curlLip=1.-smoothstep(.018,.158,abs(landDepth-.073+.13*warp.x+.09*froth.g));
   float collapse=smoothstep(.11,.84,.56*smallSpray+.28*spray.g+.36*wavelet);
   surge+=curlLip*(.22+.81*collapse)*(.46+.53*rolling)*(1.-localConfidence);
@@ -420,11 +452,16 @@ export async function surf(){
   // Expose real grain through the last centimetres of water. Whitewater
   // remains visible longer on the advancing front than in the backwash.
   float optical=(landDepth+edgeNoise*smoothstep(.0,.04,landDepth))/max(.74,eyeDirection.y);
-  float film=mix(.142,.097,rising);
+  float film=mix(.295,.157,rising);
   float thin=smoothstep(.003,film,optical);
   thin+=foam*.57*(1.-thin)*smoothstep(.0,.057,optical);
   float coverage=mix(1.,thin,shoreInside*(1.-localConfidence));
-  vec3 whitening=vec3(.70,.76,.74)*(1.-shaded*.52)*mix(.76,1.,clearDay);
+  // Light the bubbles as a rough diffuse layer at the actual wave
+  // normal. A shadow across the inlet also cuts the solar contribution.
+  float diffuseFoam=max(.0,dot(surfaceNormal,sunDirection));
+  float sunOnFoam=(.44+.92*diffuseFoam+.53*lip*lifting)*clearDay*shadowMask;
+  vec3 whitening=(vec3(.49,.57,.63)*(1.-shaded*.41)+vec3(.57,.55,.49)*sunOnFoam)
+    *(.77+.26*bubbles+.12*compression);
   // Contact occlusion in the sheltered slit also attenuates the sky seam
   // where the planar mirror clips the base of a rock.
   waterTone*=1.-.61*lee*chosen*exp(-shoalThickness*6.);
