@@ -327,11 +327,32 @@ def build():
  s.render.resolution_x=1920;s.render.resolution_y=1080;s.cycles.samples=32
  s.view_settings.exposure=.17;s.view_settings.view_transform='AgX'
  s.view_settings.look='AgX - Medium High Contrast'
- s.world=bpy.data.worlds.new('Haifa · winter sky');s.world.use_nodes=True
- sky=s.world.node_tree.nodes.new('ShaderNodeTexEnvironment')
- sky.image=bpy.data.images.load(str(lib/'harbor-cloud.hdr'));sky.location=(-570,0)
- bg=s.world.node_tree.nodes.get('Background')
- bg.inputs[1].default_value=.76;s.world.node_tree.links.new(sky.outputs[0],bg.inputs[0])
+ # Two packed sky sources. An ordinary scene property drives both the
+ # radiance mix and the sun. No embedded executable code is needed.
+ s['Daylight']=1.0
+ s.id_properties_ui('Daylight').update(min=0.,max=1.,soft_min=0.,soft_max=1.,
+     description='0 = overcast sky, 1 = sunlit Mediterranean coast')
+ def bind_daylight(target,channel,expression):
+  driver=target.driver_add(channel).driver
+  value=driver.variables.new();value.name='clear';value.type='SINGLE_PROP'
+  value.targets[0].id_type='SCENE';value.targets[0].id=s
+  value.targets[0].data_path='["Daylight"]'
+  driver.expression=expression
+ s.world=bpy.data.worlds.new('Haifa · changing light');s.world.use_nodes=True
+ nodes=s.world.node_tree.nodes
+ connect=s.world.node_tree.links.new
+ direction=nodes.new('ShaderNodeTexCoord');direction.location=(-1130,0)
+ blend=nodes.new('ShaderNodeMixRGB');blend.location=(-430,100);blend.label='Overcast ↔ sun'
+ bind_daylight(blend.inputs[0],'default_value','clear')
+ for i,(filename,yaw) in enumerate([('harbor-cloud.hdr',1.74),('harbor-day.hdr',1.58)]):
+  rot=nodes.new('ShaderNodeVectorRotate');rot.rotation_type='Z_AXIS'
+  rot.inputs['Angle'].default_value=-yaw;rot.location=(-870,210-380*i)
+  connect(direction.outputs['Generated'],rot.inputs['Vector'])
+  sky=nodes.new('ShaderNodeTexEnvironment')
+  sky.image=bpy.data.images.load(str(lib/filename));sky.location=(-660,200-380*i)
+  connect(rot.outputs[0],sky.inputs[0]);connect(sky.outputs[0],blend.inputs[i+1])
+ bg=nodes.get('Background')
+ bg.inputs[1].default_value=.68;connect(blend.outputs[0],bg.inputs[0])
  groups={}
  for k in ['campus','yard','passage','terrain','palms','shore','sea','cameras']:
   groups[k]=bpy.data.collections.new(k.title());s.collection.children.link(groups[k])
@@ -443,9 +464,11 @@ def build():
  remap('Transmission Weight',.12,.48,2,-1280)
  bs.location=(450,120);nt.nodes.get('Material Output').location=(780,120)
  mesh.materials.append(m)
- sun=bpy.data.lights.new('Cloud break','SUN');sun.energy=1.31;sun.angle=.25;sun.color=(1,.963,.92)
+ sun=bpy.data.lights.new('Cloud break','SUN');sun.color=(1,.938,.845)
+ bind_daylight(sun,'energy','.59+3.42*clear')
+ bind_daylight(sun,'angle','.24-.219*clear')
  ob=bpy.data.objects.new('Cloud break',sun);groups['sea'].objects.link(ob)
- ob.rotation_euler=Vector((.78,-.58,-1.25)).to_track_quat('-Z','Y').to_euler()
+ ob.rotation_euler=Vector((-35.,-53.,-78.)).to_track_quat('-Z','Y').to_euler()
  def camera(name,eye,target,fov):
   c=bpy.data.cameras.new(name);c.clip_start=.035;c.clip_end=6500
   c.lens=36/(2*math.tan(math.radians(fov)/2)*16/9)
@@ -478,10 +501,17 @@ def build():
  camera('21 Shore exit',(13.05,1.96,-12.8),(14.1,.46,-17.5),55)
  camera('22 Palms',(-63,3.32,8.1),(-48,9.14,3),55)
  camera('06 Court return',(-38,3.34,-13),(-22,5,-8),55)
+ camera('23 Service lane',(-60,3.335,8.55),(-39,0,10.35),55)
+ camera('24 Slip fence',(-47.7,3.38,10.74),(-46.1,2.92,14.16),52)
+ camera('25 Bicycle',(-35.96,3.47,12.71),(-35.15,2.35,14.22),50)
+ camera('26 Lock',(-28.60,4.35,-8.69),(-28.2,3.74,-8.465),49)
+ camera('27 Optical bench',(-27.21,3.34,-13.175),(-26.28,3.157,-13.44),50)
+ camera('28 Toward Carmel',(22,29,22),(-86,8,-26),52)
+ camera('29 Pedestrian bridge',(-309,62,169),(-246,11,225),20)
  marine_air()
  bpy.context.view_layer.update()
  credits=bpy.data.texts.new('Sources and licences')
- for path in [lib/'CREDITS.md',root/'docs/WORLD-VEHICLES-RU.md',root/'docs/WORLD-FABRIC-RU.md',root/'docs/WORLD-BEACH-RU.md',root/'docs/WORLD-GARDEN-RU.md',root/'docs/WORLD-RIDGE-RU.md',root/'docs/WORLD-NATURE-RU.md',root/'docs/ARCH-099.md',root/'docs/COAST-099.md',root/'docs/LIGHT-099.md',lib/'shore-credits.md',lib/'landscapeSources.md']:
+ for path in [lib/'CREDITS.md',root/'docs/WORLD-VEHICLES-RU.md',root/'docs/WORLD-FABRIC-RU.md',root/'docs/WORLD-BEACH-RU.md',root/'docs/WORLD-GARDEN-RU.md',root/'docs/WORLD-RIDGE-RU.md',root/'docs/WORLD-NATURE-RU.md',root/'docs/ARCH-099.md',root/'docs/COAST-099.md',root/'docs/LIGHT-099.md',root/'docs/SEA-0100.md',root/'docs/GLAZING-0100.md',root/'docs/DISTANCE-0100.md',lib/'shore-credits.md',lib/'landscapeSources.md']:
   credits.write(path.read_text(encoding='utf8')+'\n\n')
  bpy.ops.file.pack_all()
  say('objects',len(bpy.data.objects),'faces',sum(len(m.polygons) for m in bpy.data.meshes))

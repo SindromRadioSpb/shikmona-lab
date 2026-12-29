@@ -74,6 +74,18 @@ export async function wetCourt(scene:T.Scene,campus:T.Group,yard:T.Group,terrain
      vec3 baked=texture2D(courtBaked,uvCourt).rgb;
      float valid=step(.001,min(min(uvCourt.x,uvCourt.y),min(1.-uvCourt.x,1.-uvCourt.y)))*
       (1.-smoothstep(.09,.28,abs(worldCourt.y+.295-baked.b*255./72.)));
+     ${label.includes('flagstone')?`
+     // The vertical bake ray hits the cycle frame above the pavement.
+     // Blend back to the contact of the tyres instead of cutting holes
+     // in the paving's occlusion field around each spoke.
+     vec2 cycle=ppRain-vec2(-35.17,14.31);
+     float zone=1.-smoothstep(.86,1.31,length(cycle*vec2(.84,1.81)));
+     vec2 tyre=vec2(abs(cycle.x)-.536,cycle.y-.014*cycle.x);
+     float pressureTyre=exp(-dot(tyre*vec2(4.2,14.),tyre*vec2(4.2,14.)));
+     float belowFrame=exp(-5.2*cycle.y*cycle.y);
+     baked.r=mix(baked.r,.036+.144*belowFrame+.34*pressureTyre,zone);
+     baked.g*=1.-zone;valid=mix(valid,1.,zone);
+     `:''}
      outgoingLight*=1.-valid*min(.70,baked.r*1.36);
      vec2 underCanopy=ppRain-vec2(-29.,-8.46);
      outgoingLight+=rainStrength*diffuseColor.rgb*vec3(.34,.24,.135)*exp(-.42*dot(underCanopy,underCanopy));
