@@ -11,7 +11,8 @@ const channel=process.argv[2]||'chrome'
 const dir='build/lab-test-'+channel+'/'
 await mkdir(dir,{recursive:true})
 const b=await chromium.launch({channel})
-const p=await b.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'})
+const context=await b.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'})
+const p=await context.newPage()
 const errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 p.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
@@ -63,6 +64,7 @@ try{
  for(const total of [false,true]){
   await p.waitForSelector('[data-lesson="'+(total?'total':'runout')+'"] #ro-measure')
   await p.waitForSelector('#ro-viewport canvas')
+  await p.click('#lab-study')
   await ro('measure').click()
   if(total)for(const k of ['center','right']){await ro(k).click();await ro('measure').click()}
   await ro('answer').fill(total?'0.110':'0,060')
@@ -75,17 +77,20 @@ try{
    await p.reload()
    await p.waitForSelector('#ro-viewport canvas')
    await done(1)
-   assert.match(await p.innerText('#lab-after'),/Учебный опыт пройден/)
+   assert.match(await p.innerText('#lab-after'),/Повторная попытка · 0%/)
    await p.click('#lab-results')
    assert.match(await p.innerText('#lab-content'),/Повторная попытка/)
    await p.keyboard.press('Escape')
    await p.selectOption('#lab-select','total')
   }
  }
- assert.equal(await p.getAttribute('#course-independent','href'),'#/total/check')
+ // The three introductory indicator/flatness topics no longer have a separate check.
+ assert.equal(await p.locator('#course-independent').count(),0)
+ assert.match(await p.innerText('#lab-after'),/Урок освоен/)
  await p.selectOption('#lab-select','flatness')
  for(const flat of [true,false]){
   await p.waitForSelector('[data-lesson="'+(flat?'flatness':'parallelism')+'"] .pl-viewport canvas')
+  await p.click('#lab-study')
   await pl(flat?'free':'fixed').click()
   await pl('scan').click();await pl('fit').click()
   await p.fill('.pl-answer input',flat?'0,0300':'0.1000')
@@ -106,6 +111,7 @@ try{
   }
  }
  await done(4)
+ assert.equal(await p.getAttribute('#course-independent','href'),'#/parallelism/check')
  await checkPosition(p,base)
  await done(5)
  await checkFundamentals(p,base)
@@ -118,6 +124,7 @@ try{
  await done(18)
  await p.click('#lab-home')
  await p.click('#lab-index')
+ await p.click('#lab-content details summary')
  await p.click('a[href="#/position/mmc"]')
  await p.frameLocator('.position-frame').locator('#chapter').waitFor()
  assert.equal(await p.frameLocator('.position-frame').locator('#chapter').inputValue(),'7')
@@ -126,7 +133,8 @@ try{
  const [download]=await Promise.all([p.waitForEvent('download'),p.click('#export')])
  await download.saveAs(dir+'log.json')
  const log=JSON.parse(await readFile(dir+'log.json','utf8'))
- assert.equal(log.records.length,29)
+ assert.equal(log.records.length,22)
+ assert.deepEqual(log.records.slice(0,4).map(r=>r.id),['measureUnits','readInstrument','repeatMeasure','conformity'])
  assert.equal(log.records.filter(r=>r.percent===100).length,18)
  assert.equal(log.records.find(d=>d.id==='runout').retry.percent,0)
  for(const r of log.records.filter(r=>r.percent===100)){

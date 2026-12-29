@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {architecturePortal,brushedFinish,entranceGlass} from './architecturePortal'
+import {emblem} from './facadeStudy'
 import probe from './court-probe.jpg'
 import stone from './yardSurveyConcrete.jpg'
 import grit from './entry-stone.jpg'
@@ -11,7 +13,10 @@ import pores from './concrete_wall_006-nor_gl.jpg'
 // Looking from the parking court towards the doors. Local metres.
 export async function approach(){
  const root=new T.Group();root.name='Raised approach'
- const [wall,grain,relief,view,micro,weather]=await Promise.all([stone,grit,pores,probe,sandNormal,weathering].map(url=>new T.TextureLoader().loadAsync(url)))
+ const [portal,[wall,grain,relief,view,micro,weather]]=await Promise.all([
+  architecturePortal(),Promise.all([stone,grit,pores,probe,sandNormal,weathering].map(url=>new T.TextureLoader().loadAsync(url)))
+ ])
+ root.add(portal)
  for(const t of [wall,grain,relief,micro,weather]){t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=6}
  wall.colorSpace=grain.colorSpace=T.SRGBColorSpace
  const slab=new T.MeshStandardMaterial({name:'Washed aggregate',color:0xf1e4cf,map:grain,normalMap:micro,normalScale:new T.Vector2(.54,.54),roughness:.79})
@@ -24,12 +29,20 @@ export async function approach(){
    vec3 weathering=texture2D(deposition,localP*.158).rgb;
    float grit=texture2D(map,localP.yx*.78+weathering.bb*.012).g;
    float stain=smoothstep(.22,.76,weathering.g);
+   // Localised mounting shadows at the bases of the stair stanchions.
+   vec2 d1=abs(localP.x+vec2(41.78,41.31));
+   vec2 d2=abs(localP.x+vec2(39.14,38.87));
+   float post=min(abs(localP.x+40.23),min(min(d1.x,d1.y),min(d2.x,d2.y)));
+   float footing=1.-smoothstep(.043,.138,length(vec2(post,splitEdge-1.34)));
+   float nosing=fract((localP.x+41.50)/.36);
+   float riser=(1.-smoothstep(.0,.22,1.-nosing))*step(-41.51,localP.x)*step(localP.x,-39.71);
    float soil=smoothstep(1.02,1.48,splitEdge+.21*(grit-.4)+.23*(weathering.b-.5));
    vec3 chip=texture2D(deposition,localP.yx*.47).rgb;
    diffuseColor.rgb=vec3(.034,.028,.02)+diffuseColor.rgb*1.34;
    diffuseColor.rgb*=.73+.24*grit+.33*weathering.r+.18*chip.b;
    diffuseColor.rgb*=mix(vec3(.63,.61,.57),vec3(1.07),stain);
-   diffuseColor.rgb*=mix(vec3(1.),vec3(.43,.44,.32),soil*(.56+.62*chip.g));`)
+   diffuseColor.rgb*=mix(vec3(1.),vec3(.43,.44,.32),soil*(.56+.62*chip.g));
+   diffuseColor.rgb*=1.-.47*footing-.26*riser;`)
   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    roughnessFactor=clamp(roughnessFactor+.19*(chip.b-.5)+.08*soil,.21,.93);`)
  }
@@ -48,6 +61,11 @@ export async function approach(){
    float foot=1.-smoothstep(.0,.42,here.y-(1.73+.93*smoothstep(-41.51,-39.34,here.x))+.13*(patinaWash.g-.5));
    diffuseColor.rgb*=.27+.43*drips+.34*patinaWash.g+.13*patinaWash.b+.48*microWear.b-.22*scaleMark;
    diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.52,.42),foot);
+   float anchor=abs(fract((here.x+38.28)/1.50+.5)-.5)*1.50;
+   float bracket=1.-smoothstep(.02,.129,length(vec2(anchor,here.y-3.51)));
+   float rainTrack=(1.-smoothstep(.018,.076,anchor+microWear.r*.019))*smoothstep(3.01,3.49,here.y)*step(here.y,3.51);
+   float upperRail=step(-39.,here.x)*step(here.x,-30.10)*step(-7.07,here.z);
+   diffuseColor.rgb*=1.-upperRail*(.39*bracket+.22*rainTrack);
    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.61,.46,.3),smoothstep(.79,.93,drips)*patinaWash.r);`)
  }
  const seam=new T.MeshStandardMaterial({name:'Terracotta inlay',color:0xaf8167,roughness:.81})
@@ -83,8 +101,21 @@ export async function approach(){
   }
  }
  // Sloping parapet, expansion joints and an open landing towards the parking court.
- const slope=Math.atan2(top-base,run*count)
- box(lime,start+run*3,(top+base)/2+.39,z+1.57,Math.hypot(run*6,top-base),1.49,.21,.015,slope)
+ // Cut vertical ends at the actual riser planes. Rotating the complete
+ // parapet used to leave a triangular notch under the landing coping.
+ const rampWall=(material:T.Material,low:number,high:number,width:number)=>{
+  const outline=new T.Shape()
+  outline.moveTo(start,base+low);outline.lineTo(start+run*count,top+low)
+  outline.lineTo(start+run*count,top+high);outline.lineTo(start,base+high)
+  outline.closePath()
+  const g=new T.ExtrudeGeometry(outline,{depth:width,bevelEnabled:false})
+  g.translate(0,0,z+1.57-width/2)
+  const {position:p,normal:n,uv}=g.attributes
+  for(let i=0;i<p.count;i++)uv.setXY(i,p.getX(i)*.47,(Math.abs(n.getY(i))>.6?p.getZ(i):p.getY(i))*.47)
+  parts.get(material)!.push(g)
+ }
+ rampWall(lime,-.97,.929,.216)
+ rampWall(lime,.929,.991,.242)
  for(let i=0;i<10;i++){
   const length=1.55,x=start+run*6+(i+.5)*length
   box(lime,x,2.55,z+1.57,length-.009,2.13,.216,.012)
@@ -92,7 +123,7 @@ export async function approach(){
  }
  for(let j=0;j<17;j++){
   const x=-41-j*.98
-  if(j<2)box(lime,x,2.14,z+1.57,.99,.99,.21)
+  if(j===1)box(lime,start-.73,2.085,z+1.57,1.46,1.178,.213)
   if(j>2)box(lime,x,1.72,z+1.57,.97,.39,.21)
   if(j>4&&j!==10)box(lime,x,1.69,z-1.56,.97,.32,.21)
  }
@@ -127,21 +158,25 @@ export async function approach(){
  box(soil,end-1.05,top+.006,z,1.36,.014,2.16)
  for(let i=0;i<29;i++)box(metal,end-1.7+i*.046,top+.016,z,.012,.007,2.1)
  box(glass,end,top+1.32,z,.09,2.64,3.21)
- for(const dz of [-1.6,-.93,0,.93,1.60])box(metal,end-.056,top+1.32,z+dz,.11,2.64,.066)
+ for(const dz of [-1.6,-.93,.93,1.60])box(metal,end-.056,top+1.32,z+dz,.11,2.64,.066)
  for(const y of [0,.9,2.21,2.64])box(metal,end-.057,top+y,z,.105,.076,3.27)
- for(const dz of [-.113,.113])box(metal,end-.16,top+1.12,z+dz,.042,.47,.036,.014)
+ box(metal,end-.056,top+1.105,z,.11,2.21,.066)
+ const crest=emblem(.390)
+ crest.scale.set(1,1,.15);crest.rotation.y=-Math.PI/2
+ crest.position.set(end-.058,top+2.558,z-.195)
+ root.add(crest)
  const gasket=new T.MeshStandardMaterial({name:'Entrance · weather seal',color:0x161b1b,roughness:.73})
  const lamp=new T.MeshStandardMaterial({name:'Entrance · sheltered light',color:0xc3b19a,emissive:0xffda9e,emissiveIntensity:2.3})
  for(const side of [-1,1]){
   box(metal,end-.09,top+.13,z+side*.46,.055,.205,.865)
-  for(const dy of [.31,1.12,1.96])box(metal,end-.127,top+dy,z+.932*side,.061,.135,.051,.015)
-  for(const dy of [.93,1.32])box(metal,end-.114,top+dy,z+.113*side,.108,.025,.034,.005)
   for(const dz of [.047,.885,1.556])box(gasket,end-.067,top+1.09,z+side*dz,.038,2.18,.018)
   for(const dy of [.26,2.161])box(gasket,end-.07,top+dy,z+.465*side,.041,.022,.84)
   box(metal,end-.86,top+2.62,z+side*.8,.195,.063,1.07,.012)
   box(lamp,end-.86,top+2.58,z+side*.8,.115,.017,.96)
   box(metal,end-.207,top+1.13,z+side*1.65,.078,.264,.184,.009)
   box(gasket,end-.254,top+1.13,z+side*1.65,.023,.22,.151)
+  for(let j=0;j<5;j++)box(metal,end-.267,top+1.07+j*.009,z+side*1.65,.007,.003,.071)
+  box(lamp,end-.267,top+1.184,z+side*1.65,.006,.007,.042)
  }
  // Galvanised edge, rain channel, and steel kick strips in the same frame batches.
  box(metal,end-1.427,top+2.68,z,.056,.177,3.647,.012)
@@ -153,26 +188,8 @@ export async function approach(){
  // Panorama rendered at the actual door, never a background. Reflect
  // the eye ray through each pane and correct for the offset from the probe.
  view.colorSpace=T.SRGBColorSpace;view.wrapS=T.RepeatWrapping
- glass.userData.courtView=view
- glass.onBeforeCompile=s=>{
-  s.uniforms.courtView={value:view}
-  s.fragmentShader='uniform sampler2D courtView;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-   vec3 Pdoor=cameraPosition-vViewPosition*mat3(viewMatrix);
-   vec3 Rdoor=normalize(reflect(normalize(Pdoor-cameraPosition),vec3(-1.,0.,0.)));
-   float depthDoor=Rdoor.y<-.1?min(14.,(Pdoor.y-2.66)/(-Rdoor.y)):10.;
-   vec3 lookupDoor=normalize(Pdoor+Rdoor*max(2.,depthDoor)-vec3(-28.54,4.18,-8.46));
-   vec2 probeUV=vec2(.5+atan(-lookupDoor.z,-lookupDoor.x)/6.2831853,.5+asin(lookupDoor.y)/3.14159265);
-   float grime=texture2D(normalMap,vNormalMapUv).g;
-   vec3 planeReflection=texture2D(courtView,probeUV+.001*(grime-.5)).rgb;
-   float protective=1.-smoothstep(.012,.018,abs(Pdoor.y-4.06));
-   outgoingLight=mix(outgoingLight,planeReflection*vec3(.64,.74,.8),.42+.26*(1.-abs(Rdoor.x)));
-   float surround=smoothstep(.0,.56,2.61-(Pdoor.y-2.66));
-   float vestibule=exp(-.64*abs(Pdoor.z+8.46))*surround;
-   float junction=smoothstep(.011,.041,abs(Pdoor.z+8.46));
-   outgoingLight*=.87+.13*junction;
-   outgoingLight+=vec3(.072,.054,.031)*vestibule+vec3(.16,.165,.156)*protective;
-   #include <opaque_fragment>`)
- }
+ entranceGlass(glass,view,weather)
+ brushedFinish(metal)
  glass.envMapIntensity=1.23
  glass.normalMap=relief;glass.normalScale.setScalar(.013)
  for(const [m,list] of parts){

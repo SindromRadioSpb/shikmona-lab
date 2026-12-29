@@ -1,6 +1,7 @@
 // These flat Blender exports contain obsolete layers replaced by the procedural
 // shelf, worn-stones.glb and yardPalms(). Keep authoring models untouched.
 // This is not a general glTF optimizer. A changed source falls back to Vite.
+import {compressHarbor} from './harbor-compression.mjs'
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 
@@ -52,14 +53,14 @@ function pack(src){
 export default {
  name:'harbor-static-layers',apply:'build',enforce:'pre',
  async load(id){
-  const match=id.replaceAll('\\','/').match(/\/tide\/harbor\/(shore\.glb|campus\.glb)\?url$/)
+  const match=id.replaceAll('\\','/').match(/\/(?:tide\/harbor\/(?:shore|campus|worn-stones|dockside|littoral|architecture-portal)|tide\/world\/room|bench\/bench)\.glb\?url$/)
   if(!match)return
-  const name=match[1],src=await readFile(id.split('?')[0])
-  if(createHash('sha256').update(src).digest('hex')!==originals[name]){
+  const name=match[0].split('/').at(-1).split('?')[0],src=await readFile(id.split('?')[0])
+  if(originals[name]&&createHash('sha256').update(src).digest('hex')!==originals[name]){
    this.warn('New '+name+' — using complete authoring asset')
    return
   }
-  const ref=this.emitFile({type:'asset',name,source:pack(src)})
+  const ref=this.emitFile({type:'asset',name,source:await compressHarbor(originals[name]?pack(src):src)})
   return 'export default import.meta.ROLLUP_FILE_URL_'+ref
  }
 }

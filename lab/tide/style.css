@@ -140,3 +140,56 @@
  #harbor-spots #visitor-help[open]{order:4}
  #harbor-spots .visitor-location{flex:1;min-width:0}
 }
+
+/* In the full-window walk, the place selector and the camera share one
+   viewport. Use the existing live controls and the same scene, also on iOS. */
+body:has(.tide.is-immersive){overflow:hidden}
+.tide.is-immersive{
+ position:fixed;inset:0;z-index:1100;box-sizing:border-box;
+ width:100%;height:100%;height:100dvh;max-width:none;padding:0;margin:0;
+ overflow:hidden;background:#122327;
+ --inset-top:max(12px,env(safe-area-inset-top));--inset-bottom:max(12px,env(safe-area-inset-bottom));
+ --inset-side:max(12px,env(safe-area-inset-left),env(safe-area-inset-right))
+}
+.tide.is-immersive .harbor-stage{width:100%;height:100%;max-height:none;min-height:0;aspect-ratio:auto;border-radius:0}
+.tide.is-immersive>:not(.harbor-stage,#harbor-spots,.tide-toolbar,#visitor-notice),
+.tide.is-immersive .tide-view,.tide.is-immersive #visitor-help,.tide.is-immersive .visitor-location,
+.tide.is-immersive .tide-toolbar>:not(#tide-fullscreen){display:none}
+.tide.is-immersive .tide-toolbar{position:absolute;inset-block-start:var(--inset-top);inset-inline-end:var(--inset-side);margin:0}
+.tide.is-immersive #harbor-spots{
+ position:absolute;inset-block-start:var(--inset-top);inset-inline-start:var(--inset-side);
+ margin:0;padding:0;border:none;background:none;display:flex;gap:8px;
+ max-width:calc(100% - var(--inset-side) * 2 - 54px);pointer-events:none
+}
+.tide.is-immersive #harbor-spots .visitor-picker{font-size:0;gap:0;min-width:0;order:0;max-width:100%;width:15rem;flex:0 1 auto;pointer-events:auto}
+.tide.is-immersive #harbor-spots select,.tide.is-immersive .harbor-zoom button,
+.tide.is-immersive #tide-fullscreen,.tide.is-immersive #visitor-return{
+ background:#10282fe6;color:white;border:1px solid #ffffff52;min-height:44px;min-width:44px;
+ border-radius:10px;box-shadow:0 2px 10px #0002;pointer-events:auto
+}
+.tide.is-immersive #harbor-spots select{font-size:16px;width:100%;padding-inline:12px 5px;color-scheme:dark}
+.tide.is-immersive #tide-fullscreen{font-size:0;width:44px;padding:0}
+.tide.is-immersive #tide-fullscreen::before{
+ content:'';display:block;width:18px;height:18px;margin:auto;
+ background:linear-gradient(45deg,transparent 46%,white 46% 54%,transparent 54%),
+ linear-gradient(-45deg,transparent 46%,white 46% 54%,transparent 54%)
+}
+.tide.is-immersive #visitor-pad{left:var(--inset-side);bottom:var(--inset-bottom)}
+.tide.is-immersive .harbor-zoom{right:var(--inset-side);bottom:var(--inset-bottom)}
+.tide.is-immersive #visitor-notice{position:absolute;bottom:75px;inset-inline:var(--inset-side)}
+@media(pointer:fine){
+ .tide.is-immersive #visitor-return:hover,.tide.is-immersive #tide-fullscreen:hover,.tide.is-immersive .harbor-zoom button:hover{background:#166562}
+}
+@media(max-width:590px){
+ .tide.is-immersive #harbor-spots{flex-direction:column;align-items:flex-start}
+ .tide.is-immersive #harbor-spots .visitor-picker{flex-basis:auto}
+}
+/* Keep the first view visible while WebGL compiles behind it. */
+.harbor-stage #harbor-poster{z-index:1;object-fit:cover;pointer-events:none}
+.harbor-stage .tide-view,.harbor-stage #harbor-load{z-index:2}
+.harbor-stage #harbor-load{
+ max-width:calc(100% - 24px);overflow:hidden;line-height:1.5;
+ padding:10px 14px 13px;background:#10282fe8;font-size:14px;color:#f4fcff
+}
+#harbor-load::after{content:"";position:absolute;inset-inline-start:0;bottom:0;height:3px;width:var(--loaded,0);background:#9adbc8}
+@media(prefers-reduced-motion:no-preference){#harbor-load::after{transition:width .28s ease}}

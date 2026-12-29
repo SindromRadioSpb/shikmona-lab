@@ -457,11 +457,16 @@ def build():
  camera('10 Shoal',(26,2.1,-74),(23,-.55,-63),54)
  camera('11 Garden',(-50.6,3.41,-8.26),(-56.9,1.05,-5.1),52)
  camera('08 Arrival',(-68,3.30,-6.87),(-24,7.8,-5.3),47)
+ camera('12 Service cabinet',(-53,3.369,10.85),(-51,2.7,13.38),55)
+ camera('13 Fish boxes',(-14.12,3.2,-28.31),(-15.01,1.91,-26.89),55)
+ camera('14 Bulkhead',(12.13,2,-4.44),(11.02,2.815,-5.26),55)
+ camera('15 Entrance',(-37,4.336,-8.42),(-25,3.5,-8.49),55)
+ camera('16 Hose',(-54.5,3.36,7.6),(-53.19,2.687,6.39),55)
  camera('06 Court return',(-38,3.34,-13),(-22,5,-8),55)
  marine_air()
  bpy.context.view_layer.update()
  credits=bpy.data.texts.new('Sources and licences')
- for path in [lib/'CREDITS.md',root/'docs/WORLD-VEHICLES-RU.md',root/'docs/WORLD-FABRIC-RU.md',root/'docs/WORLD-BEACH-RU.md',root/'docs/WORLD-GARDEN-RU.md',root/'docs/WORLD-RIDGE-RU.md',root/'docs/WORLD-NATURE-RU.md',lib/'shore-credits.md',lib/'landscapeSources.md']:
+ for path in [lib/'CREDITS.md',root/'docs/WORLD-VEHICLES-RU.md',root/'docs/WORLD-FABRIC-RU.md',root/'docs/WORLD-BEACH-RU.md',root/'docs/WORLD-GARDEN-RU.md',root/'docs/WORLD-RIDGE-RU.md',root/'docs/WORLD-NATURE-RU.md',root/'docs/ARCH-098.md',root/'docs/COAST-098.md',root/'docs/LIGHT-098.md',lib/'shore-credits.md',lib/'landscapeSources.md']:
   credits.write(path.read_text(encoding='utf8')+'\n\n')
  bpy.ops.file.pack_all()
  say('objects',len(bpy.data.objects),'faces',sum(len(m.polygons) for m in bpy.data.meshes))
@@ -488,5 +493,7 @@ try:
  blob=(out/'geometry.bin').read_bytes()
  if '--bake' in sys.argv:bake()
  if '--bake' not in sys.argv or '--render' in sys.argv:build()
-except Exception:traceback.print_exc(file=log)
+except Exception:
+ traceback.print_exc(file=log)
+ raise
 finally:log.close()

@@ -220,11 +220,24 @@ export function landwardGallery(f:Fabric,m:Finish){
   for(const side of [-1,1])f.box(m.seal,end+.134,4.016,z+side*.509,.044,.41,.018)
  }
  for(const z of [side+.14,-.02]){
-  f.tube(m.frame,P(end-.12,1.74,z),P(end-.12,4.98,z),.073,12)
-  f.tube(m.seal,P(end-.12,4.93,z),P(end-.12,4.978,z),.079,12)
-  f.tube(m.frame,P(end-.12,4.63,z),P(end-.12,4.79,z),.082,12)
-  for(const y of [2.14,3.05,4.57])f.tube(m.seal,P(end-.12,y,z),P(end-.12,y+.027,z),.079,10)
-  for(const y of [2.11,3.08,4.62])f.box(m.frame,end-.095,y,z,.22,.052,.171)
+  // The downpipe stops at a flared hopper below the service roof.
+  // A separate mount and two fasteners return each collar to the wall.
+  const x=end-.12
+  f.tube(m.frame,P(x,1.74,z),P(x,4.74,z),.073,16)
+  f.place(m.frame,new T.CylinderGeometry(.122,.079,.162,16).translate(x,4.791,z))
+  f.tube(m.seal,P(x,4.826,z),P(x,4.846,z),.123,16)
+  f.tube(m.frame,P(x,4.851,z),P(x,4.881,z),.128,16)
+  for(const y of [2.14,3.05,4.57]){
+   f.tube(m.seal,P(x,y-.035,z),P(x,y+.033,z),.078,16)
+   f.tube(m.frame,P(x,y-.016,z),P(x,y+.017,z),.084,16)
+   f.box(m.frame,end-.041,y,z,.098,.055,.063)
+   f.box(m.shade,end-.012,y,z,.032,.101,.158)
+   for(const side of [-1,1]){
+    const offset=z+side*.094
+    f.box(m.frame,x,y,offset,.027,.033,.044)
+    f.tube(m.seal,P(x-.024,y,offset),P(x+.017,y,offset),.009,6)
+   }
+  }
  }
  // A deep concrete jamb grounds the end of the stepped wing.
  f.box(m.wall,-26.64,3.05,-15.04,.52,3.11,.78)

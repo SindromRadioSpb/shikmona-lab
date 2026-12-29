@@ -54,6 +54,9 @@ export function surveyWings(f:Structure,m:Surfaces){
   for(let i=0;i<4;i++){
    const j=(i+1)%4,a=q[i],b=q[j],aa=back[i],bb=back[j],width=Math.hypot(a[0]-b[0],a[1]-b[1])
    const count=Math.max(2,Math.round(width/1.63))
+   band(a,b,y+h-.045,.09,.167,m.metal)
+   band(a,b,y+.063,.044,.22,m.light)
+   band(a,b,y+.016,.032,.232,m.dark)
    band(aa,bb,y+h/2,h,.16,m.dark)
    for(let k=0;k<count;k++){
     const u=k/count,v=(k+1)/count,s=lerp(a,b,u),e=lerp(a,b,v),mid=lerp(s,e,.5)
@@ -61,6 +64,19 @@ export function surveyWings(f:Structure,m:Surfaces){
     const pane=(5*k+i*3+Math.floor(y))%8+((i+k*5+Math.floor(y))%7===2?8:0)
     band(lerp(s,e,.025),lerp(s,e,.975),y+h*.5,h-.055,.038,mat,0,mat===m.glass?pane:-1)
     band(lerp(s,e,.03),lerp(s,e,.97),y+h*.41,.040,.095,m.metal)
+    if(mat===m.glass){
+     band(lerp(s,e,.023),lerp(s,e,.034),y+h*.50,h-.071,.049,m.dark)
+     band(lerp(s,e,.967),lerp(s,e,.979),y+h*.50,h-.071,.049,m.dark)
+     // A few top-hung sash lights are slightly ajar.
+     if((k+3*i+Math.floor(y))%5===0){
+      const nx=(e[1]-s[1])*count/width,nz=(s[0]-e[0])*count/width
+      const side=(pt:PlanPoint)=>[pt[0]+nx*.134,pt[1]+nz*.134] as PlanPoint
+      const start=lerp(s,e,.054),end=lerp(s,e,.946)
+      band(side(start),side(end),y+h*.676,.049,.039,m.metal)
+      band(start,end,y+h*.676,.036,.065,m.dark)
+      for(const v of [start,end])f.tube(m.metal,p(v[0],y+h-.065,v[1]),p(side(v)[0],y+h*.67,side(v)[1]),.019,4)
+     }
+    }
     f.box(m.metal,s[0],y+h/2,s[1],.074,h,.074)
     if((k*7+i)%9===2)f.box(m.light,mid[0],y+h*.54,mid[1],.098,.029,.095)
    }

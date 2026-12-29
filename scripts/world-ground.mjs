@@ -20,10 +20,21 @@ try{
  page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.error(m.text().slice(0,900))})
  page.on('console',m=>{if(m.type()==='error'||m.text().includes('Program Info Log'))summary.errors.push(m.text().slice(0,900))})
  await page.goto('http://127.0.0.1:55625/?lang=ru#/tide/orbit/yard/walk/day')
- await page.waitForSelector('#harbor-live[data-ready=true]',{timeout:45000})
+ await page.waitForSelector('#harbor-live[data-ready=true]',{timeout:120000})
 // Ground coordinates and bearing are common to both checkouts. Eye
 // height follows the same WalkSurface solver as the visitor.
 const views={
+ track:[17,-65,9,-37,26],meadow:[3,-68,-6,-73,27],swale:[-13,-67,-7,-59,14],berm:[18,-58,5,-35,22],
+ crate:[-14.12,-28.31,-15.01,-26.89,38],float:[-47.7,10.74,-46.1,12.66,11,1.69],
+ cage:[12.13,-4.44,11.02,-5.26,-29,.32],gate:[-19.02,-29,-17,-26,8],
+ cabinet:[-53,10.85,-51,13.38,11,1.69],
+ curb:[-52,10.28,-48,11.55,26,1.69],
+ hose:[-54.5,7.6,-53,6.1,19,1.69],
+ bollard:[-9,-29,-14,-25,13],
+ barrier:[-17,-32,-12,-24,4],
+ pier:[12.28,-5.24,12.48,-10.5,-2,.32],
+ lamp:[12.34,-5.84,11.59,-7.4,-18,.32],
+ portal:[-37,-8.42,-25,-8.49,4,2.66],
  stairs:[-46,-8.46,-25,-8.46,13,1.73],
  forecourt:[-52,-8.46,-25,-8.46,-5,1.73],
  kerb:[-50.6,-8.26,-56.9,-5.1,35,1.73],

@@ -14,7 +14,7 @@ const click=(p,k)=>btn(p,k).click()
 
 export async function checkFundamentals(p,base,extended=false){
  for(const [id,plan,N,answer,verdict,test] of cases){
-  await p.goto(base+'#/'+id)
+  await p.goto(base+'#/'+id+'/study')
   await p.waitForSelector('[data-lesson="'+id+'"] .fu')
   await click(p,'plan'+(1-plan))
   await p.waitForSelector('.fu-note.warn')

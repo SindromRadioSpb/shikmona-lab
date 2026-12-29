@@ -1,3 +1,4 @@
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import * as T from 'three'
 import {filmWorkshop} from './filmWorkshop'
 import {worldEnabled,watchWorld} from './worldPreference'
@@ -64,7 +65,7 @@ function attachWorkshop(scene:T.Scene,container:HTMLElement,options:Options){
    target.dispatchEvent(new CustomEvent('workshop-listener',{detail:{pan,dropsPan,distance}}))
   }
  }
- Promise.all([new GLTFLoader().loadAsync(roomUrl),new HDRLoader().loadAsync(reflections),new T.TextureLoader().loadAsync(coastUrl)]).then(([g,roomLight,coast])=>{
+ Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(roomUrl),new HDRLoader().loadAsync(reflections),new T.TextureLoader().loadAsync(coastUrl)]).then(([g,roomLight,coast])=>{
   env=roomLight;sky=coast
   env.mapping=T.EquirectangularReflectionMapping;coast.colorSpace=T.SRGBColorSpace
   g.scene.traverse(o=>{

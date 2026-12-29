@@ -1,5 +1,12 @@
 import * as T from 'three'
 
+// Stay below the floating-point camera pass limit while adapting DPR.
+// Crossing it would switch colour response each time pacing changes.
+export function sceneRatio(width:number,height:number,quality:number,compact:boolean){
+ const budget=compact?1850000:4180000
+ return Math.min(quality,Math.sqrt(budget/Math.max(1,width*height)))
+}
+
 /** Phase-locked frame deadlines avoid falling from 60 to 48 FPS on 144 Hz
  * displays, or 60 to 30 when a 60 Hz tick arrives slightly early. */
 export class FramePacer{

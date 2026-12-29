@@ -26,7 +26,7 @@ def package(source):
     zipname=f'Metrology-Lab-{version}-{kind}.zip'
     tmp=out/(zipname+'.partial')
     if source:
-        files={n:root/n for n in ('package.json','package-lock.json','index.html','tsconfig.json','lesson/plate.json','Запустить лабораторию.cmd')}
+        files={n:root/n for n in ('README.md','RELEASE.md','package.json','package-lock.json','index.html','tsconfig.json','lesson/plate.json','Запустить лабораторию.cmd')}
         add_tree(files,'lab',{'.ts','.mjs','.md','.cmd','.json','.html','.css','.txt','.glb','.blend','.hdr','.jpg','.png','.webp','.mp3','.mp4','.py','.tsv'})
         for script in ['harbor_materials.py','harbor_scans.py','harbor_satellite.py','harbor_geography.py','harbor_foliage.py','coastal_export.py','facade_occlusion.py','reef_mask.py','daylight_sky.py','shore_shelf.py','landscape_survey.py','landscape_tree.py','landscape_photos.py','landscape_brush.py','landscape_strand.py','photo_geometry.py','worn_stones.py','field_undercroft.py','selected_clouds.py','selected_refs.py','shore_selection.py','yard_selection.py','yard_coast.py']:
             path='concepts/environment/pilot/'+script
@@ -34,6 +34,9 @@ def package(source):
         for ref in ['Or-Bialik-2025.jpg','Eldar-Eldadi-2021.jpg','index.html']:
             path='concepts/environment/sea/references/'+ref
             files[path]=root/path
+        add_tree(files,'authoring',{'.blend'})
+        add_tree(files,'docs',{'.md','.png','.webp','.json'})
+
         add_tree(files,'app',{'.ts','.css'})
         add_tree(files,'scripts',{'.mjs','.py'})
         for name in ['CURRICULUM-AUDIT-RU.md','TEACHER-RUBRIC.md']:
@@ -55,6 +58,11 @@ def package(source):
         assert len(list(p for p in (root/'build/lab').rglob('*') if p.is_file()))==len([k for k in files if k.startswith('build/lab/')])
         for key in ['three','katex','@fontsource-variable/manrope','@fontsource/ibm-plex-mono']:
             files['licenses/'+key+'/LICENSE']=root/'node_modules'/key/'LICENSE'
+    files['licenses/world-098-results.json']=root/'docs/world-098-results.json'
+    files['licenses/world-098-map.png']=root/'docs/world-098-map.png'
+    files['licenses/meshoptimizer/LICENSE.md']=root/'node_modules/meshoptimizer/LICENSE.md'
+    for name in ['WORLD-098-RU.md','ARCH-098.md','LIGHT-098.md','COAST-098.md']:
+        files['licenses/'+name]=root/'docs'/name
     for name in ['campus-source.md','landscapeSources.md','shore-credits.md','facadeStudySources.md','yardSurveySources.md','field-sources.md']:
         files['licenses/'+name]=lab/'tide/harbor'/name
     for name in ['landscapeCity.json','landscapePlants.json','yardSurveyTransit.json']:
@@ -66,6 +74,10 @@ def package(source):
     for photo in (root/'docs'/'review-rc4').glob('*.webp'):
         files['licenses/review-rc4/'+photo.name]=photo
     files['Фотосверка.html']=out/'Фотосверка.html'
+    if not source:
+        files['План прогулки.png']=root/'docs/world-098-map.png'
+        if (out/'walkthrough.mp4').exists():
+            files['Прогулка 0.9.8.mp4']=out/'walkthrough.mp4'
     files['licenses/Harbor-3D.md']=lab/'tide/harbor/CREDITS.md'
     files['licenses/OSM/shikmona-geography.json']=lab/'tide/harbor/geography.json'
     files['licenses/Studio-Small-08.txt']=lab/'credits.txt'

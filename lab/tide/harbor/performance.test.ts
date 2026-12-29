@@ -1,9 +1,18 @@
 import {describe,expect,it} from 'vitest'
 import * as T from 'three'
 import {shrub} from './gardenSprigs'
-import {cacheMirror,FramePacer,shoreDetail} from './performance'
+import {cacheMirror,FramePacer,shoreDetail,sceneRatio} from './performance'
 
 describe('harbor rendering',()=>{
+ it('keeps the same camera pipeline while changing screen size and DPR',()=>{
+  for(const [w,h] of [[390,844],[2560,1440],[3840,2160],[7680,4320]]){
+   for(const mobile of [false,true]){
+    const ratio=sceneRatio(w,h,1.65,mobile)
+    expect(Math.ceil(w*ratio)*Math.ceil(h*ratio)).toBeLessThan(mobile?1870000:4200000)
+    expect(ratio).toBeLessThanOrEqual(1.65)
+   }
+  }
+ })
  it('paces 60/30 renders on different refresh rates without rounding down',()=>{
   for(const rate of [60,90,120,144,165]){
    for(const mobile of [false,true]){

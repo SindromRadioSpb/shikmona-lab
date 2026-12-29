@@ -89,7 +89,7 @@ export async function fieldPassage(){
  const mortar=surface(concrete,.86);mortar.color.setRGB(1.99,2.60,3.14)
  mortar.name='Passage / mortar'
  const dark=new T.MeshStandardMaterial({color:0x26322f,roughness:.66})
- const glass=new T.MeshStandardMaterial({color:0x6d868a,roughness:.28,metalness:.29})
+ const glass=new T.MeshStandardMaterial({color:0x668089,roughness:.22,metalness:.18,transparent:true,opacity:.62,depthWrite:false})
  const steel=new T.MeshStandardMaterial({color:0xd4b282,map:oxidation,roughness:.81,metalness:.21})
  trim.name='Passage / stone repairs'
  const aluminium=new T.MeshStandardMaterial({color:0x828783,roughness:.56,metalness:.58})
@@ -143,6 +143,21 @@ export async function fieldPassage(){
       diffuseColor.rgb=mix(diffuseColor.rgb,limeTone*(.98+.54*gravelTone-.28*pits),farPour*.79);
      `:pierFace?`
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.307,.308,.307)*(.85+gravelTone-.32*pits),.44);
+     `:''}
+     ${wallFace||pierFace||m===north?`
+      // Close to the cast face the panorama no longer resolves the binder.
+      // Sample the CC0 breakwater at aggregate scale, preserving stains and
+      // writing from the registered source underneath the mineral layer.
+      vec2 matrixUV=mat2(.83,-.56,.56,.83)*meter;
+      vec3 cement=texture2D(abrasionScan,matrixUV*1.12+field.rg*.026).rgb;
+      vec3 lime=texture2D(depositScan,matrixUV*1.78).rgb;
+      float inclusion=clamp((cement.g-.062)*9.4,-.29,.45);
+      float airPocket=1.-smoothstep(.155,.29,lime.r*.51+lime.g*.49);
+      float closePour=1.-smoothstep(1.6,5.8,length(cameraPosition-passageP));
+      float worn=clamp(.14+.51*field.b+.32*field.r,.18,.81);
+      diffuseColor.rgb*=1.+closePour*worn*(inclusion+.37*(lime.g-.5)-.44*airPocket);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.443,.381),closePour*.11*smoothstep(.05,.24,inclusion)*worn);
+      roughnessFactor+=closePour*(.13*inclusion+.083*airPocket);
      `:''}
      float grainScale=.45+.55*(1.-smoothstep(2.,12.,length(cameraPosition-passageP)));
      diffuseColor.rgb*=clamp(1.+grainScale*(.94*grit.r+.61*grit.g+.23*(field.r-.50)),.61,1.36);
@@ -230,12 +245,20 @@ export async function fieldPassage(){
      // size across the stretched patch at the pier and oblique views.
      float micro=.0022*field.b+.0012*gravelTone-.0015*pits+.00058*grit.x;
      ${treadFace?'micro*=1.-.57*puddle;':pierFace||wallFace?'micro-=.0028*fissure*brine+.002*peel;':''}
+     ${wallFace||pierFace||m===north?'micro+=closePour*(.00072*inclusion-.0011*airPocket);':''}
      vec3 dxCast=dFdx(-vViewPosition),dyCast=dFdy(-vViewPosition);
      vec3 aCast=cross(dyCast,normal),bCast=cross(normal,dxCast);
      float detCast=dot(dxCast,aCast);
      normal=normalize(max(abs(detCast),1.e-9)*normal-sign(detCast)*(aCast*dFdx(micro)+bCast*dFdy(micro)));`)
     .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-     reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.41,.434,.45);
+     // Daylight enters below the deck from the open edge and from the
+     // south exit. The occluded upper corners catch less sea bounce.
+     float deepBay=smoothstep(-.53,2.48,st.y)*(1.-smoothstep(12.15,15.74,st.x));
+     float head=1.-smoothstep(.02,.82,abs(passageP.y-3.714));
+     float toe=1.-smoothstep(.04,.42,abs(passageP.y-.27));
+     float shelter=clamp(.135*deepBay+.22*head+.10*toe+.07*below,0.,.45);
+     shade*=1.-shelter;
+     reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.17,.19,.20)*(1.-shelter*.58);
      reflectedLight.indirectDiffuse*=shade;
      reflectedLight.indirectSpecular*=shade;
      ${treadFace?`
@@ -251,19 +274,55 @@ export async function fieldPassage(){
       reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.17,.166,.14);
      `:''}`)
   }
-  m.customProgramCacheKey=()=>treadFace?'passage-spray':pale?'passage-pale':gravelBed?'passage-gravel':pierFace?'passage-pier':wallFace?'passage-return':'passage-wall'
+  m.customProgramCacheKey=()=>treadFace?'passage-spray':pale?'passage-pale':gravelBed?'passage-gravel':pierFace?'passage-pier':wallFace?'passage-return':m===north?'passage-north':'passage-wall'
  }
  // Dust and salt collect around the inner gasket. Tint the recess using
  // local pane coordinates, independent of the observer and time of day.
  glass.normalMap=normal;glass.normalScale.setScalar(.029)
+ glass.userData.mineral=weather;glass.userData.concrete=concrete
  glass.onBeforeCompile=s=>{
+  s.uniforms.saltMap={value:weather}
+  s.uniforms.bayMap={value:concrete}
+  s.fragmentShader='uniform sampler2D saltMap,bayMap;\n'+s.fragmentShader
   s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    vec2 pane=vNormalMapUv;
    vec2 rim=min(pane,1.-pane);
    float shade=smoothstep(.018,.28,min(rim.x,rim.y));
    float deposit=texture2D(normalMap,pane*vec2(2.2,.17)).g;
    diffuseColor.rgb*=mix(.54,1.05,shade)*(.85+.32*deposit);
-   roughnessFactor=.21+.14*deposit+.12*(1.-shade);`)
+   vec3 flecks=texture2D(saltMap,pane*vec2(2.49,.341)).rgb;
+   float mist=smoothstep(.54,.99,flecks.g+.093*deposit);
+   roughnessFactor=.13+.14*deposit+.12*(1.-shade)+.071*mist;`)
+   .replace('#include <opaque_fragment>',`
+    // Project the reflected ray onto the blind wall, soffit or opening
+    // of the bay. This is intentionally local to the two windows of 152.
+    vec3 at=cameraPosition-vViewPosition*mat3(viewMatrix);
+    vec3 eyeRay=normalize(at-cameraPosition);
+    vec2 direction=vec2(.145,-.98943);
+    vec3 reflected=reflect(eyeRay,vec3(direction.x,0.,direction.y));
+    vec2 transverse=vec2(direction.y,-direction.x);
+    float t0=dot(at.xz-vec2(11.90,2.65),transverse);
+    float dt=dot(reflected.xz,transverse);
+    float sideHit=(dt>0.?7.58-t0:t0-1.93)/max(.001,abs(dt));
+    float turnHit=(reflected.y>0.?3.728-at.y:at.y-.32)/max(.001,abs(reflected.y));
+    float rayLength=min(sideHit,turnHit);
+    vec3 point=at+min(6.7,rayLength)*reflected;
+    // At normal incidence both distances grow unbounded. Fade into the
+    // distant bay before choosing a face, avoiding a cross on the pane.
+    float wallWeight=1.-smoothstep(4.3,6.7,rayLength);
+    float topWeight=smoothstep(-.48,.48,sideHit-turnHit);
+    vec2 wallUv=vec2(dot(point.xz,direction)+.05,mix(point.y,dot(point.xz,transverse),topWeight));
+    float grout=1.-smoothstep(.001,.011,abs(fract(wallUv.y*4.63)-.5));
+    float wash=texture2D(bayMap,wallUv*.45+.004*flecks.rg).r;
+    float outside=smoothstep(.16,.56,-dt)*(1.-topWeight);
+    vec3 echo=vec3(.12,.139,.15)*(.27+3.37*wash)*(1.-grout*.29);
+    vec3 aperture=mix(vec3(.083,.17,.208),vec3(.29,.35,.37),smoothstep(-.11,.03,reflected.y));
+    echo=mix(vec3(.092,.108,.114),mix(echo,aperture,outside),wallWeight);
+    float fresnel=pow(1.-clamp(abs(dot(eyeRay.xz,direction)),0.,1.),3.);
+    outgoingLight=outgoingLight*.43+echo*(.36+.62*fresnel)+vec3(.014,.015,.013)*mist;
+    outgoingLight*=.47+.53*shade;
+    diffuseColor.a=.52+.11*mist+.19*fresnel;
+    #include <opaque_fragment>`)
  }
  const batches=new Map<T.Material,T.BufferGeometry[]>()
  const store=(m:T.Material,g:T.BufferGeometry)=>{
@@ -313,7 +372,23 @@ export async function fieldPassage(){
   }
   box(sn+.137,low+.016,mid,.417,.027,w+.074,chalk)
   box(sn-.061,low-.002,mid,.014,.018,w+.044,aluminium)
-  box(sn+d+.045,cy,mid,.049,high-low,w,dark)
+  // Deep backing with a fixed high vent, hinged inner sash, physical
+  // sill flashing and recessed drainage slots in the exposed lower rail.
+  box(sn+d+.294,cy,mid,.049,high-low,w,dark)
+  for(const sign of [-1,1]){
+   box(sn+d+.142,cy,mid+sign*(w*.5-.044),.30,high-low,.084,dark)
+   box(sn+d+.142,cy+sign*(high-low-.066)/2,mid,.30,.066,w,dark)
+   for(const level of [low+.21,high-.17])
+    box(sn+d-.074,level,mid+sign*(w*.5-.054),.030,.092,.032,steel)
+   box(sn+d-.081,low+.041,mid+sign*w*.271,.013,.012,.085,dark)
+  }
+  box(sn+d-.044,high-.245,mid,.065,.034,w-.12,aluminium)
+  for(let j=0;j<(w>1?9:15);j++){
+   const blade=new T.BoxGeometry(.078,.012,w-.136).rotateZ(.43)
+   store(aluminium,blade.applyMatrix4(rotation).translate(...pos(sn+d+.115,high-.105-j*.056,mid).toArray()))
+  }
+  box(sn-.069,low-.018,mid,.018,.049,w+.058,trim)
+  box(sn-.058,low-.046,mid,.021,.009,w+.057,dark)
   box(sn+d,cy,mid,.018,high-low-.14,w-.14,glass)
  }
  quad(pos(sn,bottom,t0),pos(ss,bottom,t0),pos(ss,top,t0),pos(sn,top,t0),sea)
@@ -483,13 +558,17 @@ export async function fieldPassage(){
     store(trim,new T.BoxGeometry(.032,h,.044).translate(x+w*.50,y,z+sign*(d*.5-.062)))
    }
   }
+  // Laminated bearing and flared capital close the pier-to-soffit joint.
+  for(const [height,w,h,d,m] of [[5.588,1.236,.146,1.454,trim],[5.68,1.25,.042,1.47,dark],
+    [5.758,1.384,.131,1.59,wetPost],[1.143,1.202,.042,1.408,trim]] as const)
+   store(m,new T.BoxGeometry(w,h,d).translate(x,height,z))
   for(const height of [1.134,2.40,3.71,4.98]){
    store(form,new T.BoxGeometry(1.145,.011,1.367).translate(x,height,z))
   }
  }
  const group=new T.Group();group.name='Seaward passage and recessed windows — field study 152'
  for(const [m,parts] of batches){
-  const merged=mergeGeometries(parts);const mesh=new T.Mesh(merged,m);mesh.castShadow=mesh.receiveShadow=true;group.add(mesh)
+  const merged=mergeGeometries(parts);const mesh=new T.Mesh(merged,m);mesh.castShadow=m!==glass;mesh.receiveShadow=true;group.add(mesh)
   parts.forEach(g=>g.dispose())
  }
  return group
