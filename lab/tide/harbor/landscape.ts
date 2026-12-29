@@ -6,7 +6,7 @@ import {carmelHeight} from './carmelHeight'
 import {RidgeContact} from './ridgeContact'
 import {RidgePlants} from './ridgePlants'
 import {carmelGroves,exclusion,escarpments,ledgeRock} from './landscapeCarmel'
-import {beachRelief,habitat,coastalBelt} from './landscapeHabitat'
+import {beachRelief,habitat,coastalBelt,wheelLine} from './landscapeHabitat'
 import {tileFaces,triangleSurface} from './beachMesh'
 import {fieldProjection} from './landscapeProjection'
 import {neighborhoods} from './landscapeHomes'
@@ -125,8 +125,10 @@ async function topography(signal:AbortSignal){
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
   const x=(xs[i]+xs[i+1])*.5,z=(zs[j]+zs[j+1])*.5,edge=strand(x,z)
   const south=edge.pz< -24&&edge.pz> -134&&edge.px> -53
-  if(south&&edge.setback> -4&&edge.setback<10)refined[j*cols+i]=16
+  const track=south&&edge.pz> -89&&Math.abs(edge.px-wheelLine(edge.pz))<4.2
+  if(track||south&&edge.setback> -4&&edge.setback<10)refined[j*cols+i]=16
   else if(edge.confidence>.02&&Math.abs(edge.setback)<16&&Math.abs(x)<230&&Math.abs(z)<230)refined[j*cols+i]=8
+  else if(south&&edge.pz> -107&&edge.setback>0&&edge.setback<41)refined[j*cols+i]=8
   else if(south&&edge.setback>0&&edge.setback<45)refined[j*cols+i]=4
   else if(edge.pz< -31&&edge.pz> -185&&edge.px> -127&&edge.setback>0)refined[j*cols+i]=2
   else if(x< -180&&x> -1150&&z> -1200&&z<800&&xs[i+1]-xs[i]>10)refined[j*cols+i]=2

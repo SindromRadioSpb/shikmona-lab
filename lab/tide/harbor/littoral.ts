@@ -2,7 +2,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import models from './littoral.glb?url'
 import type {Terrain} from './landscapeHabitat'
-import {habitat} from './landscapeHabitat'
+import {habitat,foredune,wheelLine} from './landscapeHabitat'
 import shoreline from './landscapeShoreline.json'
 
 export async function loadSpecimens(){
@@ -22,7 +22,7 @@ export type Specimens=Awaited<ReturnType<typeof loadSpecimens>>
 export function duneFlowers(floor:Terrain,plants:T.BufferGeometry[],clock:{value:number}){
  const group=new T.Group()
  const mobile=matchMedia('(pointer: coarse)').matches||innerWidth<650
- const radius=mobile?16:29
+ const radius=mobile?14:24
  const mat=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.69,envMapIntensity:.57})
  mat.name='Salt-tolerant foliage'
  mat.onBeforeCompile=s=>{
@@ -50,11 +50,10 @@ export function duneFlowers(floor:Terrain,plants:T.BufferGeometry[],clock:{value
  const tiles=new Map<number,Tile>()
  const loose=new T.Color(0xb7c197),ripe=new T.Color(0xf9d4a7),tint=new T.Color()
  const foot=new T.Vector3(),scale=new T.Vector3(),spin=new T.Quaternion(),euler=new T.Euler(),matrix=new T.Matrix4()
- const smooth=T.MathUtils.smoothstep
  const roots:number[]=[],shading:number[]=[],indices:number[]=[]
  function root(x:number,z:number,spread:number){
-  const n=6,k=shading.length
-  roots.push(x,floor(x,z)+.002,z);shading.push(.74)
+  const n=8,k=shading.length
+  roots.push(x,floor(x,z)+.002,z);shading.push(.90)
   for(let i=0;i<n;i++){
    const a=i*2*Math.PI/n,X=x+.91*spread*Math.cos(a),Z=z+spread*Math.sin(a)
    roots.push(X,floor(X,Z)+.002,Z);shading.push(0)
@@ -65,8 +64,8 @@ export function duneFlowers(floor:Terrain,plants:T.BufferGeometry[],clock:{value
   const px=-54+rand()*78,pz=-104+rand()*65
   const k=Math.floor((pz+132)*2)
   const d=shoreline[k]-px
-  const hollow=Math.sin(.29*px+.18*pz)+Math.cos(.43*pz+Math.sin(px*.27))
-  if(d<13||d<21&&hollow<.26||pz> -54&&px> -21&&hollow<1.06)continue
+  const cover=foredune(px,pz,d)
+  if(cover<.21||rand()>cover+.27)continue
   const count=1+Math.floor(5*rand())
   const ripeLeaves=rand()
   for(let j=0;j<count;j++){
@@ -74,9 +73,9 @@ export function duneFlowers(floor:Terrain,plants:T.BufferGeometry[],clock:{value
    const X=px+Math.cos(a)*r,Z=pz+Math.sin(a)*r*.69
    const x=9+cs*X-sn*Z,z=6+sn*X+cs*Z,y=floor(x,z)
    const {path}=habitat(x,z,{px:X,pz:Z,setback:d})
-   if(path>.12||y<.91||Math.abs(X-(17-.31*(Z+63)))<2.6)continue
+   if(path>.12||y<.91||Math.abs(X-wheelLine(Z))<2.6)continue
    const species=j===0&&ripeLeaves<.16?2:j<2&&rand()<.53?1:0
-   const w=(.68+.62*rand())*(species===0?1.3:1)
+   const w=(.54+.71*rand())*(species===0?1.24:1.1)
    const u=Math.floor(x/16),v=Math.floor(z/16),key=u*1000+v*3+species
    let tile=tiles.get(key)
    if(!tile){
@@ -110,7 +109,7 @@ export function duneFlowers(floor:Terrain,plants:T.BufferGeometry[],clock:{value
  shadow.setIndex(indices)
  const shade=new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,side:T.DoubleSide,
   vertexShader:'attribute float weight;varying float ambient;void main(){ambient=weight;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'varying float ambient;void main(){gl_FragColor=vec4(.039,.035,.020,ambient*.74);}'})
+  fragmentShader:'varying float ambient;void main(){gl_FragColor=vec4(.039,.035,.020,ambient*.87);}'})
  const contact=new T.Mesh(shadow,shade)
  contact.name='Root contact';group.add(contact)
  roots.length=shading.length=indices.length=0

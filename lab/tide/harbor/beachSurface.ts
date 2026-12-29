@@ -117,15 +117,27 @@ const surface=`
   gravelTint*=mix(vec3(.78,.69,.60),vec3(1.08,1.09,1.11),mineral);
   gravelTint*=mix(vec3(1.),vec3(.32,.36,.36),damp);
   gravelTint*=mix(vec3(1.),vec3(1.39,1.29,1.17),track*.73);
-  float mulch=clamp(turfWeight-.16*track,0.,1.);
+  // Pressure has scoured off the loose upper grains in the two shallow
+  // ruts. Long wind ribs survive along the drier shoulders in 153.
+  float wheelX=ss.x-(17.-.31*(ss.y+63.)+1.86*sin(.081*ss.y+.82));
+  float wheelMask=smoothstep(31.,45.,-ss.y)*(1.-smoothstep(77.,92.,-ss.y));
+  float groove=abs(abs(wheelX+.17*(vein-.42)+.083*(pebbles.g-.11))-.82);
+  float pressure=wheelMask*(1.-smoothstep(.069,.28,groove));
+  float polished=wheelMask*(1.-smoothstep(1.03,1.95,abs(wheelX+.37*(mineral-.55))));
+  float scour=ss.y+.24*ss.x+.32*sin(.76*ss.x+ss.y*.16);
+  float crossRibs=sin(41.*scour+2.*vein)*(1.-smoothstep(.015,.11,fwidth(scour)));
+  gravelTint*=1.+polished*(.20+.43*(mineral-.5))-pressure*(.32+.16*crossRibs+.37*(vein-.43));
+  float mulch=clamp(turfWeight-.16*track,0.,1.)*(1.-polished);
   vec3 understoryTint=diffuseColor.rgb*clamp(.61+1.47*groundLayer.tint,.62,1.69);
-  gravelTint=mix(gravelTint,understoryTint,mulch*.93);
+  vec3 leafMould=mix(vec3(.057,.063,.025),vec3(.163,.139,.070),mineral);
+  leafMould*=clamp(.39+3.86*pebbles.r+1.5*leaves.g,.42,1.59);
+  gravelTint=mix(gravelTint,mix(understoryTint,leafMould,.68),mulch*.96);
   diffuseColor.rgb=mix(diffuseColor.rgb,gravelTint,detailAlpha*.97);
   float puddle=smoothstep(.3,.73,damp)*(.70+.30*(1.-groundLayer.height));
   float sheen=(1.-smoothstep(.17,.42,shoreZ))*(.32+.68*washMemory);
-  float gloss=mix(.94,.44,puddle)+.06*(groundLayer.height-.5)-.115*sheen;
+  float gloss=mix(.94,.44,puddle)-.14*pressure+.06*(groundLayer.height-.5)-.115*sheen;
   roughnessFactor=mix(roughnessFactor,min(roughnessFactor,gloss),detailAlpha);
-  wetSlope=groundLayer.slope*detailAlpha*mix(1.37+.28*bank162,.68,damp)*(1.-.25*mulch);
+  wetSlope=groundLayer.slope*detailAlpha*mix(1.37+.28*bank162,.68,damp)*(1.-.25*mulch-.31*pressure);
  }
  // Contact with the slip boulders has its own mapped footprint.
  vec2 rootUV=(ss+vec2(72.,32.))/vec2(102.4,64.);

@@ -52,6 +52,19 @@ function deposits(px:number,pz:number,d:number){
  return {ridge,first,bend,spit,older}
 }
 
+// The pale, compressed service track curves toward the southern wall in
+// panorama 153. Distances and track widths are reconstructed, in metres.
+export function wheelLine(z:number){
+ return 17-.31*(z+63)+1.86*Math.sin(.081*z+.82)
+}
+export function foredune(px:number,pz:number,d:number){
+ if(pz> -34||pz< -135||d<10||px< -82)return 0
+ const swale=noise.noise(px*.12+.03*pz,pz*.084)
+ const shoulder=1-fade(px-wheelLine(pz),-7,-2)
+ const patch=fade(-pz,38,64)*fade(d,10,19)*(1-fade(-pz,110,135))*fade(px,-82,-54)
+ return patch*shoulder*fade(swale+.35*noise.noise(px*.33,pz*.18),-.51,.36)
+}
+
 export function beachRelief({px,pz,setback:d}:Margin,x:number,z:number){
  if(pz> -22||pz< -215||px< -119||d<.45)return 0
  const limit=fade(-pz,22,43)*(1-fade(-pz,161,215))*fade(px,-119,-79)
@@ -67,7 +80,11 @@ export function beachRelief({px,pz,setback:d}:Margin,x:number,z:number){
  const dune=fade(d,9,32)*(.32+.61*fade(-pz,103,143))
  const hollow=dune*(.55+.54*noise.noise(px*.042,pz*.047)+.24*spit)
  // Keep the established beach track passable and the service wall flush.
- return limit*foot*(1-.73*trail)*(lower+crown+gutter+crest+small+hollow)
+ const mound=foredune(px,pz,d)*(.19+.11*spit)
+ const track=px-wheelLine(pz)
+ const pressure=fade(-pz,31,45)*(1-fade(-pz,77,92))
+ const rut=pressure*(.038*Math.exp(-((Math.abs(track)-.82)**2)/.105)+.033*Math.exp(-track*track*.32))
+ return limit*foot*(1-.73*trail)*(lower+crown+gutter+crest+small+hollow+mound-rut)
 }
 
 // Ground colour and plant placement use the same metre-space habitat.
@@ -78,7 +95,7 @@ export function habitat(x:number,z:number,{px,pz,setback:d}:Margin){
  const crosswind=noise.noise(px*.030+pz*.016,pz*.057)
  const flecks=noise.noise(px*.149,pz*.22)
  const growth=fade(d+6*crosswind,12,34)*margin
- const brush=coastal*growth*(1-path)*fade(crosswind+.46*flecks,-.52,.24)
+ const brush=Math.max(.72*foredune(px,pz,d),coastal*growth*fade(crosswind+.46*flecks,-.52,.24))*(1-path)
  const {ridge,first,spit,bend,older}=deposits(px,pz,d)
  const shell=Math.max((1-fade(Math.abs(ridge),.44,2.85))*(.84+.16*spit),
   (1-fade(Math.abs(first),.12,1.19))*(.47+.16*flecks))
@@ -247,7 +264,7 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
   const cover=brush+.29*margin*fade(edge.setback,11,29)
   if(path>.24||cover<rand()*.98)continue
   const large=brush>.32&&rand()<.48
-  const h=large?(.66+rand()**1.35*1.38):(.31+.64*rand())
+  const h=large?(.66+rand()**1.35*(px> -165&&pz> -101?.57:1.38)):(.31+.64*rand())
   const w=large?2.91:1.58
   const n=large?12:9
   for(let j=0;j<n;j++){
@@ -287,6 +304,22 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
   if(edge.setback<10||edge.setback>48||noise.noise(px*.071,pz*.094)<.16||px>-.31*pz-12&&pz> -91)continue
   const h=.19+.38*rand()
   for(let j=0;j<6;j++)plant(x+rand()*1.62,z+rand()*.86,h*(.48+.61*rand()),j===0?1:2,.65+.3*rand())
+ }
+ // Mixed stands, rooted preferentially on the higher lee side. The
+ // exclusion uses the same road raster as the older, taller brush.
+ for(let i=0;i<2520;i++){
+  const px=-58+rand()*76,pz=-106+rand()*67
+  const [x,z]=xz(px,pz),edge=measure(x,z)
+  const cover=foredune(px,pz,edge.setback)
+  if(cover<rand()*.95+.14||road(x,z)>.14||blocked(x,z))continue
+  const height=(.17+.24*rand()+.27*cover)*(.86+.27*rand())
+  const radius=.31+.81*rand()
+  const dry=.17+.45*rand()+.36*(1-cover)
+  for(let k=0;k<8;k++){
+   const a=k*2.4+rand(),r=radius*Math.sqrt(rand())
+   const dx=r*Math.sin(a),dz=r*Math.cos(a)*.61
+   plant(x+dx,z+dz,height*(.52+.68*rand()),k===0&&cover>.48?1:2,dry)
+  }
  }
  // Broken seed heads above a lower carpet, visible in 041. Their shafts
  // bend independently of the lower clumps, not towards the camera.
