@@ -45,7 +45,7 @@ export function fieldCamera(renderer:T.WebGLRenderer){
     if(z>85.){gl_FragColor=vec4(0.);return;}
     vec3 p=unprojectPoint(uv,z);
     vec3 n=normalize(cross(gradientAt(uv,p,vec2(pixel.x,0.)),gradientAt(uv,p,vec2(0.,pixel.y))));
-    float radius=min(.86,.24+.031*z);
+    float radius=min(1.54,.25+.045*z);
     vec2 span=min(vec2(.12),radius*.5/(projection.xy*z));
     float angle=6.2831853*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
     vec2 dir=vec2(cos(angle),sin(angle));
@@ -58,7 +58,7 @@ export function fieldCamera(renderer:T.WebGLRenderer){
      sum+=max(0.,dot(delta,n)/dist-.078-.0022/dist)*(1.-smoothstep(.18*radius,radius,dist));
      dir=mat2(-.737369,.67549,-.67549,-.737369)*dir;
     }
-    gl_FragColor=vec4(min(.68,sum*.133)*(1.-smoothstep(32.,85.,z)));
+    gl_FragColor=vec4(min(.72,sum*.154)*(1.-smoothstep(32.,85.,z)));
    }`})
  const finish=new T.ShaderMaterial({uniforms:globals,depthTest:false,depthWrite:false,vertexShader,
   fragmentShader:common+`
@@ -78,13 +78,17 @@ export function fieldCamera(renderer:T.WebGLRenderer){
     }
     // Daylight film response with an open shoulder in cloud highlights.
     float y=dot(rgb,vec3(.2126,.7152,.0722));
-    rgb=mix(vec3(y),rgb,mix(.98,1.01,sunlit));
-    rgb*=mix(vec3(.98,1.,1.036),vec3(.993,1.,1.022),sunlit);
+    // Keep the photographed blue sky through the AgX shoulder. Fade
+    // smoothly through the far haze rather than keying on a hard sky mask.
+    float sky=smoothstep(2200.,5900.,z);
+    float chroma=mix(1.02,1.085,sunlit)+sky*sunlit*.23;
+    rgb=mix(vec3(y),rgb,chroma);
+    rgb*=mix(vec3(.971,1.,1.046),vec3(1.015,1.,1.017),sunlit);
     rgb*=1.-.10*dot(uv-.5,uv-.5);
     gl_FragColor=vec4(max(vec3(0.),rgb),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    gl_FragColor.rgb=clamp((gl_FragColor.rgb-.46)*1.17+.46,0.,1.);
+    gl_FragColor.rgb=clamp((gl_FragColor.rgb-.46)*1.205+.46,0.,1.);
    }`})
  const quad=new FullScreenQuad(occlusion)
  return {
