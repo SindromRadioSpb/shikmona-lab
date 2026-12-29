@@ -1,4 +1,5 @@
 import * as T from 'three'
+import lettering from './entrance-name.json'
 import {landwardGallery} from './facadeStudyEntrance'
 import inlandReference from './facadeStudyInlandGlass.jpg'
 import {emblem} from './facadeStudy'
@@ -167,6 +168,9 @@ export async function campusArchitecture(){
   if(facing>0)back.rotateY(Math.PI)
   f.place(interiors[entry],back.translate(center,y0+h/2,z+.26*facing),1,true)
   box(deep,center,y0+h/2,z+.45*facing,total,h,.08)
+  box(seal,center,y1-.057,z-.101*facing,total,.078,.107)
+  box(coping,center,y0-.017,z-.176*facing,total+.04,.032,.272)
+  box(seal,center,y0-.048,z-.281*facing,total+.04,.024,.047)
   for(const end of [x0,x1])box(deep,end,y0+h/2,z+.205*facing,.045,h,.48)
   for(const edge of [y0,y1])box(deep,center,edge,z+.206*facing,total,.048,.49)
   box(seal,center,y0+.038,z,total,.079,.14);box(sill,center,y1-.045,z,total,.085,.12)
@@ -179,6 +183,11 @@ export async function campusArchitecture(){
    if(!loggia){
     const bar=y0+h*(open<2?.52:.72)
     box(sill,mid,bar,z-.024*facing,pitch-.05,.039,.09)
+    if(open===6||open===2){
+     const depth=z+.145*facing
+     for(let k=0;k<(open===2?4:7);k++)box(sill,mid,y1-.079-.076*k,depth,pitch-.148,.022,.069,-.41*facing)
+     for(const side of [-1,1])box(seal,mid+pitch*.37*side,(y1+bar)/2,depth-.036*facing,.015,y1-bar,.016)
+    }
     if(open===0||open===3||open===8)box(open===8?roller:covered,mid,(bar+y1)/2,z+.09*facing,pitch-.10,y1-bar-.08,.031)
    }else{
     box(deep,mid-pitch*.16,y0+h/2,z+.223*facing,.13,h-.08,.09)
@@ -194,7 +203,12 @@ export async function campusArchitecture(){
    const mid=x0+(i+.5)*strip
    box(fascia,mid,y-.15,z-reach/2,strip-.019,.067,reach/Math.cos(tilt),tilt)
    box(sill,mid,y-.15+reach*.5*Math.tan(tilt),z-reach,strip-.014,.074,.052)
-   tube(sill,point(mid-strip*.43,y-.69,z+.01),point(mid-strip*.43,y-.21,z-reach+.13),.026)
+   const x=mid-strip*.43
+   tube(sill,point(x,y-.74,z+.34),point(x,y-.25,z-reach+.13),.032,6)
+   box(sill,x,y-.54,z+.28,.078,.98,.086)
+   box(seal,x,y-.718,z+.272,.128,.12,.107)
+   box(coping,mid,y-.151,z-.14,strip-.021,.12,.123)
+   tube(sill,point(x,y-.09,z+.22),point(x,y-.28,z-reach+.07),.025,6)
   }
  }
  // The dark under-slab of the low glass storey stops at a concrete
@@ -218,6 +232,32 @@ export async function campusArchitecture(){
  box(deep,(east0+east1)/2,11.5,face+.83,east1-east0,10.98,.07)
  // Close the stepped gap between the corrected south and marine elevations.
  box(precast,east1-.061,11.465,face+1.35,.152,11.05,1.897)
+ // The original marine ribbon stops short of the later southern return.
+ // Close the back of the reveal and turn its sills around the corner.
+ for(const [y0,y1,inset,start] of [[7.39,8.85,.52,-9.28],[10.78,12.52,1.64,-9.04],[14.48,15.69,.16,-9.62]]){
+  const inner=face+1.35,x=east1-inset
+  box(precast,(x+east1)*.5,(y0+y1)*.5,inner+.53,inset,y1-y0,.33)
+  box(covered,x,(y0+y1)*.5,(start+inner+.49)*.5,.082,y1-y0,start-inner-.49)
+  for(const edge of [y0+.025,y1-.025])box(coping,x,edge,(start+inner+.49)*.5,.17,.05,start-inner-.49)
+ }
+ // South tip of the plant floor. Deep grilled return in the previously
+ // open end, with two small service lights below the bent edge flashing.
+ const endFace=24.92
+ box(precast,22.71,3.957,-9.30,4.43,.34,5.04)
+ box(precast,22.71,5.64,-9.30,4.43,.38,5.04)
+ box(precast,22.58,4.807,-9.42,3.79,1.43,5.12)
+ for(const z of [-11.34,-7.11])box(precast,22.79,4.79,z,4.34,1.44,.78)
+ for(const z of [-10.06,-8.39]){
+  box(seal,endFace-.212,4.78,z,.072,1.34,1.672)
+  for(const dz of [-.81,.81])box(sill,endFace-.09,4.78,z+dz,.25,1.34,.049)
+  for(let j=0;j<9;j++){
+   const slat=new T.BoxGeometry(.159,.037,1.56).rotateZ(-.47)
+   f.place(coping,slat.translate(endFace-.099,4.23+j*.136,z))
+  }
+  box(sill,endFace-.08,4.153,z,.298,.06,1.68)
+ }
+ box(coping,endFace+.008,5.831,-9.54,.136,.062,5.79)
+ box(precast,20.62,4.876,-7.03,.47,1.71,.52)
  for(const y of [7.38,10.75,14.47])box(seal,east1+.022,y,face+1.35,.021,.018,1.82)
  for(const [bottom,top] of [[5.85,8.20],[10.32,12.06],[14.08,16.97]])ribbon(east0,east1,bottom,top,face,1.1)
  for(const [bottom,top] of [[8.20,10.32],[12.06,14.08]]){
@@ -416,6 +456,18 @@ export async function campusArchitecture(){
  for(const [x,z,level] of [[20.8,6.8,17.065],[-2.8,7.1,17.065],[-19.1,-13.4,16.86],[-8.4,-2.5,16.86]]){
   f.place(seal,new T.CylinderGeometry(.22,.25,.057,18).translate(x,level+.050,z))
   for(let k=-2;k<=2;k++)box(sill,x+k*.062,level+.087,z,.019,.024,.37-.039*Math.abs(k))
+ }
+ // 006 and 046 show a pale fascia with raised blue letters. The GLB
+ // decal was coplanar with the cladding and broke up on the plan hinge.
+ box(fascia,4,16.31,10.38,14.59,.991,.168)
+ box(coping,4,16.828,10.38,14.71,.046,.228)
+ const indigo=finish('Seaward raised name',0x123f63,.54,.17)
+ for(const [outline,...holes] of lettering){
+  const vertices=(path:number[][])=>path.map(([u,v])=>new T.Vector2((u-.5)*13.76,(v-.5)*.76))
+  const shape=new T.Shape(vertices(outline))
+  for(const h of holes)shape.holes.push(new T.Path(vertices(h)))
+  const letters=new T.ExtrudeGeometry(shape,{depth:.07,bevelEnabled:false})
+  f.place(indigo,letters.translate(4,16.31,10.467))
  }
  // Inclined lamps above the inscription can be seen on the Academy's close photograph.
  for(let j=0;j<7;j++){

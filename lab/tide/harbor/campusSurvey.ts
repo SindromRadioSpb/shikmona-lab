@@ -93,6 +93,8 @@ export function registerSeawardWing(root:T.Object3D){
  const instanced:T.InstancedMesh[]=[]
  root.traverse(o=>{
   if(!(o instanceof T.Mesh)||!o.visible)return
+  // Replaced by solid lettering outside the registered parapet face.
+  if(o.material.name==='IOLR / letter'||o.material.name==='IOLR / placard'){o.visible=false;return}
   for(let p:T.Object3D|null=o;p;p=p.parent)if(/littoral|palm|reef|shore/i.test(p.name))return
   if(o instanceof T.InstancedMesh){instanced.push(o);return}
   o.geometry=changePositions(o.geometry,o.matrixWorld).g
