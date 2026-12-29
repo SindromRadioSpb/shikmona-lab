@@ -3,6 +3,38 @@ import {pavementMaps,finishPaving} from './pavement'
 import {Reflector} from 'three/addons/objects/Reflector.js'
 import exposureUrl from './court-light.png'
 
+// Water-facing concrete under the projecting wing receives a little
+// indirect light from the sunlit sea. Reuse its clock, wind and sun.
+function seaBounce(mat:T.MeshStandardMaterial,water:T.ShaderMaterial){
+ const before=mat.onBeforeCompile,key=mat.customProgramCacheKey()
+ mat.customProgramCacheKey=()=>key+'-sea-bounce'
+ mat.onBeforeCompile=function(s,r){
+  before.call(this,s,r)
+  const source=water.uniforms
+  Object.assign(s.uniforms,{
+   causticTime:source.time,causticDay:source.clearDay,
+   causticWind:source.normalSampler,causticSun:source.sunDirection
+  })
+  s.fragmentShader=`uniform sampler2D causticWind;
+   uniform float causticTime,causticDay;
+   uniform vec3 causticSun;
+  `+s.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 receiver=cameraPosition-vViewPosition*mat3(viewMatrix);
+   vec3 incident=causticSun*vec3(1.,-1.,1.);
+   vec2 source=receiver.xz+incident.xz*receiver.y/causticSun.y;
+   float aperture=smoothstep(-1.92,.42,source.x+.145*source.y-11.75);
+   float exposure=max(0.,dot(normal*mat3(viewMatrix),incident))*aperture;
+   vec2 beam=mat2(.66,.75,-.75,.66)*source;
+   vec3 wave=texture2D(causticWind,beam/16.2+vec2(.066,.003)*causticTime).rgb;
+   vec3 crossSea=texture2D(causticWind,source/7.3+vec2(.098,-.009)*causticTime).rgb;
+   float focus=.66*wave.b+.34*crossSea.b;
+   float pulse=smoothstep(.48,.88,focus)*(.65+.35*wave.r);
+   float envelope=causticDay*exposure*(1.-smoothstep(2.8,5.1,receiver.y));
+   outgoingLight+=diffuseColor.rgb*vec3(.071,.094,.102)*envelope*(.17+1.85*pulse);
+   #include <opaque_fragment>`)
+ }
+}
+
 // One small mirror, following the plane nearest the visitor. The buffer is
 // disconnected for its own draw and when the sea renders its reflection.
 export async function wetCourt(scene:T.Scene,campus:T.Group,yard:T.Group,terrain:T.Group,sea:T.Mesh,mobile:boolean){
@@ -72,6 +104,10 @@ export async function wetCourt(scene:T.Scene,campus:T.Group,yard:T.Group,terrain
  for(const root of [campus,yard,terrain])root.traverseVisible(o=>{
   if(!(o instanceof T.Mesh)||!(o.material instanceof T.MeshStandardMaterial))return
   const label=o.name+' '+o.material.name
+  if(!mobile&&sea.material instanceof T.ShaderMaterial&&!layers.has(o.material)&&
+   /^Passage \/ (north|return|soffit|precast|wet pier|limewash|reveal|mortar|stone repairs)$/.test(o.material.name)){
+   layers.add(o.material);seaBounce(o.material,sea.material)
+  }
   if(/IOLR \/ yard|Washed aggregate|Terracotta inlay|spray tread|Root bed|Yard · (asphalt|paving|soil)/.test(label))apply(o.material,label)
  })
  const memo=new T.Matrix4(),projection=new T.Matrix4()
