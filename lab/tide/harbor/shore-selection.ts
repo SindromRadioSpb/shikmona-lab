@@ -3,6 +3,7 @@ import {beachScans,installBeachMaterial} from './beachSurface'
 import {imprintStrand} from './beachSwash'
 import {shellBank} from './beachClasts'
 import {loadSpecimens,duneFlowers} from './littoral'
+import {registerChannel} from './marineSeaChannel'
 import {stormDeposits} from './beachWrack'
 import {groundHeight} from './landscape'
 import shoreTrace from './landscapeShoreline.json'
@@ -28,6 +29,7 @@ export async function selectedCoastMaps(loader:T.TextureLoader){
   tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8
  }
  rockBank.flipY=false
+ registerChannel(rockBank,specimens.channel)
  return {specimens,rockSurface,rockNormal,beachGrains,gravelBed,fieldRipple,rockBank,face022,...scans}
 }
 
