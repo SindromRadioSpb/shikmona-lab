@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {marineFog} from './marineSeaOuter'
 
 /** Merchant-ship silhouettes at the apparent angular sizes visible in the user's sea study, 028. */
 export function anchorage(){
@@ -88,6 +89,9 @@ export function anchorage(){
  footprint.setAttribute('position',new T.Float32BufferAttribute(contact,3))
  footprint.setAttribute('color',new T.Float32BufferAttribute(shadow,4))
  const shade=new T.Mesh(footprint,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}))
+ for(const m of [shade.material,ships.material])m.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',marineFog)
+ }
  shade.layers.set(3)
  shade.name='Anchorage / waterline'
  root.add(ships,shade)

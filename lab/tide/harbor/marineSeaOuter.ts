@@ -14,6 +14,15 @@ const anchor=new T.Vector2(54,-63)
 const across=new T.Vector2(-along.y,along.x)
 const glslVec=(v:T.Vector2)=>`vec2(${v.x.toFixed(6)},${v.y.toFixed(6)})`
 
+// Treat the vessel and the surface immediately underneath it as the
+// same atmospheric column. In rain a brighter generic fog makes
+// ships turn into pale cutouts against the darker water.
+export const marineFog=`
+ #ifdef FOG_EXP2
+  float marineHaze=1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.71,.73,.78),marineHaze*.84);
+ #endif`
+
 export const outerGLSL=`
  vec2 reefBasis(vec2 p){
   vec2 arm=p-${glslVec(anchor)};

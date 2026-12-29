@@ -2,7 +2,7 @@ import * as T from 'three'
 import {contactCoordinates} from './beachSwash'
 import {refineBreakers,contactGLSL} from './marineMesh'
 import {channelGLSL} from './marineSeaChannel'
-import {outerGLSL} from './marineSeaOuter'
+import {outerGLSL,marineFog} from './marineSeaOuter'
 import {rainOptics} from './marineSeaRain'
 import {Water} from 'three/addons/objects/Water.js'
 import normalsUrl from './marine-wind.png'
@@ -633,10 +633,6 @@ export async function surf(){
  mat.fragmentShader=mat.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, alpha );',
   'gl_FragColor=vec4(outgoingLight,coverage);')
  // Match the distant sea to the subdued lower band of the photographed sky.
- mat.fragmentShader=mat.fragmentShader.replace('#include <fog_fragment>',`
-  #ifdef FOG_EXP2
-   float marineFog=1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth);
-   gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*vec3(.71,.73,.78),marineFog*.84);
-  #endif`)
+ mat.fragmentShader=mat.fragmentShader.replace('#include <fog_fragment>',marineFog)
  return {water,nm,shallows:maps.relief,bed,maps:{...maps,terrainDepth},day(value:boolean){mat.uniforms.clearDay.value=value?1:0}}
 }
