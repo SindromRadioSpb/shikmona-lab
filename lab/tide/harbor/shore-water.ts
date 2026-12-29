@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {contactCoordinates} from './beachSwash'
+import {refineBreakers,contactGLSL} from './marineMesh'
 import {Water} from 'three/addons/objects/Water.js'
 import normalsUrl from './marine-wind.png'
 import coastTrace from './landscapeShoreline.json'
@@ -15,7 +16,7 @@ function groundAtWater(){
  const n=512,values=new Uint8Array(n*n*4),angle=T.MathUtils.degToRad(38),cs=Math.cos(angle),sn=Math.sin(angle)
  // Refraction bends a wave train around a headland, not around each
  // individual rock. Smooth only the phase field, never the depth mask.
- const trace=Array.from({length:886},(_,i)=>{
+ const trace=Array.from({length:2*(132+46+northTrace.length)},(_,i)=>{
   const z=i*.5-132,k=T.MathUtils.clamp(z-46,0,northTrace.length-1.001),j=Math.floor(k)
   const north=T.MathUtils.lerp(northTrace[j],northTrace[j+1],k-j)
   return T.MathUtils.lerp(coastTrace[Math.min(i,coastTrace.length-1)],north,T.MathUtils.smoothstep(z,60,86))
@@ -73,8 +74,9 @@ export async function surf(){
    T.MathUtils.mapLinear(q,low,high,lo,hi)
   if(axis===0)pos.setX(i,v);else pos.setY(i,v)
  }
- g.computeBoundingSphere()
  const compact=matchMedia('(pointer: coarse)').matches||innerWidth<650
+ refineBreakers(g,compact)
+ g.computeBoundingSphere()
  const water=new Water(g,{textureWidth:compact?512:960,textureHeight:compact?320:544,waterNormals:nm,sunDirection:new T.Vector3(-.58,.58,.58).normalize(),sunColor:0xfff2dc,waterColor:0x326370,distortionScale:.95,fog:true})
  water.rotation.x=-Math.PI/2
  water.receiveShadow=true
@@ -97,6 +99,7 @@ export async function surf(){
  reflectedMap.generateMipmaps=true;reflectedMap.minFilter=T.LinearMipmapLinearFilter
  const waves=`
  varying vec3 breaker;
+ varying vec3 runupWave;
  uniform float clearDay;
  uniform sampler2D terrainDepth;
  vec2 seaDepthUV(vec2 p){
@@ -109,13 +112,14 @@ export async function surf(){
   return mix(30.,texture2D(terrainDepth,uv).g*40.-10.,smoothstep(.0,.04,min(m.x,m.y)));
  }
  ${contactCoordinates}
+ ${contactGLSL}
  // Long incoming wave groups are visible beyond the local reef. Direction changes
  // gradually along a group rather than repeating the same white line across the frame.
  float swellPhase(vec2 p,float t){
   return p.x*.219-p.y*.081+t*.77+.72*sin(p.y*.047+p.x*.018)+.25*sin(p.y*.13-t*.19);
  }
  float wave(vec2 p,float t,out vec2 slope){
-  float a=sin(p.x*.58+p.y*.13+t*1.15+.46*sin(p.y*.18+p.x*.05));
+  float a=sin(incomingPhase(p,t));
   // Swell packets cross at different angles. Two perturbed phase fields
   // and a broad envelope prevent persistent parallel highlights at eye level.
   float phaseB=p.x*.41-p.y*.30+t*1.03+1.72*sin(p.y*.151+p.x*.083-t*.31);
@@ -169,6 +173,16 @@ export async function surf(){
    // displacing there before metre-scale waves become giant triangles.
    float density=1.-smoothstep(117.,174.,max(abs(seaP.x),abs(seaP.y)));
    float crest=wave(seaP,time,slope)*density;
+   runupWave=vec3(0.);
+   if(seaP.x>0.&&seaP.x<18.&&seaP.y> -20.&&seaP.y<15.){
+    runupWave=impactAt(seaP,time);
+    crest+=runupWave.x*mix(1.08,.87,clearDay);
+    // Spray can overshoot the path but the free surface cannot
+    // flood across the tread on which the visitor is standing.
+    float exposed=dot(seaP-vec2(11.9,2.65),vec2(.98943,.145))+.313;
+    float safeHeight=mix(.142,.248,smoothstep(-15.,-11.,seaP.y));
+    crest=mix(min(crest,safeHeight),crest,smoothstep(.17,.51,exposed));
+   }
    breaker=vec3(slope*density,crest);
    displaced.z=crest*(1.-.965*shelter);
    mirrorCoord=modelMatrix*vec4(displaced,1.);`)
@@ -246,7 +260,9 @@ export async function surf(){
   slope+=vec2(.84,-.31)*waveRun*rippleLife*damp*mix(.052,.037,clearDay);
   float compression=.67*chopA.b+.33*chopB.b;
   slope*=1.-.38*closeRock;
-  vec3 surfaceNormal=normalize(vec3(slope.x,1.,slope.y));`)
+  vec3 surfaceNormal=normalize(vec3(slope.x,1.,slope.y));
+  vec3 faceNormal=normalize(cross(dFdx(worldPosition.xyz),dFdy(worldPosition.xyz)));
+  surfaceNormal=normalize(mix(surfaceNormal,faceNormal,.58*smoothstep(.006,.116,runupWave.x)));`)
  mat.fragmentShader=mat.fragmentShader.replace('vec3 outgoingLight = albedo;',`
   vec2 local=poolUV(p);
   float localConfidence=texture2D(poolShape,local).g*validUV(local);
@@ -362,18 +378,11 @@ export async function surf(){
   float cresting=smoothstep(.24,.39,crest)*(.10+.27*froth.g);
   float plume=(wash*(.14+.78*broken)+shoalWave*.58)*(1.-.87*localConfidence);
   plume*=.66+.55*spray.g;
-  vec2 quayStart=vec2(10.,2.),quayVector=vec2(1.7,-11.3);
-  float quayAt=clamp(dot(p-quayStart,quayVector)/dot(quayVector,quayVector),0.,1.);
-  float ripple=length(p-quayStart-quayVector*quayAt);
-  float pierX=min(abs(p.x+5.),abs(p.x-4.));
-  float pierZ=min(abs(p.y-7.7),abs(p.y+6.));
-  float pier=max(pierX-.62,pierZ-.73);
-  vec2 frontA=abs(p-vec2(12.188,.448))-vec2(.62,.73),frontB=abs(p-vec2(13.611,-11.17))-vec2(.62,.73);
-  pier=min(pier,min(max(frontA.x,frontA.y),max(frontB.x,frontB.y)));
-  float contact=min(ripple,max(0.,pier));
-  float curl=1.-smoothstep(.10,.53,abs(contact-.14-.18*sin(t*1.7+p.y*2.4)));
-  plume+=exp(-contact*1.45)*(.38+.45*broken)+curl*.32;
-  waterTone*=1.-.24*exp(-contact*1.45);
+  vec2 gaps=distanceToPiles(p);
+  float contact=min(gaps.x,gaps.y);
+  float boil=1.86*runupWave.y+1.16*runupWave.z;
+  float nearPile=exp(-contact*1.78);
+  waterTone*=1.-.32*nearPile;
   float shoalBreak=smoothstep(.27,.92,shelf.g)*pow(1.-shelf.b,2.)*(.22+.78*broken);
   float foam=clamp((plume+cresting)*(.18*froth.g+.53*froth.r+.68*spray.r)+plume*plume*.10+shoalBreak*(.02+.77*spray.g),0.,.93);
   // The survey identifies breakers, not a permanent white stencil. Preserve
@@ -459,11 +468,11 @@ export async function surf(){
   foam=clamp(foam*(1.-lee*.95)+rewet+.72*surge*(1.-lee),0.,.93);
   // Flood, then drain through the actual gaps. Red is the local crown,
   // green the wider envelope of the broken ledge and the slip boulders.
-  float breaking=sin(p.x*.58+p.y*.13+t*1.15+.46*sin(p.y*.18+p.x*.05));
+  float breaking=sin(incomingPhase(p,t));
   float flood=smoothstep(-.45,.93,breaking+.46*warp.x);
   float swirl=smoothstep(.32,.82,.48*smallSpray+.31*froth.r+.30*spray.g);
   float pocket=block.g*(1.-smoothstep(.18,.60,blockDepth-.18*warp.x));
-  float aeration=swirl*(.37*pocket+.32*closeRock)*(.11+.89*flood);
+  float aeration=swirl*(.58*pocket+.49*closeRock)*(.12+.88*flood);
   waterTone*=1.-closeRock*vec3(.43,.37,.40);
   foam=clamp(foam*(1.-.30*block.g)+aeration,0.,.92);
   // Swash thins out onto the damp gravel. The edge is broken up at the
@@ -482,6 +491,20 @@ export async function surf(){
   float runup=beachRange*trails*shorePulse(phase-.69)*(.32+.68*swashPack(p,t));
   float laceEdge=smoothstep(.31,.62,.33*sprayFilm.r+.27*spray.r+.41*smallSpray+.33*froth.r);
   foam=clamp(foam+whiteLip+runup*laceEdge*.92,0.,.94);
+  // Whitewater gathers in pockets below the footing and tears into
+  // long threads as the pressure releases. Allow dark water between.
+  vec2 sheetX=dFdx(p),sheetY=dFdy(p);
+  if(contact<2.6){
+   vec2 sheet=p+vec2(.21*runupWave.z-.11*runupWave.y,.08*windB.x)+.033*windA;
+   vec3 cells=textureGrad(foamAtlas,sheet*2.2+drift*.27,sheetX*2.2,sheetY*2.2).rgb;
+   float spume=clamp(.27*froth.g+.43*smallSpray+.27*froth.r+.19*sprayFilm.r+.18*cells.r,0.,1.);
+   float bubblesAtFoot=smoothstep(.39,.74,spume+.15*runupWave.y+.09*warp.x);
+   float tongue=nearPile*(.14+.39*broken)+boil*(.25+.67*nearPile);
+   float voids=smoothstep(.42,.84,cells.g+.17*sprayFilm.r);
+   float cover=smoothstep(.05,1.78,tongue);
+   foam=clamp(foam+tongue*(.061+.73*bubblesAtFoot),0.,.94);
+   foam*=1.-cover*(.32*voids+.08*abs(cells.b-.5));
+  }
   foam*=1.-distanceNorth*mix(.79,.16,smoothstep(.22,.78,.48+gust.b+longWind.b));
   waterTone=mix(waterTone,stones*vec3(.57,.57,.49),strandFilm*(.71-.48*shoreInside));
   // Expose real grain through the last centimetres of water. Whitewater

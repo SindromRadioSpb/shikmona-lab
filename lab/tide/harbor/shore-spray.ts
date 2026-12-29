@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {contactGLSL} from './marineMesh'
 
 /** Short, localized sheets of broken water at exposed stone lips. All airborne
  * drops start at the contact and share the phase of the incoming swell. */
@@ -15,45 +16,68 @@ export function impactSpray(reefHeight:(x:number,z:number)=>number,clock:{value:
   if(sites.some(([sx,sz])=>Math.hypot(x-sx,z-sz)<3.2))continue
   sites.push([x,z,.56+.49*rand()])
  }
- for(const [x,z] of [[10.8,1.8],[13.03,.47],[14.26,-11.4],[10.98,-7.92],[-4.4,8.0],[4.72,7.9]])
-  sites.push([x,z,.82])
  const positions:number[]=[],motions:number[]=[],seeds:number[]=[]
  for(const [x,z,force] of sites){
   const skew=rand()*.28-.14
   for(let j=0;j<29;j++){
    const fan=rand()**1.15
-   positions.push(x+rand()*.20,z+rand()*.48-.24,force)
+   positions.push(x+rand()*.20,z+rand()*.48-.24,0)
    motions.push(.16+rand()*.80+fan*.48,(1.18+fan*2.50)*force,skew+(rand()-.5)*1.75)
    seeds.push(rand()*.29,rand(),.012+.037*rand()**1.55)
   }
  }
+ // Jets share a launch point and local direction, with the smallest
+ // droplets entrained in the fastest part of each fan. Position.z
+ // records the elevation of the rebound above mean water level.
+ const jet=(x:number,z:number,nx:number,nz:number,width:number,power:number,count:number)=>{
+  for(let i=0;i<count;i++){
+   const centre=(rand()-.5)*width,delay=rand()*.21
+   const energy=power*(.55+.45*rand()),side=(rand()-.5)*1.52
+   for(let j=0;j<12;j++){
+    const offset=centre+.104*(rand()-.5),fan=rand()
+    const speed=energy*(.25+rand()*1.05),skew=side+.77*(rand()-.5)
+    positions.push(x-nz*offset+.044*nx,z+nx*offset+.044*nz,.13+.094*rand())
+    motions.push(speed*nx-skew*nz,(2.05+fan*1.82)*energy,speed*nz+skew*nx)
+    seeds.push(delay+.082*rand(),rand(),.0035+.019*(1.-fan)*rand())
+   }
+  }
+ }
+ jet(12.821,.448,1,0,1.42,1.14,30)
+ jet(12.44,-.299,0,-1,.61,1.02,16)
+ jet(14.258,-11.09,.989,.145,1.08,1.16,23)
+ jet(4.64,7.7,1,0,1.39,1.07,19)
+ for(const s of [3.8,5.05,6.7,7.56,9.8,11.4,12.8])
+  jet(11.59+.145*s,2.605-.98943*s,.98943,.145,.79,.79,7)
  const geometry=new T.BufferGeometry()
  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
  geometry.setAttribute('launch',new T.Float32BufferAttribute(motions,3))
  geometry.setAttribute('drop',new T.Float32BufferAttribute(seeds,3))
  const material=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{
   clock,day,size:{value:900}},vertexShader:`uniform float clock,day,size;
+  ${contactGLSL}
   attribute vec3 launch,drop;varying float opacity;
   void main(){
    vec2 xz=position.xy;
-   float phase=xz.x*.58+xz.y*.13+clock*1.15+.46*sin(xz.y*.18+xz.x*.05);
-   float age=mod(phase-1.26+6.28318,6.28318)/1.15-drop.x;
-   float strength=mix(1.,.72,day),speed=launch.y*strength;
+   float phase=incomingPhase(xz,clock);
+   float pier=step(.01,position.z);
+   float age=mod(phase-1.26+.31*pier+6.28318,6.28318)/1.15-drop.x;
+   float strength=mix(1.,.72+.12*pier,day),speed=launch.y*strength;
    float duration=2.*speed/9.81;
    float h=age*speed-4.905*age*age;
    float t=clamp(age,0.,duration);
-   vec3 at=vec3(xz.x+t*launch.x,h+.025,xz.y+t*launch.z);
+   vec3 at=vec3(xz.x+t*launch.x,h+.025+position.z,xz.y+t*launch.z);
    vec4 mv=viewMatrix*modelMatrix*vec4(at,1.);
    gl_Position=projectionMatrix*mv;
    float pixels=size*.5*projectionMatrix[1][1]*drop.z/max(.1,-mv.z);
    gl_PointSize=clamp(pixels,1.,7.);
    float visible=smoothstep(0.,.075,age)*(1.-smoothstep(duration*.65,duration,age));
    float burst=smoothstep(-.21,.73,sin(xz.x*.16+xz.y*.057+clock*.39)+.34*cos(clock*.68+xz.y*.12));
-   opacity=visible*burst*smoothstep(.12,1.05,pixels)*(.33+.44*drop.y)*mix(1.,.76,day);
+   opacity=visible*mix(burst,.54+.46*burst,pier)*smoothstep(.12,1.05,pixels)*(.36+.49*drop.y)*mix(1.,.82,day);
   }`,fragmentShader:`varying float opacity;void main(){
    vec2 q=(gl_PointCoord-.5)*2.;float r=dot(q,q);
    if(r>1.||opacity<.004)discard;
-   gl_FragColor=vec4(vec3(.73,.81,.82),opacity*(1.-smoothstep(.26,1.,r)));
+   gl_FragColor=vec4(vec3(.83,.91,.92),opacity*(1.-smoothstep(.26,1.,r)));
+   #include <tonemapping_fragment>
    #include <colorspace_fragment>
   }`})
  const points=new T.Points(geometry,material);points.name='Breaking crests at exposed reef';points.frustumCulled=false
