@@ -6,7 +6,7 @@ import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import buildingUrl from './harbor/campus.glb?url'
 import workshopUrl from './world/room.glb?url'
 import stoneApronUrl from './harbor/worn-stones.glb?url'
-import {fieldPassage,passageEye,passageEntry,passageAim,windowAim,cutPassageDaylight,removeCircularFoundation} from './harbor/fieldPassage'
+import {fieldPassage,passageRubble,passageEye,passageEntry,passageAim,windowAim,cutPassageDaylight,removeCircularFoundation} from './harbor/fieldPassage'
 import {installStrandSurface} from './harbor/shore-selection'
 import {removeOldTowerStem} from './harbor/fieldTower'
 import {towerFinish} from './harbor/towerFinish'
@@ -518,6 +518,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   const campus=new T.Group();campus.add(body,detail);registerSeawardWing(campus);cutPassageDaylight(campus);campus.add(tower,passage,arrival,gardens);institute=campus;scene.add(campus)
   // Map X increases west and map Z north. Local coordinates keep the approved workshop camera.
   installStrandSurface(terrain,water.maps,water.water.material.uniforms.time)
+  passage.add(passageRubble(water.maps))
   trimSlipPath(terrain)
   terrain.add(yard)
   terrain.rotation.y=T.MathUtils.degToRad(38)

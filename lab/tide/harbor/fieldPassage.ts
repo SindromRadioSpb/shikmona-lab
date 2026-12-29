@@ -1,4 +1,9 @@
 import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {marineApron,talus} from './marineApron'
+import poreUrl from './tidal-grain.webp'
+import returnUrl from './tidal-concrete.glb?url'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {cutSiteVolume} from './campusCourt'
 import {surveyedPoint} from './campusSurvey'
@@ -73,10 +78,13 @@ export function removeCircularFoundation(model:T.Object3D){
  })
 }
 
+export const passageRubble=(maps:Parameters<typeof talus>[1])=>talus(pos,maps)
 export async function fieldPassage(){
  const loader=new T.TextureLoader()
- const [front,side,ceiling,tread,concrete,normal,pier,gravel,abrasion,oxidation,weather]=await Promise.all([frontUrl,flankUrl,ceilingUrl,treadUrl,concreteUrl,normalUrl,pierUrl,gravelUrl,abrasionUrl,corrosionUrl,weatherUrl].map(url=>loader.loadAsync(url)))
- for(const tex of [front,side,ceiling,tread,concrete,normal,pier,gravel,abrasion,oxidation,weather]){tex.anisotropy=8;tex.wrapS=tex.wrapT=T.RepeatWrapping}
+ const [relief,[front,side,ceiling,tread,concrete,normal,pier,gravel,abrasion,oxidation,weather,pores]]=await Promise.all([
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(returnUrl),
+  Promise.all([frontUrl,flankUrl,ceilingUrl,treadUrl,concreteUrl,normalUrl,pierUrl,gravelUrl,abrasionUrl,corrosionUrl,weatherUrl,poreUrl].map(url=>loader.loadAsync(url)))])
+ for(const tex of [front,side,ceiling,tread,concrete,normal,pier,gravel,abrasion,oxidation,weather,pores]){tex.anisotropy=8;tex.wrapS=tex.wrapT=T.RepeatWrapping}
  for(const tex of [front,side,ceiling,tread,concrete,pier,gravel,abrasion,oxidation])tex.colorSpace=T.SRGBColorSpace
  const surface=(map:T.Texture,roughness:number,color=0xffffff)=>new T.MeshStandardMaterial({map,roughness,color,side:T.DoubleSide})
  const north=surface(front,.85),sea=surface(side,.78),soffit=surface(ceiling,.88,0xccc9c0)
@@ -105,15 +113,15 @@ export async function fieldPassage(){
   m.normalMap=normal
   m.normalScale.setScalar(m===walkway?.13:.18)
   const treadFace=m===walkway,pierFace=m===wetPost,wallFace=m===sea
-  Object.assign(m.userData,{abrasion,oxidation,weather})
+  Object.assign(m.userData,{abrasion,oxidation,weather,pores})
   m.onBeforeCompile=s=>{
    Object.assign(s.uniforms,{
-    abrasionScan:{value:abrasion},rustScan:{value:oxidation},depositScan:{value:weather}
+    poreMap:{value:pores},abrasionScan:{value:abrasion},rustScan:{value:oxidation},depositScan:{value:weather}
    })
    if(treadFace)s.uniforms.shoreGrit={value:gravel}
    s.vertexShader='varying vec3 passageP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npassageP=position;')
    s.fragmentShader=`varying vec3 passageP;
-    uniform sampler2D abrasionScan,rustScan,depositScan;
+    uniform sampler2D abrasionScan,rustScan,depositScan,poreMap;
     ${treadFace?'uniform sampler2D shoreGrit;':''}
    `+s.fragmentShader
     .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
@@ -159,6 +167,14 @@ export async function fieldPassage(){
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.443,.381),closePour*.11*smoothstep(.05,.24,inclusion)*worn);
       roughnessFactor+=closePour*(.13*inclusion+.083*airPocket);
      `:''}
+     vec2 mineralUv=meter*mat2(.946,-.324,.324,.946);
+     vec3 matrixGrain=texture2D(poreMap,mineralUv).rgb;
+     vec3 hairline=texture2D(poreMap,.42*mineralUv.yx+.034*field.rg+.003*grit).rgb;
+     float nearFace=1.-smoothstep(1.22,7.,length(cameraPosition-passageP));
+     float darkPore=matrixGrain.g*nearFace;
+     float crack=hairline.b*smoothstep(.24,.58,field.r+.19*gravelTone);
+     float aggregate=(matrixGrain.r-.5)*nearFace;
+     diffuseColor.rgb*=clamp(1.+.74*aggregate-.53*darkPore-.63*crack,.23,1.38);
      float grainScale=.45+.55*(1.-smoothstep(2.,12.,length(cameraPosition-passageP)));
      diffuseColor.rgb*=clamp(1.+grainScale*(.94*grit.r+.61*grit.g+.23*(field.r-.50)),.61,1.36);
      ${pale?`
@@ -171,7 +187,11 @@ export async function fieldPassage(){
       // Keep it damp but granular, out of the planar mirror on the walkway.
       float outer=step(13.8,st.x);
       float drift=smoothstep(14.13,16.68,st.x+.95*gravelTone+.48*(field.g-.5));
+      float soak=1.-smoothstep(.24,.78,field.r+.31*gravelTone-.12*st.y);
+      float eddy=1.-smoothstep(.34,.69,st.y+.17*gravelTone+.04*grit.g);
       vec3 wetBed=mix(vec3(.094,.078,.059)*(1.+.55*gravelTone),diffuseColor.rgb,drift);
+      wetBed*=1.-.24*soak-.21*eddy;
+      wetBed*=clamp(.97+.79*aggregate-.41*darkPore-.57*crack,.27,1.44);
       diffuseColor.rgb=mix(diffuseColor.rgb,wetBed,outer);
      `:`
       diffuseColor.rgb*=1.+.39*gravelTone-.18*pits;
@@ -191,7 +211,7 @@ export async function fieldPassage(){
      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.54,.53,.47),.54*salt*(1.-horizontal)+.47*bloom);
      roughnessFactor=clamp(mix(roughnessFactor,.31,wash)+.14*(field.r-.5),.18,.94);
      ${gravelBed?`
-      roughnessFactor=mix(roughnessFactor,.42+.32*drift,outer);
+      roughnessFactor=mix(roughnessFactor,.43+.19*drift-.12*soak-.09*eddy,outer);
       diffuseColor.rgb*=1.+.65*outer;
      `:''}
     ${treadFace?`
@@ -243,7 +263,7 @@ export async function fieldPassage(){
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
      // Height is in metres. Derivatives preserve the apparent aggregate
      // size across the stretched patch at the pier and oblique views.
-     float micro=.0022*field.b+.0012*gravelTone-.0015*pits+.00058*grit.x;
+     float micro=.0011*aggregate-.002*darkPore-.0027*crack+.0022*field.b+.0012*gravelTone-.0015*pits+.00058*grit.x;
      ${treadFace?'micro*=1.-.57*puddle;':pierFace||wallFace?'micro-=.0028*fissure*brine+.002*peel;':''}
      ${wallFace||pierFace||m===north?'micro+=closePour*(.00072*inclusion-.0011*airPocket);':''}
      vec3 dxCast=dFdx(-vViewPosition),dyCast=dFdy(-vViewPosition);
@@ -391,17 +411,23 @@ export async function fieldPassage(){
   box(sn-.058,low-.046,mid,.021,.009,w+.057,dark)
   box(sn+d,cy,mid,.018,high-low-.14,w-.14,glass)
  }
- quad(pos(sn,bottom,t0),pos(ss,bottom,t0),pos(ss,top,t0),pos(sn,top,t0),sea)
+ // Use the registered field photograph on the eroded substrate. Only the
+ // real-time display mesh needs the tiny fractures. The collision surface
+ // stays on the sound concrete, continuous through the spalled regions.
+ const damaged=relief.scene.getObjectByName('TidalReturn') as T.Mesh
+ const bars=relief.scene.getObjectByName('SaltIron') as T.Mesh
+ sea.vertexColors=true
+ damaged.material=sea
+ damaged.userData.walkPlane=[pos(sn,bottom,t0),pos(ss,bottom,t0),pos(ss,top,t0),pos(sn,top,t0)]
+ const rebar=new T.MeshStandardMaterial({vertexColors:true,metalness:.42,roughness:.72,normalMap:normal,normalScale:new T.Vector2(.32,.32)})
+ rebar.name='Passage / oxidized reinforcing rod'
+ bars.material=rebar;bars.userData.interiorOnly=true
+ for(const mesh of [damaged,bars])mesh.castShadow=mesh.receiveShadow=true
  quad(pos(ss,bottom,t0),pos(ss,bottom,t1),pos(ss,top,t1),pos(ss,top,t0),form,[0,0,2,1])
  quad(pos(ss,bottom,t1),pos(sn,bottom,t1),pos(sn,top,t1),pos(ss,top,t1),form,[0,0,3,1])
  // Raised, wet curb returns around the corner of the enclosed bay.
  box(6.90,.12,1.19,15.05,.40,1.72,walkway)
  box(sn-.825,.12,4.815,1.65,.40,5.53,walkway)
- // Exposed rebar follows the vertical spalls in the registered return, 152.
- for(const [s,lo,hi] of [[4.66,.53,2.05],[6.89,.37,1.64],[8.34,1.77,2.32]]){
-  const bar=new T.CylinderGeometry(.009,.014,hi-lo,6)
-  store(steel,bar.translate(...pos(s,(lo+hi)/2,t0-.005).toArray()))
- }
  // Small returns of broken mortar along the seaward arris. The inner
  // side and the walking height are continuous. The uneven strip stays
  // outside the foot support radius and adds only four faces per interval.
@@ -421,7 +447,7 @@ export async function fieldPassage(){
  box(13.25,3.61,1.08,.21,.242,2.34,trim)
  box(13.86,.09,.25,1.18,.51,1.19,wetPost)
  box(13.86,2.61,.25,1.09,6.18,1.11,wetPost)
- box(16.815,.08,1.49,4.78,.43,2.28,ballast)
+ const apron=marineApron(pos,ballast)
  // The lintel sits on a recessed panel between the pier and the outside
  // edge of the slot in 149 / 157. Keep clear headroom along the dry path.
  box(14.02,1.27,.335,1.11,2.0,.95,render)
@@ -566,7 +592,7 @@ export async function fieldPassage(){
    store(form,new T.BoxGeometry(1.145,.011,1.367).translate(x,height,z))
   }
  }
- const group=new T.Group();group.name='Seaward passage and recessed windows — field study 152'
+ const group=new T.Group();group.add(relief.scene,apron);group.name='Seaward passage and recessed windows — field study 152'
  for(const [m,parts] of batches){
   const merged=mergeGeometries(parts);const mesh=new T.Mesh(merged,m);mesh.castShadow=m!==glass;mesh.receiveShadow=true;group.add(mesh)
   parts.forEach(g=>g.dispose())

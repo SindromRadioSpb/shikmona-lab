@@ -23,7 +23,18 @@ try{
  await page.waitForSelector('#harbor-live[data-ready=true]',{timeout:120000})
 // Ground coordinates and bearing are common to both checkouts. Eye
 // height follows the same WalkSurface solver as the visitor.
+const bay=(s,t,targetS,targetT,dip)=>[
+ 11.9+.145*s-.98943*t,2.65-.98943*s-.145*t,
+ 11.9+.145*targetS-.98943*targetT,2.65-.98943*targetS-.145*targetT,dip,.32]
 const views={
+ outlet:bay(12.35,1.38,17,1.55,15),stepout:bay(15.42,1.35,21,.72,19),apron:bay(15.46,.97,19,-.87,28),foot:bay(12.4,1.01,13.56,.31,50),
+ southgate:[-34,-30,-37,-17,-31],road:[-63,8.1,-48,3,-20,1.68],lid:[-30.5,-12.5,-29.6,-12.6,-79,1.66],bark:[-30.72,-12.5,-29.6,-12.6,11,1.66],
+ glass:[-29.9,-8.46,-28,-8.46,10.1,2.66],lab:[-28.73,-12.22,-26.71,-11.76,1.66,1.66],desk:[-27.9,-13.52,-26.41,-13.92,-4.82,1.66],
+ ledge:bay(4.52,.85,13.9,1.37,2),rust:bay(5.80,.91,6.89,2.02,24),tie:bay(8.27,.85,8.34,2.02,-4),
+ pierhead:bay(11.28,1.42,13.41,.5,9),toe:bay(6.68,1.13,7,2.15,56),floor:bay(9.4,.95,12,.68,45),
+ seaward:bay(8.45,1.06,11,-2.1,27),returning:bay(10.26,.82,4.60,1.52,9),
+ seal:bay(3.14,1.86,4.60,2.28,12),raised:bay(4.96,.87,7.34,1.43,-22),
+
  track:[17,-65,9,-37,26],meadow:[3,-68,-6,-73,27],swale:[-13,-67,-7,-59,14],berm:[18,-58,5,-35,22],
  crate:[-14.12,-28.31,-15.01,-26.89,38],float:[-47.7,10.74,-46.1,12.66,11,1.69],
  cage:[12.13,-4.44,11.02,-5.26,-29,.32],gate:[-19.02,-29,-17,-26,8],

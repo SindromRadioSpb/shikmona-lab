@@ -40,7 +40,13 @@ export class WalkSurface{
  }
  addObject(root:T.Object3D){
   root.traverseVisible(o=>{
-   if(!(o instanceof T.Mesh)||o instanceof T.InstancedMesh)return
+   if(!(o instanceof T.Mesh)||o instanceof T.InstancedMesh||o.userData.interiorOnly)return
+   // The unbroken face encloses the material behind the chips. Do not
+   // register individual reinforcing ribs or furniture behind closed glass.
+   if(o.userData.walkPlane){
+    const [a,b,c,d]=(o.userData.walkPlane as T.Vector3[]).map(p=>p.clone().applyMatrix4(o.matrixWorld))
+    this.add(a,b,c);this.add(a,c,d);return
+   }
    const pos=o.geometry.getAttribute('position'),ix=o.geometry.index
    if(!pos)return
    const verts=Array.from({length:pos.count},(_,i)=>new T.Vector3().fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld))
