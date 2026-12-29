@@ -78,6 +78,11 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
     float saltStain=1.-smoothstep(.19,.57,ribbon.r+.21*wash.g);
     diffuseColor.rgb*=.64+.46*wash.r+.26*ribbon.g+.11*wash.b-.29*wearLine;
     diffuseColor.rgb*=1.-vec3(.34,.42,.51)*saltStain;
+    float south=1.-smoothstep(.28,1.35,abs(p.z+23.70-(p.x-3.4)*.124));
+    float broken=1.-smoothstep(.32,.49,wash.r*.33+ribbon.g*.35+run*.32);
+    float saltShadow=smoothstep(2.92,3.39,p.y+.14*ribbon.r)*(1.-smoothstep(3.37,3.46,p.y));
+    float algae=1.-smoothstep(1.4,2.13,p.y+.33*wash.r-.29*ribbon.g);
+    diffuseColor.rgb*=1.-south*(vec3(.28,.38,.45)*broken+vec3(.12,.14,.14)*saltShadow+vec3(.33,.31,.32)*algae);
     float low=1.-smoothstep(1.04,2.48,p.y+.2*sin(p.x*1.02));
     diffuseColor.rgb*=vec3(1.)-low*(vec3(.15,.14,.16)+.14*vec3(run));
     `)
@@ -122,6 +127,23 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
  }
  materials.screen.side=materials.hoop.side=materials.paint.side=T.DoubleSide
 
+ // Galvanizing and rust use a common pattern through the corners of each
+ // post. Scale on the sloped braces comes from the projected metre UVs.
+ for(const m of [materials.rust,materials.galvanized,materials.ochre,materials.blue,materials.rubber]){
+  m.bumpMap=wearMap;m.bumpScale=m===materials.rubber?.0008:.0038
+  m.roughnessMap=wearMap
+  m.onBeforeCompile=s=>{
+   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    vec2 uvSalt=vRoughnessMapUv;
+    vec3 fleck=texture2D(roughnessMap,uvSalt*4.76).rgb;
+    vec3 rustMap=texture2D(roughnessMap,uvSalt*vec2(1.7,.52)+fleck.r*.015).rgb;
+    float spots=1.-smoothstep(.245,.47,rustMap.r*.6+fleck.g*.4);
+    diffuseColor.rgb*=clamp(.22+.81*fleck.g+.39*rustMap.r,.42,1.18);
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.71,.34,.15),spots*.91);`)
+    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+     roughnessFactor=clamp(.15+.88*roughnessFactor+.38*spots,.25,.99);`)
+  }
+ }
  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256
  const ctx=canvas.getContext('2d')!
  ctx.clearRect(0,0,256,256);ctx.strokeStyle='rgba(239,239,232,.94)';ctx.lineWidth=3.3
@@ -217,8 +239,60 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
  // The beach-side screen jogs around the low annex. The green paint fragment is rectified from file 037.
  const southBase=1.04,southCap=3.34
  fence([3.4,-23.70],[-15.2,-26.0],southCap,1.02,false)
- fence([-15.2,-26],[-30.6,-27.32],southCap,.98,false)
+ fence([-15.2,-26],[-16.27,-26.092],southCap,.98,false)
+ fence([-18.71,-26.301],[-30.6,-27.32],southCap,.98,false)
+ rail('concrete',[-16.27,-26.092],[-18.71,-26.301],1.21,.81,.32)
+ quad('wire',[-16.27,1.55,-26.39],[-18.71,1.55,-26.6],[-18.71,3.34,-26.6],[-16.27,3.34,-26.39],[0,0,3.8,0,3.8,2.2,0,2.2])
+ for(const y of [1.79,3.02]){
+  beam('galvanized',[-16.32,y,-26.48],[-16.32,y+.194,-26.48],.036)
+  box('rust',-16.54,y+.078,-26.473,.40,.088,.031,-.086)
+ }
+ box('galvanized',-18.46,2.45,-26.68,.38,.12,.036,-.086)
+ box('rubber',-18.39,2.45,-26.72,.034,.24,.074)
  fence([-30.6,-27.32],[-35.4,-27.72],southCap,0,true)
+ // The short gate, shuttering, flexible pipes and skewed reinforcement
+ // mesh along the south apron are read from view 037. Recesses are estimated.
+ const wallZ=(x:number)=>-23.70+(x-3.4)*2.30/18.6
+ for(const x of [-.85,-4.1,-6.71,-9.43,-12.8,-15.1]){
+  const z=wallZ(x),h=ground(x,z-.3)
+  box('rust',x,(h+3.67)*.5,z-.185,.119,3.67-h+.23,.142,-.122)
+  box('galvanized',x,3.62,z-.207,.133,.083,.157,-.122)
+  for(const y of [2.01,3.19])beam('rubber',[x,y,z-.23],[x,y,z-.285],.028,6)
+ }
+ for(const [x,w] of [[-.91,3.09],[-4.17,2.44],[-9.51,3.16]]){
+  for(let j=0;j<6;j++){
+   const y=1.72+j*.297
+   const a:Plan=[x-.09,wallZ(x-.09)-.168],b:Plan=[x-w,wallZ(x-w)-.168]
+   rail(j===0?'rust':'render',a,b,y,.288,.058)
+  }
+ }
+ for(const x of [-16.27,-18.71]){
+  const z=-26+(x+15.2)*.086
+  box('rust',x,2.92,z-.223,.121,3.41,.14,-.086)
+  beam('rust',[x,4.09,z-.25],[x+(x< -17?.65:-.65),4.62,z-.32],.028)
+ }
+ for(const x of [-18.66,-18.19,-17.72,-17.25,-16.78,-16.31])
+  box('rust',x,2.42,-26.37+(x+16.3)*.086,.049,1.84,.072,-.086)
+ for(const y of [1.56,2.47,3.33])rail('rust',[-18.71,-26.611],[-16.27,-26.401],y,.076,.106)
+ for(const [x,rise] of [[-12.95,.76],[-12.94,.57],[-5.4,.73]]){
+  const tubePath:T.Vector3[]=[]
+  for(let j=0;j<=18;j++){
+   const u=j/18,dx=x-1.96+3.92*u,z=wallZ(dx)
+   const at:Point=[dx,1.25+rise*Math.sin(Math.PI*u)+.085*Math.sin(u*6.28),z-.38-.25*Math.sin(Math.PI*u)]
+   tubePath.push(vec(at))
+  }
+  add('rubber',new T.TubeGeometry(new T.CatmullRomCurve3(tubePath),24,.081,10,false))
+
+ }
+ // Bent welded grille leaning against the wall, each rod on the same rake.
+ for(let j=0;j<=17;j++){
+  const x=-6.97-j*.13,z=wallZ(x)
+  beam('rust',[x,1.16,z-.76],[x-.218,3.02,z-.34],.009,5)
+ }
+ for(let j=0;j<=12;j++){
+  const t=j/12,x=-6.97-.218*t,z=wallZ(-6.97)-.76+.42*t
+  beam('rust',[x,1.16+1.86*t,z],[x-2.21,1.16+1.86*t,z-.274],.008,5)
+ }
  const wallA:Plan=[-20.02,-26.42],wallB:Plan=[-23.76,-26.74]
  quad('paint',[wallB[0],1.98,wallB[1]-.16],[wallA[0],1.98,wallA[1]-.16],[wallA[0],2.72,wallA[1]-.16],[wallB[0],2.72,wallB[1]-.16],[1,0,0,0,0,1,1,1])
  const gateA:Plan=[-35.4,-27.72],gateB:Plan=[-40.72,-28.16],gateY=southBase+1.19
@@ -246,6 +320,24 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
   box('ochre',-11.17,5.28,z,11.99,.050,.24)
  }
  for(const x of [-13.2,-12.66])beam('rubber',[x,5.44,-21.85],[x,5.44,-21.63],.129,12)
+ for(const x of [-16.82,-13.97,-11.12,-8.27,-5.48]){
+  box('ochre',x,5.612,-20.07,.119,.183,3.81)
+  for(const z of [-21.85,-18.30]){
+   box('rust',x,5.438,z-.07,.234,.232,.025)
+   for(const dx of [-.069,.069])for(const y of [5.38,5.49])
+    beam('galvanized',[x+dx,y,z-.074],[x+dx,y,z-.11],.021,6)
+  }
+ }
+ for(const x of [-16.71,-5.59]){
+  for(const z of [-21.85,-18.30]){
+   const step=x< -11?1:-1
+   box('ochre',x,3.37,z,.146,4.27,.146)
+   box('rust',x,3.37,z-.082,.204,4.26,.021)
+   beam('ochre',[x,4.29,z],[x+step*1.26,5.31,z],.061)
+   box('rust',x,4.28,z-.099,.23,.32,.033)
+   for(const y of [4.19,4.31,5.23,5.47])beam('galvanized',[x,y,z-.1],[x,y,z-.15],.026,6)
+  }
+ }
  box('ochre',-12.93,5.16,-21.75,.90,.20,.35)
  beam('rubber',[-12.93,5.06,-21.74],[-12.93,4.24,-21.74],.014)
 
@@ -363,6 +455,8 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
    const l0=pt(0,-3.05),l1=pt(1,-3.05);fence([l0[0],l0[2]],[l1[0],l1[2]],Math.max(l0[1],l1[1])+1.75,0,true)
   }
  }
+ // On the seaward fence the rescue float is mounted on a small backing plate.
+ box('blue',-46.1,2.92,12.775,.62,.82,.051,-.05)
  const cabinetY=laneLevel(-51)
  box('concrete',-51,cabinetY-.42,13.55,1.38,.92,.87)
  box('render',-51,cabinetY+.94,13.55,1.22,1.89,.71)
@@ -449,6 +543,21 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
   const z=x===-35.35?-27.72:-28.16
   box('rust',x,2.45,z,.128,2.93,.13)
   for(const y of [1.41,3.01])beam('galvanized',[x,y,z-.08],[x,y+.212,z-.08],.052)
+ }
+ // Service supply to the two cast bulkhead luminaires. Run just proud
+ // of the wall, with straps and a right-angle drop into each housing.
+ const local=(s:number,y:number,t:number):Point=>[11.9+.145*s-.98943*t,y,2.65-.98943*s-.145*t]
+ beam('galvanized',local(4.65,3.32,1.97),local(13.36,3.32,1.97),.018)
+ beam('rust',local(4.65,3.32,1.97),local(4.65,3.75,1.97),.018)
+ for(let i=0;i<10;i++){
+  const s=4.83+.89*i
+  beam('rust',local(s,3.32,1.97),local(s+.036,3.32,1.97),.028)
+  beam('galvanized',local(s,3.32,1.97),local(s,3.32,2.03),.018)
+ }
+ for(const s of [7.74,12.12]){
+  beam('galvanized',local(s,3.32,1.97),local(s,2.933,1.97),.016)
+  beam('rust',local(s,3.32,2.027),local(s,3.32,1.93),.061,14)
+  beam('galvanized',local(s,3.32,1.93),local(s,3.32,1.919),.052,14)
  }
  for(const [key,list] of parts){
   const merged=mergeGeometries(list)

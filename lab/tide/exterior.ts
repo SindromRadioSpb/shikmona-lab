@@ -26,6 +26,8 @@ import {cacheMirror,FramePacer,shoreDetail} from './harbor/performance'
 import {shelter} from './harbor/shelter'
 import {marineLight} from './harbor/marineLight'
 import {fieldCamera} from './harbor/fieldCamera'
+import {dockModels,placeDock} from './harbor/dockside'
+import dockGrain from './harbor/entry-weather.jpg'
 import {groundFall} from './harbor/groundFall'
 import {wetCourt} from './harbor/wetCourt'
 import {beds} from './harbor/gardens'
@@ -443,11 +445,11 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    new HDRLoader().loadAsync(compact?skyCompact:skyUrl).then(t=>skyMap=t),
    surf().then(w=>{sea=w;scene.add(w.water);return w}),
    new HDRLoader().loadAsync(compact?dayCompact:dayUrl).then(t=>dayMap=t),
-   load(stoneApronUrl,scene),fieldPassage().then(attach),approach().then(attach),beds(gust).then(attach)
+   load(stoneApronUrl,scene),fieldPassage().then(attach),approach().then(attach),beds(gust).then(attach),dockModels(),new T.TextureLoader().loadAsync(dockGrain)
   ] as const
   const results=await Promise.allSettled(loads)
   for(const result of results)if(result.status==='rejected')throw result.reason
-  const [room,stand,body,shore,env,sky,water,clearSky,worn,passage,arrival,gardens]=await Promise.all(loads)
+  const [room,stand,body,shore,env,sky,water,clearSky,worn,passage,arrival,gardens,fittings,grain]=await Promise.all(loads)
   bench=stand;institute=body;lampEnv=env;skyMap=sky;sea=water
   if(signal.aborted){dispose();return null}
   env.mapping=T.EquirectangularReflectionMapping;sky.mapping=T.EquirectangularReflectionMapping
@@ -496,6 +498,9 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   terrain.position.copy(V(-9,0,-6).applyAxisAngle(up,terrain.rotation.y))
   scene.add(anchorage());jetty(cabin)
   scene.updateMatrixWorld(true);nav=new WalkSurface(walkGround);nav.addObject(campus);nav.addObject(yard);nav.addObject(palms)
+  grain.wrapS=grain.wrapT=T.RepeatWrapping
+  const dock=placeDock(fittings,grain,walkGround)
+  scene.add(dock.group);dock.index(nav)
   rainFilm=shelter(campus,yard,terrain,palms)
   wetSurface=await wetCourt(scene,campus,yard,terrain,water.water,matchMedia('(pointer: coarse)').matches)
   campus.add(groundFall(campus,yard))
