@@ -7,7 +7,7 @@ type Fabric={
  box:(m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,tilt?:number)=>void
  tube:(m:T.Material,a:T.Vector3,b:T.Vector3,r:number,sides?:number)=>void
 }
-type Finish={wall:T.Material;cover:T.Material;shade:T.Material;frame:T.Material;light:T.Material;seal:T.Material;roof:T.Material;inland:T.Material;inner:T.Material;reflect:T.Material}
+type Finish={wall:T.Material;cover:T.Material;shade:T.Material;frame:T.Material;light:T.Material;seal:T.Material;roof:T.Material;inland:T.Material;inner:T.Material;reflect:T.Material;sampleGlass:T.Material}
 const P=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 
 /** The landward court seen across the palms in files 026 and 031.
@@ -25,7 +25,7 @@ export function landwardGallery(f:Fabric,m:Finish){
  function glazing(x:number,z0:number,z1:number,y0:number,y1:number,n:number,mat:T.Material){
   skin(mat,x,z0,z1,y0,y1)
   for(let j=0;j<=n;j++)f.box(m.frame,x-.027,(y0+y1)/2,z0+(z1-z0)*j/n,.091,y1-y0,.055)
-  for(const t of [0,.55,1])f.box(m.frame,x-.028,y0+(y1-y0)*t,(z0+z1)/2,.089,.058,z1-z0)
+  for(const t of [0,mat===m.sampleGlass&&y0<3?.741:.55,1])f.box(m.frame,x-.028,y0+(y1-y0)*t,(z0+z1)/2,.089,.058,z1-z0)
  }
  function parapet(x:number,z0:number,z1:number,y:number){
   f.box(m.frame,x-.02,y+.027,(z0+z1)/2,.22,.053,z1-z0+.14)
@@ -206,13 +206,8 @@ export function landwardGallery(f:Fabric,m:Finish){
  f.box(m.wall,end+.103,3.726,midZ,.425,.076,5.58)
  f.box(m.frame,end-.098,3.759,midZ,.085,.046,5.64)
  f.box(m.seal,end-.083,3.681,midZ,.026,.022,5.52)
- f.box(m.shade,end+.328,4.063,midZ,.04,.74,5.53)
- glazing(end+.172,nearZ,farZ,3.79,4.36,5,m.reflect)
- for(const i of [0,1,3,4]){
-  const z=nearZ+(i+.5)*(farZ-nearZ)/5
-  f.box(i===1?m.cover:m.shade,end+.283,4.042,z,.034,.516,1.06)
-  if(i===3)for(let j=0;j<6;j++)f.box(m.frame,end+.25,4.002+j*.037,z,.04,.012,1.03)
- }
+ glazing(end+.172,nearZ,farZ,3.79,4.36,5,m.sampleGlass)
+ for(const y of [3.823,4.322])f.box(m.seal,end+.17,y,midZ,.024,.022,farZ-nearZ)
  for(let i=0;i<5;i++){
   const z=nearZ+(i+.5)*(farZ-nearZ)/5
   f.box(m.seal,end+.144,4.273,z,.027,.022,1.05)
@@ -242,13 +237,44 @@ export function landwardGallery(f:Fabric,m:Finish){
  // A deep concrete jamb grounds the end of the stepped wing.
  f.box(m.wall,-26.64,3.05,-15.04,.52,3.11,.78)
  band(-26.45,-15.18,-14.96,1.65,4.50,2.41)
- glazing(-26.48,-14.81,-12.64,2.10,4.41,2,m.reflect)
- f.box(m.shade,-26.24,3.251,-13.76,.088,2.32,2.26)
- for(let i=0;i<8;i++)f.box(m.frame,-26.337,3.801+.07*i,-13.726,.054,.025,2.096)
- for(const z of [-14.7,-13.71,-12.73])f.box(m.seal,-26.411,3.27,z,.05,2.36,.054)
- f.box(m.wall,-26.39,3.26,-12.58,.411,2.47,.138)
- f.box(m.wall,-26.39,4.43,-13.69,.411,.174,2.184)
- band(-26.46,-14.85,-12.52,1.58,2.13,.26)
+ // Fixed glazed laboratory bays. Keep the original left jamb, plus
+ // the cast return against the entrance door and real interior clearance.
+ const x=-26.48
+ // Recess the frames behind the lower diaphragm and its returns. A
+ // folded drip rail closes the socket under the angled precast panels.
+ f.box(m.wall,-27.108,4.577,-12.379,1.603,.42,4.874)
+ f.box(m.wall,-27.284,3.336,-10.141,1.774,2.718,.151)
+ f.box(m.frame,-27.806,4.388,-12.379,.075,.063,4.874)
+ f.box(m.seal,-27.649,4.387,-12.379,.051,.047,4.874)
+ for(const z of [-14.059,-12.61,-11.074]){
+  f.box(m.frame,-27.05,4.362,z,.766,.071,.128)
+  f.box(m.light,-27.05,4.326,z,.723,.019,.086)
+ }
+ for(const [z0,z1] of [[-14.65,-12.58],[-12.58,-10.16]]){
+  glazing(x,z0,z1,2.106,4.36,2,m.sampleGlass)
+  const mid=(z0+z1)/2,width=z1-z0
+  f.box(m.wall,x+.154,4.405,mid,.58,.154,width+.027)
+  f.box(m.frame,x-.099,2.137,mid,.291,.063,width)
+  f.box(m.seal,x-.201,2.091,mid,.056,.025,width)
+  for(const z of [z0,mid,z1]){
+   f.box(m.seal,x-.019,3.238,z,.045,2.23,.088)
+   f.box(m.frame,x-.096,3.233,z,.041,2.21,.042)
+   for(const y of [2.31,3.052,4.15])f.tube(m.seal,P(x-.125,y,z),P(x-.11,y,z),.009,6)
+  }
+  for(const y of [2.19,3.74,4.306])f.box(m.seal,x-.015,y,mid,.029,.022,width)
+  for(const dir of [-1,1]){
+   const z=mid+dir*width*.25
+   f.box(m.frame,x-.088,3.813,z,.105,.033,width*.46)
+   f.box(m.seal,x-.126,3.793,z,.019,.021,width*.46)
+   f.box(m.frame,x-.081,4.29,z,.104,.054,width*.46)
+   for(const edge of [-1,1])f.box(m.frame,x-.085,4.055,z+edge*width*.222,.073,.478,.032)
+   f.box(m.frame,x-.136,3.844,z,.052,.039,.153)
+   f.box(m.seal,x-.166,3.85,z,.029,.016,.12)
+  }
+ }
+ f.box(m.wall,x+.057,3.223,-12.58,.36,2.57,.118)
+ f.box(m.wall,x+.012,3.223,-10.106,.32,2.57,.166)
+ band(x,-14.83,-10.02,1.57,2.13,.33)
 
  // Low return above the delivery yard (031 and 106). The apron remains
  // open and the window ribbon is set back behind the steel stays.

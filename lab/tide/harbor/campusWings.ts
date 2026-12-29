@@ -7,7 +7,7 @@ type Structure={
  box:(m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,tilt?:number)=>void
  tube:(m:T.Material,a:T.Vector3,b:T.Vector3,r:number,sides?:number)=>void
 }
-type Surfaces={concrete:T.Material;roof:T.Material;principal:T.Material;dark:T.Material;metal:T.Material;light:T.Material;glass:T.Material;cover:T.Material;back:T.Material}
+type Surfaces={concrete:T.Material;roof:T.Material;principal:T.Material;dark:T.Material;metal:T.Material;light:T.Material;glass:T.Material;screen:T.Material;lamp:T.Material;cover:T.Material;back:T.Material}
 const p=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 const lerp=(a:PlanPoint,b:PlanPoint,v:number):PlanPoint=>[a[0]+(b[0]-a[0])*v,a[1]+(b[1]-a[1])*v]
 function at(q:Quad,u:number,v:number){return lerp(lerp(q[0],q[1],u),lerp(q[3],q[2],u),v)}
@@ -57,12 +57,33 @@ export function surveyWings(f:Structure,m:Surfaces){
    band(a,b,y+h-.045,.09,.167,m.metal)
    band(a,b,y+.063,.044,.22,m.light)
    band(a,b,y+.016,.032,.232,m.dark)
-   band(aa,bb,y+h/2,h,.16,m.dark)
+   const west=i===2&&y===6.04
+   if(west){
+    band(a,b,y+h*.5,h,.076,m.dark,-.811)
+    band(a,b,y+h-.06,.085,.83,m.cover,-.414)
+    band(a,b,y+.04,.069,.83,m.cover,-.414)
+   }else band(aa,bb,y+h/2,h,.16,m.dark)
    for(let k=0;k<count;k++){
     const u=k/count,v=(k+1)/count,s=lerp(a,b,u),e=lerp(a,b,v),mid=lerp(s,e,.5)
     const mat=blindCore&&i===1?m.concrete:(i*5+k)%13===7?m.light:m.glass
     const pane=(5*k+i*3+Math.floor(y))%8+((i+k*5+Math.floor(y))%7===2?8:0)
-    band(lerp(s,e,.025),lerp(s,e,.975),y+h*.5,h-.055,.038,mat,0,mat===m.glass?pane:-1)
+    if(west){
+     // Clear court windows instead of a baked palm reflection. The actual
+     // canopy remains outside and roller shades have independent lengths.
+     const depth=-.34,drop=[.44,.15,.92,.35,1.20][k%5]
+     band(lerp(s,e,.025),lerp(s,e,.975),y+h*.5,h-.055,.027,m.screen)
+     band(lerp(s,e,.038),lerp(s,e,.962),y+h-drop*.5-.087,drop,.026,k%3?m.cover:m.light,-.174)
+     band(lerp(s,e,.034),lerp(s,e,.966),y+h-drop-.085,.033,.049,m.metal,-.174)
+     band(lerp(s,e,.09),lerp(s,e,.95),y+h-.175,.04,.113,m.dark,-.54)
+     band(lerp(s,e,.1),lerp(s,e,.94),y+h-.203,.021,.105,m.lamp,-.54)
+     if(k===1||k===3){
+      for(let j=0;j<4;j++){
+       const l=.12+j*.116,hh=.213+.045*((j+k)%3)
+       band(lerp(s,e,l),lerp(s,e,l+.093),y+.15+hh*.5,hh,.163,j%2?m.cover:m.dark,depth)
+      }
+      band(lerp(s,e,.078),lerp(s,e,.836),y+.123,.076,.346,m.metal,depth)
+     }
+    }else band(lerp(s,e,.025),lerp(s,e,.975),y+h*.5,h-.055,.038,mat,0,mat===m.glass?pane:-1)
     band(lerp(s,e,.03),lerp(s,e,.97),y+h*.41,.040,.095,m.metal)
     if(mat===m.glass){
      band(lerp(s,e,.023),lerp(s,e,.034),y+h*.50,h-.071,.049,m.dark)

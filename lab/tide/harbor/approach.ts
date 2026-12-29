@@ -116,8 +116,8 @@ export async function approach(){
  }
  rampWall(lime,-.97,.929,.216)
  rampWall(lime,.929,.991,.242)
- for(let i=0;i<10;i++){
-  const length=1.55,x=start+run*6+(i+.5)*length
+ for(let i=0;i<8;i++){
+  const length=1.398,x=start+run*6+(i+.5)*length
   box(lime,x,2.55,z+1.57,length-.009,2.13,.216,.012)
   box(lime,x,3.62,z+1.57,length-.007,.062,.242,.01)
  }
@@ -127,12 +127,16 @@ export async function approach(){
   if(j>2)box(lime,x,1.72,z+1.57,.97,.39,.21)
   if(j>4&&j!==10)box(lime,x,1.69,z-1.56,.97,.32,.21)
  }
- for(let j=0;j<19;j++){
+ for(let j=0;j<16;j++){
   const x=-41.05+j*.89,y=height(x)
   box(lime,x,(1.42+y+.19)*.5,z-1.545,.881,y+.19-1.42,.18,.012)
   box(soil,x,y-.09,z-2.036,.89,.27,.80)
   box(lime,x,(1.39+y+.12)*.5,z-2.48,.89,y+.12-1.39,.13)
  }
+ // The soil strip terminates outside the laboratory reveal.
+ box(lime,-26.83,2.045,z-2.01,.112,1.49,1.057,.012)
+ box(lime,-27.038,2.079,z-2.48,.346,1.399,.13,.009)
+ box(soil,-27.039,2.57,z-2.036,.35,.266,.80)
  // Close the raised soil bed at the foot of the staircase.
  box(lime,-41.55,1.70,z-2,.15,.51,1.08,.014)
  for(let k=0;k<6;k++){
@@ -193,7 +197,7 @@ export async function approach(){
  glass.envMapIntensity=1.23
  glass.normalMap=relief;glass.normalScale.setScalar(.013)
  for(const [m,list] of parts){
-  const mesh=new T.Mesh(mergeGeometries(list)!,m);mesh.castShadow=mesh.receiveShadow=true;mesh.name=m.name
+  const mesh=new T.Mesh(mergeGeometries(list)!,m);mesh.castShadow=m!==glass;mesh.receiveShadow=true;mesh.name=m.name
   root.add(mesh);list.forEach(g=>g.dispose())
  }
  return root

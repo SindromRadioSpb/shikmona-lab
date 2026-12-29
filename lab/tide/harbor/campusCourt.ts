@@ -17,6 +17,12 @@ export function cutServiceLights(object:T.Object3D){
   if(m instanceof T.Mesh&&m.material.name==='IOLR / spandrel')clipOpening(m,recess,'serviceCut')
  })
 }
+// The original oblique bay and its backing crossed the new entrance.
+// Cut just this one wing, before the occupied rooms are added.
+export function openWorkrooms(wing:T.Object3D){
+ clipOpening(wing,new T.Box3(new T.Vector3(-28.15,2.328,-14.717),new T.Vector3(-23.96,4.368,-6.859)),'sampleRoomCut')
+ clipOpening(wing,new T.Box3(new T.Vector3(-28.15,4.354,-10.02),new T.Vector3(-24.61,5.247,-6.875)),'entranceHeadCut')
+}
 function clipOpening(object:T.Object3D,bounds:T.Box3,mark:string){
  const planes=[[-1,0,0,bounds.max.x],[1,0,0,-bounds.min.x],[0,-1,0,bounds.max.y],[0,1,0,-bounds.min.y],[0,0,-1,bounds.max.z],[0,0,1,-bounds.min.z]]
  cutSiteVolume(object,bounds,planes,mark)

@@ -1,11 +1,13 @@
 import * as T from 'three'
+import {architectureRooms} from './architectureRooms'
+import {entranceGlass} from './architecturePortal'
 import {architectureRoof} from './architectureRoof'
 import lettering from './entrance-name.json'
 import {landwardGallery} from './facadeStudyEntrance'
 import inlandReference from './facadeStudyInlandGlass.jpg'
 import {emblem} from './facadeStudy'
 import {surveyWings} from './campusWings'
-import {cutRegisteredAtrium,cutLandwardGallery} from './campusCourt'
+import {cutRegisteredAtrium,cutLandwardGallery,openWorkrooms} from './campusCourt'
 import aerialReference from './campus-aerial-roof.jpg'
 import wholeRoofReference from './campus-registered-roof.jpg'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -84,7 +86,7 @@ async function finishMaps(){
 }
 
 export async function campusArchitecture(){
- const {maps,precast,membrane,interiors,wingMap,inlandMap}=await finishMaps()
+ const [{maps,precast,membrane,interiors,wingMap,inlandMap},rooms]=await Promise.all([finishMaps(),architectureRooms()])
  marineFinish(precast,maps,'precast')
  // Shallow wet patches are concentrated around the four roof drains.
  membrane.onBeforeCompile=shader=>{
@@ -108,6 +110,7 @@ export async function campusArchitecture(){
  const f=new Fabric()
  const finish=(name:string,color:number,roughness:number,metalness=0)=>
   new T.MeshStandardMaterial({name,color,roughness,metalness})
+ const lamp=new T.MeshStandardMaterial({name:'Loggia · recessed lights',color:0xc9c2b3,emissive:0xffe1ba,emissiveIntensity:.69})
  const seal=finish('Recessed seal and drip groove',0x39403e,.90)
  const sill=finish('Faded anodized aluminium',0x89908d,.42,.66)
  const fascia=finish('Warm sunshade enamel',0xbcb7a8,.65,.20)
@@ -172,8 +175,34 @@ export async function campusArchitecture(){
    for(let j=0;j<inset.count;j++)inset.setX(j,(25.16-x1+inset.getX(j)*total)/span)
   }
   if(facing>0)back.rotateY(Math.PI)
-  f.place(interiors[entry],back.translate(center,y0+h/2,z+.26*facing),1,true)
-  box(deep,center,y0+h/2,z+.45*facing,total,h,.08)
+  const galleryCourt=loggia&&facing>0
+  const cavity=galleryCourt?.94:.26
+  f.place(interiors[entry],back.translate(center,y0+h/2,z+cavity*facing),1,true)
+  box(deep,center,y0+h/2,z+(cavity+.16)*facing,total,h,.08)
+  if(galleryCourt){
+   for(const y of [y0+.054,y0+2.04,y1-.084]){
+    box(precast,center,y,z+.532,total,.125,1.04)
+    box(seal,center,y,z+.025,total,.11,.065)
+   }
+   for(let i=0;i<count;i++){
+    const x=x0+pitch*(i+.5)
+    for(let j=0;j<2;j++){
+     const top=j===0?y0+1.976:y1-.152
+     const drop=[.19,.675,.20,.54,1.10,.34][(i+3*j)%6]
+     box(covered,x,top-.5*drop,z+.19,pitch-.121,drop,.031)
+     box(coping,x,top-drop,z+.184,pitch-.078,.038,.053)
+     if((i+j)%3===0){
+      box(vent,x,top-.154,z+.668,pitch*.74,.094,.207)
+      box(lamp,x,top-.21,z+.66,pitch*.70,.032,.19)
+     }
+    }
+    box(sill,x-pitch/2,12.53,z+.468,.115,4.45,.894)
+    if(!(i%2))for(let j=0;j<5;j++){
+     const w=.07+(i+j)%3*.019,height=.20+.04*(j%4)
+     box(j%3===0?roller:covered,x-.5+.156*j,12.3+height*.5,z+.547,w,height,.224)
+    }
+   }
+  }
   box(seal,center,y1-.057,z-.101*facing,total,.078,.107)
   box(coping,center,y0-.017,z-.176*facing,total+.04,.032,.272)
   box(seal,center,y0-.048,z-.281*facing,total+.04,.024,.047)
@@ -315,6 +344,22 @@ export async function campusArchitecture(){
  const railZ=recess-.71
  box(sill,(left+right)/2,12.21,railZ,right-left-.20,.13,1.08)
  tube(sill,point(left+.15,13.10,railZ-.48),point(right-.15,13.10,railZ-.48),.040)
+ // Return the catwalk to the slab on triangular brackets, with a
+ // second handrail and maintenance tray under the recessed soffit.
+ box(seal,(left+right)/2,12.131,railZ-.498,right-left-.20,.021,.081)
+ box(coping,(left+right)/2,12.368,railZ-.472,right-left-.20,.118,.047)
+ tube(sill,point(left+.15,12.729,railZ-.48),point(right-.15,12.729,railZ-.48),.023)
+ for(let k=0;k<=6;k++){
+  const x=left+.174+(right-left-.348)*k/6
+  box(vent,x,11.816,recess-.113,.113,.712,.147)
+  box(coping,x,12.092,railZ,.115,.121,1.281)
+  tube(sill,point(x,11.511,recess-.164),point(x,12.106,railZ-.469),.052,5)
+  box(vent,x,14.694,railZ-.34,.078,.254,1.84)
+  if(k<6&&!(k%2)){
+   box(coping,x+.786,14.617,railZ-.52,1.187,.086,.188)
+   box(lamp,x+.786,14.566,railZ-.52,1.083,.019,.169)
+  }
+ }
  const balusters=Math.ceil((right-left-.3)/.31)
  for(let j=0;j<=balusters;j++){
   const x=left+.15+(right-left-.30)*j/balusters
@@ -501,7 +546,7 @@ export async function campusArchitecture(){
  const wingGlass=new T.MeshStandardMaterial({name:'Cloud reflections between gallery frames',map:wingMap,roughness:.24,metalness:.16,envMapIntensity:.73})
  marineFinish(wingGlass,maps,'pane')
  const built=new Fabric(),plan=surveyWings(built,{
-  concrete:precast,roof:surveyMaterial,principal,dark:deep,metal:sill,light:fascia,glass:wingGlass,cover:covered,back:interiors[2]
+  concrete:precast,roof:surveyMaterial,principal,dark:deep,metal:sill,light:fascia,glass:wingGlass,screen:glass[0],lamp,cover:covered,back:interiors[2]
  })
  const lanterns=plan.north
  for(const [start,dist,count] of [[.26,.38,4],[.21,.59,5]]){
@@ -524,9 +569,14 @@ export async function campusArchitecture(){
  marineFinish(inlandGlass,maps,'pane')
  const surveyed=built.finish()
  cutLandwardGallery(surveyed);cutLandwardGallery(existing)
+ openWorkrooms(surveyed)
+ const sampleGlass=new T.MeshStandardMaterial({name:'Sample room glazing',map:maps.cast,color:0x8bb4b8,roughness:.19,metalness:.12})
+ entranceGlass(sampleGlass,maps.court,maps.mineral,false)
  const entrance=new Fabric()
- const entranceBadge=landwardGallery(entrance,{wall:precast,cover:covered,shade:deep,frame:sill,light:fascia,seal,roof:membrane,inland:inlandGlass,inner:interiors[2],reflect:glass[0]})
- existing.add(surveyed,entrance.finish(),entranceBadge)
+ const entranceBadge=landwardGallery(entrance,{wall:precast,cover:covered,shade:deep,frame:sill,light:fascia,seal,roof:membrane,inland:inlandGlass,inner:interiors[2],reflect:glass[0],sampleGlass})
+ const west=entrance.finish()
+ for(const child of west.children)if(child instanceof T.Mesh&&child.material===sampleGlass)child.castShadow=false
+ existing.add(surveyed,west,entranceBadge,rooms)
  // The blank core between the lower shoulder and the high marine wing carries the blue emblem in 006/046.
  const badge=emblem(3.27)
  const [a,b]=plan.north.slice(1,3)
