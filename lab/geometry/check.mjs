@@ -9,7 +9,7 @@ export const outcomes={
 export async function checkGeometry(p,base){
  const press=k=>p.click('[data-gm="'+k+'"]')
  for(const [id,[value,decision,n]] of Object.entries(outcomes)){
-  await p.goto(base+'#/'+id)
+  await p.goto(base+'#/'+id+'/study')
   await p.waitForSelector('[data-lesson="'+id+'"] .gm-root')
   await press('reset')
   await press('retry')

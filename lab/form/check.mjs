@@ -11,7 +11,7 @@ const cases=[
 const elt=(p,id)=>p.locator('#fo-'+id)
 const click=(p,id)=>elt(p,id).click()
 const load=async(p,base,id)=>{
- await p.goto(base+'#/'+id)
+ await p.goto(base+'#/'+id+'/study')
  await p.locator('[data-lesson="'+id+'"] #fo-start').waitFor()
 }
 export async function checkForm(p,base){
