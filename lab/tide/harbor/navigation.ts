@@ -115,3 +115,12 @@ export function validSavedPose(v:unknown):v is Pose{
  if(!v||typeof v!=='object')return false
  const p=v as Pose;return [p.x,p.y,p.z,p.yaw,p.pitch].every(Number.isFinite)&&Math.abs(p.pitch)<=1.48&&Math.abs(p.yaw)<=Math.PI*2
 }
+
+// A telephoto observation should not jump several frame widths on the
+// same small gesture used for looking around the walking camera.
+export function visitorFov(aspect:number,observation?:number){
+ if(observation===undefined)return T.MathUtils.lerp(66,55,T.MathUtils.smoothstep(aspect,1,1.42))
+ if(aspect>=1.5)return observation
+ return Math.min(100,T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(observation)/2)*1.5/aspect)))
+}
+export const lookScale=(fov:number)=>T.MathUtils.clamp(Math.tan(T.MathUtils.degToRad(fov)/2)/.52,.10,1.13)

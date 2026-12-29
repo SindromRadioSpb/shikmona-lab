@@ -8,10 +8,10 @@ const srv=await createServer({configFile:'lab/vite.config.mjs',cacheDir:'../buil
  transform(code,id){
   if(id.endsWith('/tide/exterior.ts'))return code.replace('  cacheMirror(water.water)',`
    const fixedLayers=[]
-   for(const [zone,root] of Object.entries({campus,palms,terrain,shore})){
+   for(const [zone,root] of Object.entries({campus,palms,terrain,shore,fittings:dock.group})){
     root.traverseVisible(m=>{
      if(!m.isMesh||m.material?.isShaderMaterial)return
-     let group=zone
+     let group=zone==='fittings'?'yard':zone
      for(let o=m;o;o=o.parent){
       if(o===passage)group='passage'
       if(o===yard)group='yard'

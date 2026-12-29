@@ -160,8 +160,33 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  waves.onclick=()=>{paused=!paused;app?.weather(!paused);labels()}
  turn.onclick=()=>{rotating=!rotating;app?.shaft(rotating);labels()}
  const range=get<HTMLInputElement>('tide-level');range.value=String(Math.round(roomVolume()*100));range.oninput=()=>setRoomVolume(Number(range.value)/100)
- get('tide-fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await host.querySelector('.tide')!.requestFullscreen()}catch{status.hidden=false;status.textContent='Браузер не разрешил полноэкранный просмотр.'}}
- document.addEventListener('fullscreenchange',()=>{get('tide-fullscreen').textContent=document.fullscreenElement?'Свернуть':'Во весь экран'},{signal})
+ const article=host.querySelector<HTMLElement>('.tide')!
+ const full=get<HTMLButtonElement>('tide-fullscreen')
+ const immersive=(on:boolean)=>{
+  article.classList.toggle('is-immersive',on)
+  full.textContent=on?'Свернуть':'Во весь экран'
+  if(on)live.querySelector('canvas')?.focus({preventScroll:true})
+  else full.focus({preventScroll:true})
+ }
+ full.onclick=async()=>{
+  if(document.fullscreenElement===article){await document.exitFullscreen();return}
+  if(article.classList.contains('is-immersive')){immersive(false);return}
+  try{await article.requestFullscreen()}
+  catch{
+   if(signal.aborted)return
+   // Browsers without element fullscreen can still use the visual viewport.
+   if(mode==='orbit'&&app)immersive(true)
+   else{status.hidden=false;status.textContent='Браузер не разрешил полноэкранный просмотр.'}
+  }
+ }
+ document.addEventListener('fullscreenchange',()=>{
+  const active=document.fullscreenElement===article
+  if(active&&mode==='orbit'&&app||article.classList.contains('is-immersive'))immersive(active)
+  else full.textContent=active?'Свернуть':'Во весь экран'
+ },{signal})
+ document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&article.classList.contains('is-immersive')&&!document.fullscreenElement)immersive(false)
+ },{signal})
  labels();view(mode);document.title='Приливная станция · Метрология'
  try{
   const m=await import('./exterior')

@@ -16,13 +16,13 @@ import dayUrl from './harbor/harbor-day.hdr?url'
 import skyCompact from './harbor/harbor-cloud-small.hdr?url'
 import dayCompact from './harbor/harbor-day-small.hdr?url'
 import {shot,type Landmark} from './harbor/viewpoints'
-import {WalkSurface,EYE_HEIGHT,lookDirection,orientation,turn,validSavedPose,type Pose} from './harbor/navigation'
+import {WalkSurface,EYE_HEIGHT,lookDirection,orientation,turn,validSavedPose,visitorFov,lookScale,type Pose} from './harbor/navigation'
 import {anchorage} from './harbor/anchorage'
 import skyUrl from './harbor/harbor-cloud.hdr?url'
 import lampUrl from './world/task-light.hdr?url'
 import {inspectMaterials,coastMaterials,surf} from './harbor/materials'
 import {macroLens} from './harbor/optics'
-import {cacheMirror,FramePacer,shoreDetail} from './harbor/performance'
+import {cacheMirror,FramePacer,shoreDetail,sceneRatio} from './harbor/performance'
 import {shelter} from './harbor/shelter'
 import {marineLight} from './harbor/marineLight'
 import {fieldCamera} from './harbor/fieldCamera'
@@ -123,12 +123,15 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   if(!eye||!dir)return false
   if(walking()&&!resume)savePose(true)
   stopMotion();visit=undefined;visitorMode='walk';spot=walkSpot=resume&&walkPose?walkSpot:key;control.enabled=false
-  cam.position.copy(eye);yaw=Math.atan2(Math.sin(dir.yaw),Math.cos(dir.yaw));pitch=T.MathUtils.clamp(dir.pitch,-1.48,1.48);cam.fov=cam.aspect>1.42?55:66;cam.near=.045;lensShift=undefined;frame();lighting();visitorLook();savePose(true);visitorState();workshopSound(shoreSound());return true
+  cam.position.copy(eye);yaw=Math.atan2(Math.sin(dir.yaw),Math.cos(dir.yaw));pitch=T.MathUtils.clamp(dir.pitch,-1.48,1.48);cam.fov=visitorFov(cam.aspect);cam.near=.045;lensShift=undefined;frame();lighting();visitorLook();savePose(true);visitorState();workshopSound(shoreSound());return true
  }
+ // Raise depth precision only at the three remote, elevated lookouts.
+ // Shore and walk cameras must keep nearby stones and faces in view.
+ const nearClip=(key:Landmark)=>key==='hillside'?12:key==='aerial'?8:key==='headland'?4:.14
  function observeAt(which:Landmark,animated=true){
   if(walking())savePose(true);stopMotion();visit=undefined
   if(animated&&!reduced)dissolve();visitorMode='observe';spot=which;control.enabled=false
-  const p=shot(which);cam.position.copy(V(...p.eye));({yaw,pitch}=orientation(cam.position,V(...p.target)));cam.fov=cam.aspect<1.5?Math.min(100,T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(p.fov)/2)*1.5/cam.aspect))):p.fov;cam.near=which==='hillside'?1:.14;lensShift=p.shift;frame();lighting();visitorLook();visitorState();workshopSound(shoreSound())
+  const p=shot(which);cam.position.copy(V(...p.eye));({yaw,pitch}=orientation(cam.position,V(...p.target)));cam.fov=visitorFov(cam.aspect,p.fov);cam.near=nearClip(which);lensShift=p.shift;frame();lighting();visitorLook();visitorState();workshopSound(shoreSound())
  }
  function walkTo(which:Landmark,animated=true){
   if(animated&&!reduced)dissolve();if(!arrive(which)){observeAt(which,false);root.dispatchEvent(new CustomEvent('visitor-unavailable',{detail:which}))}
@@ -191,7 +194,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   // Pause ongoing movement before capturing; the photo never repositions the visitor.
   stopMotion();savePose(true)
   const point=shot(key),width=1280,height=640
-  const photo=new T.PerspectiveCamera(point.fov,2,key==='hillside'?1:.14,6500)
+  const photo=new T.PerspectiveCamera(point.fov,2,nearClip(key),6500)
   photo.position.copy(V(...point.eye));photo.lookAt(V(...point.target))
   if(point.shift)photo.setViewOffset(width,height,point.shift[0]*width,point.shift[1]*height,width,height)
   const size=gl.getSize(new T.Vector2()),ratio=gl.getPixelRatio()
@@ -288,7 +291,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  }
  function zoom(factor:number){
   visit=undefined
-  if(mode==='orbit'){cam.fov=T.MathUtils.clamp(cam.fov*factor,6,92);cam.updateProjectionMatrix();draw();return}
+  if(mode==='orbit'){cam.fov=T.MathUtils.clamp(cam.fov*factor,6,100);cam.updateProjectionMatrix();draw();return}
   else if(mode==='detail')cam.fov=T.MathUtils.clamp(cam.fov*factor,12,46)
   else{
    const delta=cam.position.clone().sub(control.target)
@@ -332,7 +335,8 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','Escape','+','-','='].includes(e.key)){
     e.preventDefault();if(e.key==='Escape'){stopMotion();return}if(e.key==='Home'){if(walking())walkTo(walkSpot,false);else observeAt(spot,false);return}
     if(['+','-','='].includes(e.key)){if(!walking())zoom(e.key==='-'?1.13:.88);return}
-    yaw+=(e.key==='ArrowLeft'?-.09:e.key==='ArrowRight'?.09:0);pitch=T.MathUtils.clamp(pitch+(e.key==='ArrowUp'?.07:e.key==='ArrowDown'?-.07:0),-1.48,1.48);visitorLook();return
+    const scale=lookScale(cam.fov)
+    yaw+=scale*(e.key==='ArrowLeft'?-.09:e.key==='ArrowRight'?.09:0);pitch=T.MathUtils.clamp(pitch+scale*(e.key==='ArrowUp'?.07:e.key==='ArrowDown'?-.07:0),-1.48,1.48);visitorLook();return
    }return
   }
   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','=','Home'].includes(e.key))return
@@ -350,7 +354,12 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  function resize(){
   if(disposed)return
   const w=root.clientWidth,h=root.clientHeight;if(!w||!h)return
-  frame();gl.setSize(w,h);draw()
+  if(mode==='orbit'&&cam.aspect!==w/h){
+   const source=walking()?undefined:shot(spot).fov
+   const magnification=cam.fov/visitorFov(cam.aspect,source)
+   cam.fov=T.MathUtils.clamp(visitorFov(w/h,source)*magnification,6,100)
+  }
+  frame();gl.setPixelRatio(sceneRatio(w,h,pacer.quality,compact));gl.setSize(w,h);draw()
  }
  const touches=new Map<number,T.Vector2>();let pinch=0
  const onTouch=(e:PointerEvent)=>{
@@ -377,7 +386,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   if(e.type==='pointermove'){
    const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY
    if(Math.hypot(e.clientX-p.startX,e.clientY-p.startY)>5)p.moved=true
-   if(p.moved){({yaw,pitch}=turn(yaw,pitch,dx,dy));yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));visitorLook()}return
+   if(p.moved){const scale=lookScale(cam.fov);({yaw,pitch}=turn(yaw,pitch,dx*scale,dy*scale));yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));visitorLook()}return
   }
   pointerDrag=undefined;savePose(true)
   if(e.type==='pointerup'&&!p.moved&&walking()&&nav){
@@ -400,7 +409,8 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
     const fps=pacer.sample(elapsed)
     if(fps!==undefined){
      root.dataset.visitorFps=String(fps)
-     if(gl.getPixelRatio()!==pacer.quality){gl.setPixelRatio(pacer.quality);draw()}
+     const ratio=sceneRatio(root.clientWidth,root.clientHeight,pacer.quality,compact)
+     if(gl.getPixelRatio()!==ratio){gl.setPixelRatio(ratio);draw()}
     }
    }else pacer.reset()
    if(weather){clock+=dt;rain.update(clock,cam.position);gust.value=clock;sea!.water.material.uniforms.time.value=clock;pane.material.uniforms.t.value=clock}
@@ -440,16 +450,23 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   const benchPromise=load(benchUrl,cabin)
   const bodyPromise=load(buildingUrl,scene)
   const shorePromise=load(shoreUrl,scene)
+  const nearGround=(x:number,z:number)=>{
+   const map=V(x,0,z).applyAxisAngle(up,T.MathUtils.degToRad(-38))
+   return Math.max(.38,groundHeight(map.x+9,map.z+6))
+  }
+  const gardenPromise=beds(gust).then(attach)
   const loads=[roomPromise,benchPromise,bodyPromise,shorePromise,
    new HDRLoader().loadAsync(lampUrl).then(t=>lampEnv=t),
    new HDRLoader().loadAsync(compact?skyCompact:skyUrl).then(t=>skyMap=t),
    surf().then(w=>{sea=w;scene.add(w.water);return w}),
    new HDRLoader().loadAsync(compact?dayCompact:dayUrl).then(t=>dayMap=t),
-   load(stoneApronUrl,scene),fieldPassage().then(attach),approach().then(attach),beds(gust).then(attach),dockModels(),new T.TextureLoader().loadAsync(dockGrain)
+   load(stoneApronUrl,scene),fieldPassage().then(attach),approach().then(attach),gardenPromise,dockModels(),new T.TextureLoader().loadAsync(dockGrain),
+   facadeDetails().then(attach),yardPalms(nearGround,gust).then(attach),towerFinish().then(attach),siteYard(groundHeight).then(attach),
+   gardenPromise.then(gardens=>inland(gust,gardens,signal)).then(attach)
   ] as const
   const results=await Promise.allSettled(loads)
   for(const result of results)if(result.status==='rejected')throw result.reason
-  const [room,stand,body,shore,env,sky,water,clearSky,worn,passage,arrival,gardens,fittings,grain]=await Promise.all(loads)
+  const [room,stand,body,shore,env,sky,water,clearSky,worn,passage,arrival,gardens,fittings,grain,detail,palms,tower,yard,terrain]=await Promise.all(loads)
   bench=stand;institute=body;lampEnv=env;skyMap=sky;sea=water
   if(signal.aborted){dispose();return null}
   env.mapping=T.EquirectangularReflectionMapping;sky.mapping=T.EquirectangularReflectionMapping
@@ -478,16 +495,9 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   cutRegisteredAtrium(body)
   const former=body.getObjectByName('Shore_palms')??body.getObjectByName('Shore palms')
   if(former)former.visible=false
-  const nearGround=(x:number,z:number)=>{
-   const map=V(x,0,z).applyAxisAngle(up,T.MathUtils.degToRad(-38))
-   return Math.max(.38,groundHeight(map.x+9,map.z+6))
-  }
-  const layers=[facadeDetails().then(attach),inland(gust,gardens,signal).then(attach),yardPalms(nearGround,gust).then(attach),
-   towerFinish().then(attach),siteYard(groundHeight).then(attach),
-   inspectMaterials(body,gust,water.maps),coastMaterials(shore,water.maps)] as const
+  const layers=[inspectMaterials(body,gust,water.maps),coastMaterials(shore,water.maps)] as const
   const loadedLayers=await Promise.allSettled(layers)
   for(const layer of loadedLayers)if(layer.status==='rejected')throw layer.reason
-  const [detail,terrain,palms,tower,yard]=await Promise.all(layers)
   if(signal.aborted){dispose();return null}
   const campus=new T.Group();campus.add(body,detail);registerSeawardWing(campus);cutPassageDaylight(campus);campus.add(tower,passage,arrival,gardens);institute=campus;scene.add(campus)
   // Map X increases west and map Z north. Local coordinates keep the approved workshop camera.
