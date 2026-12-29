@@ -58,10 +58,11 @@ def package(source):
         assert len(list(p for p in (root/'build/lab').rglob('*') if p.is_file()))==len([k for k in files if k.startswith('build/lab/')])
         for key in ['three','katex','@fontsource-variable/manrope','@fontsource/ibm-plex-mono']:
             files['licenses/'+key+'/LICENSE']=root/'node_modules'/key/'LICENSE'
+    files['licenses/world-099-results.json']=root/'docs/world-099-results.json'
     files['licenses/world-098-results.json']=root/'docs/world-098-results.json'
-    files['licenses/world-098-map.png']=root/'docs/world-098-map.png'
+    files['licenses/world-099-map.png']=root/'docs/world-099-map.png'
     files['licenses/meshoptimizer/LICENSE.md']=root/'node_modules/meshoptimizer/LICENSE.md'
-    for name in ['WORLD-098-RU.md','ARCH-098.md','LIGHT-098.md','COAST-098.md']:
+    for name in ['WORLD-098-RU.md','ARCH-098.md','LIGHT-098.md','COAST-098.md','WORLD-099-RU.md','ARCH-099.md','LIGHT-099.md','COAST-099.md']:
         files['licenses/'+name]=root/'docs'/name
     for name in ['campus-source.md','landscapeSources.md','shore-credits.md','facadeStudySources.md','yardSurveySources.md','field-sources.md']:
         files['licenses/'+name]=lab/'tide/harbor'/name
@@ -75,9 +76,9 @@ def package(source):
         files['licenses/review-rc4/'+photo.name]=photo
     files['Фотосверка.html']=out/'Фотосверка.html'
     if not source:
-        files['План прогулки.png']=root/'docs/world-098-map.png'
+        files['План прогулки.png']=root/'docs/world-099-map.png'
         if (out/'walkthrough.mp4').exists():
-            files['Прогулка 0.9.8.mp4']=out/'walkthrough.mp4'
+            files[f'Прогулка {version}.mp4']=out/'walkthrough.mp4'
     files['licenses/Harbor-3D.md']=lab/'tide/harbor/CREDITS.md'
     files['licenses/OSM/shikmona-geography.json']=lab/'tide/harbor/geography.json'
     files['licenses/Studio-Small-08.txt']=lab/'credits.txt'
