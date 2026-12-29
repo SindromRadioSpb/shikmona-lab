@@ -143,11 +143,10 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
  group.add(shells)
  const rock=new T.MeshStandardMaterial({map:capping,vertexColors:true,roughness:.81,normalMap:pores})
  rock.onBeforeCompile=s=>{
-  s.uniforms.saltGrain={value:pores}
   s.vertexShader='varying vec3 tideRock;varying float crownLight;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    tideRock=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
    crownLight=smoothstep(-.23,.62,position.y);`)
-  s.fragmentShader='varying vec3 tideRock;varying float crownLight;uniform sampler2D saltGrain;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  s.fragmentShader='varying vec3 tideRock;varying float crownLight;\n'+s.fragmentShader.replace('#include <map_fragment>',`
     vec3 rockNormal=abs(normalize(vNormal*mat3(viewMatrix)));
     vec3 weights=rockNormal*rockNormal;
     vec3 tint=texture2D(map,tideRock.xz*1.49).rgb;
@@ -158,7 +157,7 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
     float algae=1.-smoothstep(darkEdge-.04,darkEdge+.13,tideRock.y);
     vec2 veins=vec2(tideRock.x+.64*tideRock.z,tideRock.y+.12*tideRock.x-.38*tideRock.z);
     float pits=texture2D(map,veins*5.36).g;
-    vec2 exposed=texture2D(saltGrain,tideRock.xz*1.87+tideRock.y*vec2(1.03,-.76)).xy*2.-1.;
+    vec2 exposed=texture2D(normalMap,tideRock.xz*1.87+tideRock.y*vec2(1.03,-.76)).xy*2.-1.;
     float gnaw=clamp(.91+1.89*exposed.x-1.14*exposed.y,.36,1.42);
     float plane=tideRock.y+.14*tideRock.x-.07*tideRock.z+.012*pits;
     float cleft=abs(fract(plane*12.+.28*tint.g)-.5);

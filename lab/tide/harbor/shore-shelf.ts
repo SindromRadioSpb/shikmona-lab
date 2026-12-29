@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {encrustation} from './littoral'
 import {groundHeight} from './landscape'
 import {apronRelief,registerLedge} from './shore-apron'
 import cappingUrl from './rock_face_03-diff.jpg'
@@ -261,7 +262,7 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
  const shoulders=new T.Mesh(channel,mat)
  shoulders.name='Channel shoulders 022'
  shoulders.receiveShadow=shoulders.castShadow=true
- root.add(shoulders)
+ root.add(shoulders,encrustation(channel))
  patch(boulderRegion.x,boulderRegion.z,boulderRegion.x+boulderRegion.width,boulderRegion.z+boulderRegion.depth,.049,true)
  patch(-32,-128,24,130,.28)
  patch(34,-148,110,-129,.27)
@@ -332,6 +333,23 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
  const outcrops=new T.InstancedMesh(fragment,wet,ledge.length)
  ledge.forEach((m,i)=>{outcrops.setMatrixAt(i,m);outcrops.setColorAt(i,shades[i])})
  outcrops.receiveShadow=outcrops.castShadow=true;root.add(outcrops)
+ // In 022 the low tongues behind the channel are split into dark
+ // slabs. The mapped bank remains the shared bed for water and stones.
+ const shoulder:T.Matrix4[]=[],ochre:T.Color[]=[]
+ for(let i=0;i<216;i++){
+  const x=35.34+rand()*7.57,z=-61.34+rand()*2.42
+  const bed=chosen(x,z,0)*2.4-1.6
+  if(bed<-.04)continue
+  const r=.09+.48*rand()**1.73
+  const h=.04+.63*r
+  const spin=new T.Quaternion().setFromEuler(new T.Euler(rand()*.37-.26,.18+rand()*.42,rand()*.65-.27,'YXZ'))
+  shoulder.push(new T.Matrix4().compose(new T.Vector3(x,bed-.38*h,z),spin,new T.Vector3(r*1.21,h,r*(.51+.42*rand()))))
+  ochre.push(new T.Color(0x6d7662).lerp(new T.Color(0xc7c1ab),rand()).multiplyScalar(.49+.4*rand()))
+ }
+ const ribs=new T.InstancedMesh(maps.specimens.notch,wet,shoulder.length)
+ shoulder.forEach((m,i)=>{ribs.setMatrixAt(i,m);ribs.setColorAt(i,ochre[i])})
+ ribs.name='Tidal ridge 022'
+ ribs.receiveShadow=ribs.castShadow=true;root.add(ribs)
  const chip=new T.IcosahedronGeometry(1,1),p=chip.getAttribute('position')
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),scale=.96+.12*Math.sin(x*13+z*2+y*4)
@@ -358,7 +376,11 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
 export async function beachScrub(source:T.BufferGeometry){
  const atlas=await new T.TextureLoader().loadAsync(grassUrl)
  atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4
- const plant=new T.PlaneGeometry(1,1);plant.translate(0,.5,0)
+ const plant=new T.PlaneGeometry(1,1,2,1);plant.translate(0,.5,0)
+ // Two folded wings per root maintain their orientation as the eye walks
+ // around each stand. The old camera-facing plane rotated with the viewer.
+ const points=plant.getAttribute('position')
+ for(let j=0;j<points.count;j++)points.setZ(j,.41*Math.abs(points.getX(j))-.09*points.getY(j))
  const material=new T.MeshBasicMaterial({map:atlas,alphaTest:.35,side:T.DoubleSide,color:0xc3c3a8})
  const pos=source.getAttribute('position'),sites=new Map<string,T.Vector3>()
  const angle=T.MathUtils.degToRad(38),cs=Math.cos(angle),sn=Math.sin(angle)
@@ -372,19 +394,24 @@ export async function beachScrub(source:T.BufferGeometry){
   if(floor<.73||Math.abs(y-floor)>.72)continue
   sites.set(Math.floor(x/1.35)+','+Math.floor(z/1.35),new T.Vector3(x,floor-.064,z))
  }
- const mesh=new T.InstancedMesh(plant,material,sites.size)
+ const mesh=new T.InstancedMesh(plant,material,sites.size*2)
  let i=0
  sites.forEach(p=>{
   const h=.38+.27*Math.abs(Math.sin(p.x*52+p.z*13)),s=.70+.36*Math.cos(p.z*17)
-  mesh.setMatrixAt(i++,new T.Matrix4().makeScale(h*(1.2+s),h,1).setPosition(p))
+  const turn=1.63*p.x+2.95*p.z
+  for(let j=0;j<2;j++){
+   const pose=new T.Matrix4().makeRotationY(turn+j*1.43)
+   pose.scale(new T.Vector3(h*(1.2+s),h*(1-.13*j),h))
+   mesh.setMatrixAt(i,pose.setPosition(p))
+   const tone=.68+.16*Math.cos(turn+.61*j)
+   mesh.setColorAt(i++,new T.Color(tone,tone*1.11,tone*.83))
+  }
  })
  material.onBeforeCompile=s=>{
   s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
    vMapUv=(uv+vec2(mod(float(gl_InstanceID),2.),0.))*.5;`)
-  s.vertexShader=s.vertexShader.replace('#include <project_vertex>',`vec3 root=instanceMatrix[3].xyz;
-   vec3 eye=normalize(vec3(cameraPosition.x-root.x,0.,cameraPosition.z-root.z));
-   vec3 point=root+vec3(eye.z,0.,-eye.x)*position.x*instanceMatrix[0].x+vec3(0.,position.y*instanceMatrix[1].y,0.);
-   vec4 mvPosition=viewMatrix*vec4(point,1.);gl_Position=projectionMatrix*mvPosition;`)
+  s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   diffuseColor.rgb*=.49+1.26*vMapUv.y;`)
  }
  return mesh
 }

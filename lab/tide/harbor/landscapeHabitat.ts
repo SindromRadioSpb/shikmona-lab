@@ -108,20 +108,20 @@ export function habitat(x:number,z:number,{px,pz,setback:d}:Margin){
  return {brush,path,shell,margin:margin*coastal,wash,oldBed,channels}
 }
 
-function tussocks(random:()=>number){
+function tussocks(random:()=>number,compact:boolean){
  const p:number[]=[],rgb:number[]=[],index:number[]=[]
  const v=(x:number,y:number,z:number,r:number,g:number,b:number)=>{
   p.push(x,y,z);rgb.push(r,g,b);return p.length/3-1
  }
  // A fan grows from a common, shadowed crown. The oldest leaves curl
  // downwards. Several of the taller stems carry a loose seed panicle.
- for(let i=0;i<42;i++){
+ for(let i=0;i<(compact?25:42);i++){
   const a=i*2.39996+random()*.53,c=Math.cos(a),s=Math.sin(a)
-  const r=.29*Math.sqrt(random()),high=i<5
+  const r=.29*Math.sqrt(random()),high=i<(compact?3:5)
   const age=high?0:random()
   const h=(high?.98:.33+.63*random())*(1-.34*age)
   const reach=(high?.12:.13+.58*age)*(.75+.48*random())
-  const w=high?.0035:.003+.009*random(),light=.48+random()*.73
+  const w=(high?.0035:.003+.009*random())*(compact?1.31:1),light=.48+random()*.73
   const tone=age*.45+random()*.50
   const curl=-.03+.11*random()
   let tx=0,ty=0,tz=0
@@ -160,7 +160,7 @@ function tussocks(random:()=>number){
 
 // Wind-bent woody salt bushes. Stems and leaf tips share a local skeleton
 // so that the crown holds together in side views as the walker passes it.
-function saltBush(random:()=>number){
+function saltBush(random:()=>number,compact:boolean){
  const g=new T.BufferGeometry(),p:number[]=[],rgb:number[]=[],index:number[]=[]
  const uv:number[]=[]
  const v=(a:T.Vector3,c:T.Color,l:number,u=856,w=499)=>{
@@ -175,7 +175,7 @@ function saltBush(random:()=>number){
   v(b.clone().sub(n),wood,.8);v(b.clone().add(n),wood,1.19)
   index.push(k,k+1,k+2,k+2,k+1,k+3)
  }
- for(let i=0;i<14;i++){
+ for(let i=0;i<(compact?9:14);i++){
   const a=2.39996*i+.5*random(),h=.39+.58*random()
   const axis=new T.Vector3(Math.cos(a),0,Math.sin(a))
   const root=axis.clone().multiplyScalar(.08*random());root.y=-.12
@@ -359,6 +359,8 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
  wild.name='Dry seed heads'
  group.add(wild)
  group.add(thicket.mesh(atlas,4,'Wind-pruned bushes'),herbs.mesh(atlas,2,'Berm grass and sage'))
+ const compact=matchMedia('(pointer: coarse)').matches||innerWidth<650
+ const bladeRange=compact?15:23
  const blade=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})
  // Grass blades are narrower than a pixel beyond the immediate swale.
  // Cull 16 m tiles and shrink each tuft before its tile leaves the near ring.
@@ -373,8 +375,8 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
  return tiles.values()
  }
  blade.onBeforeCompile=s=>{
-  s.uniforms.seaGust=gust
-  s.vertexShader='uniform float seaGust;\n'+s.vertexShader
+  s.uniforms.seaGust=gust;s.uniforms.bladeRange={value:bladeRange}
+  s.vertexShader='uniform float seaGust,bladeRange;\n'+s.vertexShader
   // Sample pigment inside the covered part of subpixel stems. Centre
   // interpolation otherwise produces very dark specks on MSAA edges.
   s.vertexShader=s.vertexShader.replace('#include <color_pars_vertex>',T.ShaderChunk.color_pars_vertex.replaceAll('varying vec','centroid varying vec'))
@@ -390,11 +392,11 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
    float bend=max(0.,transformed.y)*max(0.,transformed.y)*gustWave*.041;
    transformed.xz+=bend*(vec3(-1.,0.,-.13)*mat3(modelMatrix*instanceMatrix)).xz;
    transformed.y*=.83+.30*curl;
-   transformed*=1.-smoothstep(12.,23.,distant);`)
+   transformed*=1.-smoothstep(.52*bladeRange,bladeRange,distant);`)
  }
  const twig=new T.MeshBasicMaterial({map:leaf.map,alphaMap:leaf.alphaMap,alphaTest:.29,alphaToCoverage:true,side:T.DoubleSide,vertexColors:true})
  twig.onBeforeCompile=blade.onBeforeCompile
- const grass=tussocks(rand),sage=saltBush(rand)
+ const grass=tussocks(rand,compact),sage=saltBush(rand,compact)
  for(const [plants,geometry,name] of [[salts,sage,'Salt shrub shoots'],[straw,grass,'Dry grass']] as const)
  for(const rows of tilesOf(plants)){
   const centre=new T.Vector3().setFromMatrixPosition(rows[0].matrix)
@@ -406,7 +408,7 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
    tile.setMatrixAt(i,o.matrix.setPosition(pos));tile.setColorAt(i,o.color)
   })
   tile.name=name
-  lod.addLevel(tile,0);lod.addLevel(new T.Group(),36)
+  lod.addLevel(tile,0);lod.addLevel(new T.Group(),bladeRange+13)
   group.add(lod)
  }
  // The wind uniforms outlive the staging matrices. InstancedMesh owns

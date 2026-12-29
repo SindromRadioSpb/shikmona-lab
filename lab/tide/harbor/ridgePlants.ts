@@ -38,8 +38,10 @@ export class RidgePlants{
   g.setIndex(index)
   const m=new T.MeshBasicMaterial({map,side:T.DoubleSide,vertexColors:true,alphaTest:.29})
   m.name=name
+  const cardRange=matchMedia('(pointer: coarse)').matches||innerWidth<650?14:21
   m.onBeforeCompile=s=>{
-   s.vertexShader='attribute float leafCell;varying vec3 plantHue;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+   s.uniforms.cardRange={value:cardRange}
+   s.vertexShader='attribute float leafCell;uniform float cardRange;varying vec3 plantHue;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
     vec2 sampleCell=vec2(mod(leafCell,4.),3.-floor(leafCell*.25));
     vMapUv=(sampleCell+uv)*.25;
     plantHue=vec3(leafCell,uv.y,fract(dot(instanceMatrix[3].xz,vec2(.714,-.632))));`)
@@ -47,7 +49,7 @@ export class RidgePlants{
     vec3 rooted=(modelMatrix*instanceMatrix[3]).xyz;
     float localRange=distance(rooted,cameraPosition);
     if(leafCell>=4.){
-     float groundSprig=smoothstep(7.,21.,localRange);
+     float groundSprig=smoothstep(cardRange*.33,cardRange,localRange);
      float foot=leafCell>11.5?0.:.36;
      transformed*=mix(foot,1.,groundSprig);
     }`)
@@ -55,10 +57,12 @@ export class RidgePlants{
     vec3 branchColor=diffuseColor.rgb/max(diffuseColor.a,.43);
     float basal=(.45+.81*plantHue.y)*(.66+.74*plantHue.z);
     float straw=smoothstep(11.5,12.,plantHue.x);
-    vec3 reflectedSoil=mix(vec3(.045,.051,.027),vec3(.255,.194,.111),straw)*basal;
+    vec3 reflectedSoil=mix(vec3(.045,.051,.027),vec3(.213,.172,.084),straw)*basal;
     float yellow=step(4.,plantHue.x);
     vec3 variegated=mix(branchColor*vec3(.94,.96,.98),reflectedSoil,.29+.26*straw);
-    diffuseColor.rgb=variegated+vec3(.012,.015,.011);
+    float fringeLight=.49+.91*smoothstep(.02,.93,plantHue.y);
+    vec3 hueShift=mix(vec3(.67,.87,.54),vec3(1.09,.87,.74),plantHue.z);
+    diffuseColor.rgb=variegated*mix(vec3(1.),hueShift*fringeLight,straw*.78)+vec3(.012,.015,.011);
     // Reduce the visible buried edge of the alpha clusters at eye level.
     float rim=abs(fract(vMapUv.x*4.)-.5);
     float localCluster=1.-smoothstep(12.,52.,1./gl_FragCoord.w);

@@ -91,7 +91,7 @@ export function duneFlowers(floor:Terrain,plants:T.BufferGeometry[],clock:{value
    if(mobile&&j>1)continue
    tile.values.push(...matrix.compose(foot,spin,scale).elements)
    tile.tones.push(tint.r,tint.g,tint.b)
-   root(x,z,(species===1?.32:.45)*w)
+   root(x,z,(species===1?.22:.39)*w)
   }
  }
  for(const {centre,shape,values,tones} of tiles.values()){
@@ -110,10 +110,87 @@ export function duneFlowers(floor:Terrain,plants:T.BufferGeometry[],clock:{value
  shadow.setIndex(indices)
  const shade=new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,side:T.DoubleSide,
   vertexShader:'attribute float weight;varying float ambient;void main(){ambient=weight;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'varying float ambient;void main(){gl_FragColor=vec4(.039,.035,.020,ambient*.87);}'})
+  fragmentShader:'varying float ambient;void main(){gl_FragColor=vec4(.039,.035,.020,ambient*.55);}'})
  const contact=new T.Mesh(shadow,shade)
  contact.name='Root contact';group.add(contact)
  roots.length=shading.length=indices.length=0
  tiles.clear()
  return group
+}
+
+/** Small calcified colonies picked out against the channel's darker
+ * wet line. Planted directly on the closed Blender mesh, above the
+ * projected water mask. Individual organisms are an interpretation. */
+export function encrustation(channel:T.BufferGeometry){
+ const shape=new T.BufferGeometry(),xyz:number[]=[],pigment:number[]=[],tri:number[]=[]
+ const count=7
+ for(let j=0;j<=3;j++)for(let i=0;i<count;i++){
+  const angle=(i+.09*j)*Math.PI*2/count
+  const r=[1,.67,.37,.19][j]*(1+.125*Math.sin(i*12.35+j*.72))
+  const value=[.19,.72,1.15,.037][j]*(.9+.22*Math.cos(i*1.8))
+  xyz.push(Math.cos(angle)*r,[-.31,.5,.72,.24][j]+.13*Math.sin(i*4.16),Math.sin(angle)*r)
+  pigment.push(value,value*.86,value*.67)
+  if(j){
+   const k=j*count+i,l=j*count+(i+1)%count
+   tri.push(k-count,k,l,l,l-count,k-count)
+  }
+ }
+ shape.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+ shape.setAttribute('color',new T.Float32BufferAttribute(pigment,3))
+ shape.setIndex(tri);shape.computeVertexNormals()
+ const skin=new T.MeshStandardMaterial({vertexColors:true,roughness:.84,envMapIntensity:.48})
+ skin.onBeforeCompile=s=>{
+  s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    vec3 anchor=(modelMatrix*instanceMatrix[3]).xyz;
+    transformed*=1.-smoothstep(5.,10.,distance(cameraPosition,anchor));`)
+ }
+ let seed=220143
+ const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
+ const points=channel.getAttribute('position'),index=channel.getIndex()!
+ const rows:number[]=[],tints:number[]=[]
+ const p=new T.Vector3(),n=new T.Vector3(),centre=new T.Vector3(38.65,0,-66.5)
+ const q=new T.Quaternion(),up=new T.Vector3(0,1,0),scale=new T.Vector3(),matrix=new T.Matrix4()
+ const tint=new T.Color(),lichen=new T.Color(0x877458),salt=new T.Color(0xf3e3be)
+ const compact=matchMedia('(pointer: coarse)').matches||innerWidth<650
+ // Stratify by triangle area, not by mesh ring, to avoid visible rows.
+ const a=new T.Vector3(),b=new T.Vector3()
+ for(let i=0;i<index.count;i+=3){
+  p.fromBufferAttribute(points,index.getX(i))
+  a.fromBufferAttribute(points,index.getX(i+1)).sub(p)
+  b.fromBufferAttribute(points,index.getX(i+2)).sub(p)
+  n.crossVectors(a,b)
+  if(n.lengthSq()<1e-10||rand()>n.length()*264)continue
+  const along=Math.sqrt(rand()),across=rand()
+  p.addScaledVector(a,along*(1-across)).addScaledVector(b,along*across)
+  if(p.y<.075||p.y>.83)continue
+  const mottled=Math.sin(p.x*14.7+p.y*8.14)+Math.cos(17*p.z-p.y*12.4)
+  const tide=1-T.MathUtils.smoothstep(p.y,.27,.75)
+  if(rand()>.20+.23*mottled+.41*tide)continue
+  n.normalize()
+  if(n.y<-.32)continue
+  q.setFromUnitVectors(up,n)
+  const size=.0037+.0105*rand()**1.7
+  const cluster=1+Math.floor((compact?2:5)*rand())
+  p.sub(centre)
+  for(let j=0;j<cluster;j++){
+   const theta=2.4*j+rand(),r=j?size*(.83+.28*j):0
+   const u=size*(j?.41+.54*rand():1)
+   const at=new T.Vector3(Math.cos(theta)*r,-.12*u,Math.sin(theta)*r).applyQuaternion(q).add(p)
+   scale.set(u,u*(.62+rand()),u*(.8+.34*rand()))
+   rows.push(...matrix.compose(at,q,scale).elements)
+   tint.copy(lichen).lerp(salt,rand()**1.6).multiplyScalar(.31+.46*rand())
+   tints.push(tint.r,tint.g,tint.b)
+  }
+ }
+ const mesh=new T.InstancedMesh(shape,skin,rows.length/16)
+ mesh.name='Intertidal calcite'
+ mesh.instanceMatrix.array.set(rows)
+ mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(tints),3)
+ rows.length=tints.length=0
+ mesh.layers.set(3)
+ const lod=new T.LOD()
+ lod.position.copy(centre)
+ lod.addLevel(mesh,0)
+ lod.addLevel(new T.Group(),14)
+ return lod
 }
