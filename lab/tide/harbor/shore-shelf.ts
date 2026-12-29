@@ -264,29 +264,16 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
  }
  // Use the porous rock scan instead of beach grains for the larger stones.
  // The lip is salt-bleached but its submerged foot stays dark.
- const fragment=new T.IcosahedronGeometry(1,2)
+ const fragment=maps.specimens.flake
  const points=fragment.getAttribute('position')
- for(let i=0;i<points.count;i++){
-  const x=points.getX(i),y=points.getY(i),z=points.getZ(i)
-  const edge=1+.13*Math.sin(13*x+4*z)*Math.cos(9*y-3*z)
-  points.setXYZ(i,x*edge,Math.min(y*edge,.78+.22*x)+.16*Math.sin(z*17+x*4),z*edge)
- }
- // Blend the fracture normals with the weathered envelope.
- const envelope=fragment.getAttribute('normal').clone()
- fragment.computeVertexNormals()
- const facets=fragment.getAttribute('normal'),n=new T.Vector3(),round=new T.Vector3()
- for(let i=0;i<facets.count;i++){
-  n.fromBufferAttribute(facets,i).lerp(round.fromBufferAttribute(envelope,i),.42).normalize()
-  facets.setXYZ(i,n.x,n.y,n.z)
- }
  // Register the same geometry for foam runoff and shade.
  const at=new T.Vector3()
- for(const matrix of ledge)for(let i=0;i<points.count;i+=3){
+ for(const matrix of ledge)for(let i=0;i<points.count;i++){
   at.fromBufferAttribute(points,i).applyMatrix4(matrix)
   registerLedge(maps.apron,at.x,at.y,at.z)
  }
  maps.apron.needsUpdate=true
- const wet=new T.MeshStandardMaterial({map:maps.capping,normalMap:normal,roughness:.62})
+ const wet=new T.MeshStandardMaterial({map:maps.capping,normalMap:normal,roughness:.62,vertexColors:true})
  wet.normalScale.setScalar(.88)
  wet.onBeforeCompile=s=>{
   s.uniforms.ledgeTime=maps.shoreTime

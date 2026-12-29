@@ -1,10 +1,11 @@
 import * as T from 'three'
 import shoreline from './landscapeShoreline.json'
+import type {Specimens} from './littoral'
 import type {Terrain} from './landscapeHabitat'
 
 /** Loose storm deposits on the actual terrain triangles. The low strand is
  * kept visually separate from the gravel along the path above. */
-export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[]){
+export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[],models:Specimens,pores:T.Texture){
  const group=new T.Group()
  group.name='Foreshore storm deposits'
  const cs=Math.cos(38*Math.PI/180),sn=Math.sin(38*Math.PI/180)
@@ -103,6 +104,18 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
   const z=-37-rand()*64,x=edge(z)-8.2-rand()*9.4
   for(let k=0;k<20;k++)chip(x+(rand()-.5)*.82,z+(rand()-.5)*3.9,.024+.135*rand()**2,rand()<.71,1.41)
  }
+ // Eroded strata near the foreshore, partly buried as in 140 and 162.
+ // Large pieces are limited to the submerged fringe. The walking apron
+ // receives only low fragments.
+ for(let i=0;i<38;i++){
+  const z=-35-rand()*67
+  const x=edge(z)-.15+rand()*.62
+  if(Math.sin(.51*z+.42*Math.sin(z))<-.27)continue
+  for(let j=0;j<7;j++){
+   const r=.12+rand()**1.3*.52
+   block(x+rand()*.76-.38,z+rand()*2.3-1.1,r)
+  }
+ }
  // Dense pockets on the convex part of the southern bay. Two rows
  // follow the winter and the older drying ledges, with gaps between them.
  for(let i=0;i<74;i++){
@@ -128,21 +141,7 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
  const shells=new T.Mesh(debris,new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.82,vertexColors:true}))
  shells.name='Broken shell and dry wrack';shells.receiveShadow=true
  group.add(shells)
- const outcrop=new T.IcosahedronGeometry(1,2)
- const pos=outcrop.getAttribute('position'),envelope=outcrop.getAttribute('normal').clone()
- for(let i=0;i<pos.count;i++){
-  const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
-  const grain=.093*Math.sin(6.8*x+4.2*z)*Math.cos(9.2*y+3.9*x)+.062*Math.sin(18*x-z*6)
-  const cap=Math.min(.64+.17*x-.13*z,y*.96+.14*x*x-.11*z*x)
-  pos.setXYZ(i,x*(1+grain)+.09*z,cap+grain+.063*Math.cos(16*x-z*4),z*(1+grain)-.13*y*x)
- }
- outcrop.computeVertexNormals()
- const n=outcrop.getAttribute('normal'),other=new T.Vector3()
- for(let i=0;i<n.count;i++){
-  at.fromBufferAttribute(n,i).lerp(other.fromBufferAttribute(envelope,i),.37).normalize()
-  n.setXYZ(i,at.x,at.y,at.z)
- }
- const rock=new T.MeshStandardMaterial({map:capping,roughness:.81})
+ const rock=new T.MeshStandardMaterial({map:capping,vertexColors:true,roughness:.81,normalMap:pores})
  rock.onBeforeCompile=s=>{
   s.vertexShader='varying vec3 tideRock;varying float crownLight;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    tideRock=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
@@ -154,17 +153,38 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
     vec3 pigment=weights.y*tint+weights.x*texture2D(map,tideRock.zy*1.49).rgb+
      weights.z*texture2D(map,tideRock.xy*1.49).rgb;
     pigment*=clamp(.48+3.33*texture2D(map,tideRock.xz*3.21+tideRock.y*.78).g,.64,1.42);
-    float algae=1.-smoothstep(.056,.38,tideRock.y+.093*tint.g);
-    diffuseColor.rgb*=mix(pigment,vec3(pigment.g),.39)*vec3(1.76,1.91,2.13);
+    float darkEdge=.118+.11*tint.g+.035*sin(tideRock.x*3.7+tideRock.z*4.6);
+    float algae=1.-smoothstep(darkEdge-.04,darkEdge+.13,tideRock.y);
+    vec2 veins=vec2(tideRock.x+.64*tideRock.z,tideRock.y+.12*tideRock.x-.38*tideRock.z);
+    float pits=texture2D(map,veins*5.36).g;
+    float plane=tideRock.y+.14*tideRock.x-.07*tideRock.z+.012*pits;
+    float cleft=abs(fract(plane*12.+.28*tint.g)-.5);
+    float fissure=(1.-smoothstep(.011,.091,cleft))*(1.-smoothstep(.009,.035,fwidth(plane)));
+    pigment*=clamp(.43+4.2*pits,.55,1.47)*(1.-.31*fissure);
+
+    diffuseColor.rgb*=mix(pigment,vec3(pigment.g),.39)*vec3(2.02,2.19,2.54);
     diffuseColor.rgb*=mix(.36,1.23,crownLight)*mix(vec3(1.),vec3(.54,.61,.51),algae);`)
     .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-     roughnessFactor=mix(.88,.41,algae);`)
+     roughnessFactor=mix(.89,.35,algae)-.14*pits;`)
+  .replace('#include <normal_fragment_maps>',`
+   vec3 bubble=texture2D(normalMap,veins*2.74).xyz*2.-1.;
+   mat3 faceFrame=getTangentFrame(-vViewPosition,normal,veins);
+   normal=normalize(faceFrame*vec3(bubble.xy*.73,1.));`)
  }
- const blocks=new T.InstancedMesh(outcrop,rock,capMatrices.length)
- capMatrices.forEach((m,i)=>{blocks.setMatrixAt(i,m);blocks.setColorAt(i,capTints[i])})
- blocks.name='Shoreline limestone fragments'
- blocks.receiveShadow=blocks.castShadow=true
- group.add(blocks)
+ // Contact uses the same matrices as the render. Keep larger stones
+ // rounded and irregular at eye level, reduce triangle count on small chips.
+ const small=matchMedia('(pointer: coarse)').matches||innerWidth<650
+ const bins=[models.flake,models.notch,models.bed]
+ const selections=bins.map(()=>[] as number[])
+ capMatrices.forEach((m,i)=>selections[m.getMaxScaleOnAxis()<(small?.32:.19)?0:1+i%2].push(i))
+ bins.forEach((geometry,j)=>{
+  const ids=selections[j]
+  const blocks=new T.InstancedMesh(geometry,rock,ids.length)
+  ids.forEach((i,k)=>{blocks.setMatrixAt(k,capMatrices[i]);blocks.setColorAt(k,capTints[i])})
+  blocks.name='Shoreline limestone fragments'
+  blocks.receiveShadow=blocks.castShadow=true
+  group.add(blocks)
+ })
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(bases,3))
  g.setAttribute('weight',new T.Float32BufferAttribute(alpha,1))

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {beachScans,installBeachMaterial} from './beachSurface'
 import {imprintStrand} from './beachSwash'
 import {shellBank} from './beachClasts'
+import {loadSpecimens,duneFlowers} from './littoral'
 import {stormDeposits} from './beachWrack'
 import {groundHeight} from './landscape'
 import shoreTrace from './landscapeShoreline.json'
@@ -16,9 +17,9 @@ import rockFaceUrl from './shore-selection-rock-face.png'
 export const boulderRegion={x:25,z:-79,width:30,depth:29}
 
 export async function selectedCoastMaps(loader:T.TextureLoader){
- const [scans,selected]=await Promise.all([
+ const [scans,selected,specimens]=await Promise.all([
   beachScans(loader),
-  Promise.all([stoneUrl,poresUrl,shingleUrl,bedUrl,rippleUrl,bankUrl,rockFaceUrl].map(url=>loader.loadAsync(url)))
+  Promise.all([stoneUrl,poresUrl,shingleUrl,bedUrl,rippleUrl,bankUrl,rockFaceUrl].map(url=>loader.loadAsync(url))),loadSpecimens()
  ])
  const [rockSurface,rockNormal,beachGrains,gravelBed,fieldRipple,rockBank,face022]=selected
  face022.flipY=false;face022.anisotropy=8
@@ -27,7 +28,7 @@ export async function selectedCoastMaps(loader:T.TextureLoader){
   tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8
  }
  rockBank.flipY=false
- return {rockSurface,rockNormal,beachGrains,gravelBed,fieldRipple,rockBank,face022,...scans}
+ return {specimens,rockSurface,rockNormal,beachGrains,gravelBed,fieldRipple,rockBank,face022,...scans}
 }
 
 type CoastMaps=Awaited<ReturnType<typeof selectedCoastMaps>>
@@ -39,7 +40,7 @@ export function installStrandSurface(terrain:T.Group,maps:CoastMaps&{apron:T.Dat
   imprintStrand(node.geometry,maps.terrainDepth)
   installBeachMaterial(node.material as T.MeshStandardMaterial,maps,time)
  })
- terrain.add(strandFragments(maps),shellBank(groundHeight,maps.capping))
+ terrain.add(duneFlowers(groundHeight,maps.specimens.herbs,time),strandFragments(maps),shellBank(groundHeight,maps.capping))
 }
 
 function strandFragments(maps:CoastMaps&{capping:T.Texture}){
@@ -110,5 +111,5 @@ function strandFragments(maps:CoastMaps&{capping:T.Texture}){
  }
  const bed=new T.InstancedMesh(geom,mat,positions.length)
  positions.forEach((m,i)=>{bed.setMatrixAt(i,m);bed.setColorAt(i,shades[i])})
- bed.receiveShadow=true;root.add(bed,stormDeposits(groundHeight,maps.capping,positions));return root
+ bed.receiveShadow=true;root.add(bed,stormDeposits(groundHeight,maps.capping,positions,maps.specimens,maps.rockNormal));return root
 }
