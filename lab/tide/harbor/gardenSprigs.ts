@@ -167,3 +167,50 @@ export function tussock(seed:number){
  }
  return g.geometry()
 }
+
+/** A salt-pruned convex crown of densely overlapping, small, thick leaves.
+ * The tip of each short lateral is bound to the stem below it. */
+export function windbreak(seed:number,compact:boolean){
+ const rand=gardenRandom(seed),g=new Plant()
+ const stems=compact?12:16,turn=rand()*tau
+ for(let j=0;j<stems;j++){
+  const phi=turn+2.399963*j
+  const out=V(Math.cos(phi),0,Math.sin(phi)),side=V(-out.z,0,out.x)
+  const reach=.46*Math.sqrt((j+.7)/stems)
+  const high=.96-.36*(j/stems)**1.83+.127*(rand()-.5)
+  const axis=(t:number)=>out.clone().multiplyScalar(reach*(.14+1.38*t-.52*t*t))
+    .addScaledVector(up,t*high-.033).addScaledVector(side,.061*Math.sin(5.3*t+phi))
+  for(let k=0;k<5;k++){
+   const t=(k+1)/5,basis=axis(t)
+   g.twig(axis(k/5),basis,.012-.008*t,.01-.007*t,.056+.105*t)
+   const slash=(k%2?1:-1)*(.77+.51*rand())
+   const dir=out.clone().applyAxisAngle(up,slash)
+   const spur=dir.clone().multiplyScalar(.118+.093*rand()).addScaledVector(up,.097+.048*rand())
+   const tip=basis.clone().add(spur)
+   g.twig(basis,tip,.0047,.0018,.117)
+   const young=rand(),color=new T.Color(0x47522b).lerp(new T.Color(0x78804c),young)
+   for(let i=0;i<11;i++){
+    const u=(i+.6)/11
+    const p=basis.clone().lerp(tip,u)
+    const blade=dir.clone().applyAxisAngle(up,i*2.399963+.23*rand())
+    const wing=V().crossVectors(up,blade).normalize()
+    wing.y=.32*(rand()-.5)
+    const length=(.064+.058*rand())*(1.13-.39*u)
+    const width=length*(.28+.14*rand())
+    const q=p.clone().addScaledVector(blade,length).addScaledVector(up,length*(.17+.67*rand()))
+    const middle=p.clone().lerp(q,.57).addScaledVector(up,length*.16)
+    const tone=rand()<.086?new T.Color(0x967341):color
+    const lit=(.13+.93*t**1.7)*(.49+rand()*.66)*(.58+.56*u)
+    const n=g.push(p,tone,.45*lit)
+    g.push(middle.clone().addScaledVector(wing,width),tone,.75*lit)
+    g.push(middle.clone().addScaledVector(up,.44*width),tone,1.24*lit)
+    g.push(middle.clone().addScaledVector(wing,-width),tone,.88*lit)
+    g.push(q,tone,1.29*lit)
+    g.quad(n,n+1,n+4,n+2)
+    g.quad(n,n+2,n+4,n+3)
+    g.silhouette.push(n,n+1,n+3,n+1,n+4,n+3)
+   }
+  }
+ }
+ return g.geometry()
+}

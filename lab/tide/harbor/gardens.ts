@@ -10,7 +10,7 @@ import leafMap from './garden-leaf.jpg'
 import loamUrl from './paving-loam.jpg'
 import normalUrl from './garden-leaf-normal.jpg'
 import leafCut from './garden-leaf-cut.png'
-import {agave,gardenRandom,shrub,tussock} from './gardenSprigs'
+import {agave,gardenRandom,shrub,tussock,windbreak} from './gardenSprigs'
 
 const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 const tau=Math.PI*2
@@ -85,10 +85,22 @@ export async function beds(wind:{value:number}){
  function layer(parts:T.BufferGeometry[],name:string):Layer{
   return {parts,material:new T.MeshStandardMaterial({name,vertexColors:true,roughness:.81,side:T.DoubleSide,envMapIntensity:.62})}
  }
+ const compact=matchMedia('(pointer: coarse)').matches||innerWidth<650
+ const salt=layer([507,861,617].map(n=>windbreak(n,compact)),'Salt hedge')
+ salt.material.onBeforeCompile=s=>{
+  s.uniforms.saltWind=wind
+  s.vertexShader='uniform float saltWind;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   float wave=sin(instanceMatrix[3].x*1.15+position.z+saltWind*1.44);
+   transformed.z+=.014*wave*position.y*position.y;
+   transformed.x+=.009*sin(wave+1.7*saltWind)*position.y;`)
+  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+   outgoingLight+=diffuseColor.rgb*vec3(.18,.19,.12);
+   #include <opaque_fragment>`)
+ }
  const layers:Layer[]=[
   {parts:[345,391,659,720,895].map(shrub),material:hedge},
   spray,shoot,layer([151,163,201].map(agave),'Coastal rosettes'),
-  layer([61,62,63].map(tussock),'Coastal grass')
+  layer([61,62,63].map(tussock),'Coastal grass'),salt
  ]
  for(const {parts} of layers)for(const part of parts)part.computeBoundingBox()
  const shades:T.Matrix4[]=[]
@@ -104,9 +116,9 @@ export async function beds(wind:{value:number}){
   shape.multiply(new T.Matrix4().makeRotationFromQuaternion(q))
   shape.setPosition(x,y-Math.min(.021,h*.047),z)
   transforms[index][k].push(shape)
-  if(index===0||index===3){
+  if(index===0||index===3||index===5){
    const rx=Math.min(.72,w*.43),rz=Math.min(depth*.42,z< -10&&z> -11?.32:.67)
-   if(x> -58&&z>=-17.06)shades.push(new T.Matrix4().makeScale(rx,1,rz).setPosition(x,y+.009,z))
+   if(x> -58&&z>=-17.06&&(index!==5||y<1.8))shades.push(new T.Matrix4().makeScale(rx,1,rz).setPosition(x,y+.009,z))
   }
  }
  function fray(x:number,y:number,z:number,spread:number,count:number){
@@ -217,6 +229,28 @@ export async function beds(wind:{value:number}){
   if(i%2===1)place(1,x+.29,1.629,z-.106,h+.21,2.29,1.75)
  }
  for(let i=0;i<18;i++)fray(-61.85+i*.487,1.65,2.83+.11*rand(),.33,4)
+ // The rounded overhanging mass in 106 has much finer leaves than
+ // the garden specimen scaled up to the full height of the hedge. Stack
+ // small crowns above the existing wooden scaffold on the bed side.
+ for(let i=0;i<38;i++){
+  const x=-61.05+rand()*8.31
+  const belt=Math.exp(-((x+57.45)**2)/9.03)
+  const left=3.035+.14*(x+61.05)
+  const z=left+rand()*1.05
+  const size=.74+.51*rand()
+  const elevation=1.628+1.14+1.37*belt-.49*Math.abs(z-left-.51)
+  place(5,x,elevation-size*.59,z,size,size*1.46,size*1.28)
+ }
+ for(let i=0;i<29;i++){
+  const x=-52.03+.57*i,z=4.68+.22*rand()
+  const size=.77+rand()*.63
+  place(5,x,1.919+rand()*.44,z,size*1.17,size*1.79,size*1.37)
+ }
+ for(let i=0;i<15;i++){
+  const x=-57.42+.84*i
+  const size=.33+.22*rand()
+  place(5,x,x< -49.4?1.64:1.664,-6.14+.11*rand(),size,.87,.67)
+ }
  // The camera sees leaf tops, shaded undersides and irregular openings
  // independently in both reflection passes. Keep a single draw per cultivar.
  for(const [index,{parts,material}] of layers.entries()){
