@@ -2,6 +2,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import palmsUrl from './littoral-palms.glb?url'
+import {coveredSamples} from './distantCentroid'
 import {gardenRandom} from './gardenSprigs'
 
 const tau=Math.PI*2
@@ -71,8 +72,9 @@ export async function palmStudies(){
   group.name='Palm crowns and petioles'
   const leaf=new T.MeshStandardMaterial({name:'Palm leaves',vertexColors:true,roughness:.63,side:T.DoubleSide,envMapIntensity:.66})
   leaf.onBeforeCompile=s=>{
+   coveredSamples(s)
    s.uniforms.palmWind=wind
-   s.vertexShader='uniform float palmWind; varying float underside;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   s.vertexShader='uniform float palmWind; centroid varying float underside;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     vec3 origin=instanceMatrix[3].xyz;
     float blade=clamp(length(position)*.44,0.,1.);
     float exposure=clamp(1.6*instanceMatrix[0].y,.0,1.);
@@ -84,7 +86,7 @@ export async function palmStudies(){
     transformed.z+=hinge*((id-.5)*.36+.035*ripple);
     transformed.xz+=hinge*(vec3(-.17-.097*gust,0.,-.074)*mat3(instanceMatrix)).xz;
     underside=.27+.54*blade+.21*exposure;`)
-   s.fragmentShader='varying float underside;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+   s.fragmentShader='centroid varying float underside;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
     float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
     float backLight=(.16+.24*grazing)*underside;
     outgoingLight+=diffuseColor.rgb*vec3(.86,1.,.72)*backLight;
@@ -93,6 +95,7 @@ export async function palmStudies(){
   const rind=new T.MeshStandardMaterial({name:'Palm scales',map:fibre,bumpMap:fibre,bumpScale:.014,
    vertexColors:true,side:T.DoubleSide,roughness:.86,color:0xfaeee1})
   rind.onBeforeCompile=s=>{
+   coveredSamples(s)
    s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
     vec3 heelWorld=(instanceMatrix*vec4(position,1.)).xyz;
     vMapUv=vec2(position.z*2.6+.73*heelWorld.z,position.y*1.43+.77*heelWorld.y+.48*position.x);
