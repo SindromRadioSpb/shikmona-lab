@@ -59,7 +59,7 @@ button[aria-pressed=true],button:hover{background:#bde3d4;color:#0b2527}main{dis
 figure{margin:0}figure a{text-decoration:none;color:inherit;display:block}figure img{width:100%;aspect-ratio:2;object-fit:cover;background:#13282f;border-radius:6px}
 figure[data-section="Телефон"] img{aspect-ratio:1.35;object-fit:contain}figcaption{font-weight:600}dialog{padding:0;border:0;width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;color:white;background:#071419}
 dialog[open]{display:grid;grid-template-rows:auto 1fr auto;gap:8px;padding:12px}dialog header,dialog footer{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
-dialog header strong{margin-inline-end:auto}#frame{position:relative;min-height:0;overflow:hidden}
+dialog header strong{margin-inline-end:auto}#frame{position:relative;min-height:0;overflow:hidden;touch-action:none;cursor:ew-resize;user-select:none}#frame:has(#now[hidden]){cursor:auto}
 #frame img{width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
 #frame i{position:absolute;background:white;width:2px;height:100%;left:50%;pointer-events:none;box-shadow:0 0 8px black}
 #slide{width:min(55vw,700px);accent-color:#90d7c5;min-height:36px}
@@ -82,7 +82,27 @@ function select(b){
  document.querySelectorAll('nav button').forEach(o=>o.setAttribute('aria-pressed',String(o===b)))
  items=[];document.querySelectorAll('figure').forEach((f,i)=>{f.hidden=f.dataset.section!==b.textContent;if(!f.hidden)items.push(i)})
 }
-function update(){q('#now').style.clipPath='inset(0 0 0 '+slide.value+'%)';q('i').style.left=slide.value+'%'}
+const frame=q('#frame'),topImage=q('#now')
+function bounds(){
+ const w=frame.clientWidth,h=frame.clientHeight,aspect=topImage.naturalWidth/(topImage.naturalHeight||1)
+ const width=aspect?Math.min(w,h*aspect):w
+ return {width,left:(w-width)/2,top:aspect?Math.max(0,(h-width/aspect)/2):0}
+}
+function update(){
+ const {width,left,top}=bounds(),x=left+width*slide.value/100
+ topImage.style.clipPath='inset(0 0 0 '+x+'px)'
+ Object.assign(q('i').style,{left:x+'px',top:top+'px',height:'calc(100% - '+(top*2)+'px)'})
+}
+function scrub(e){
+ const {width,left}=bounds()
+ if(!width)return
+ slide.value=(e.clientX-frame.getBoundingClientRect().left-left)*100/width
+ update()
+}
+frame.onpointerdown=e=>{if(e.button===0&&!topImage.hidden){e.preventDefault();frame.setPointerCapture(e.pointerId);scrub(e)}}
+frame.onpointermove=e=>{if(frame.hasPointerCapture(e.pointerId))scrub(e)}
+topImage.onload=update
+new ResizeObserver(update).observe(frame)
 function show(i,real=false){
  current=i;const [group,title,a,b,key]=views[i]
  q('#title').textContent=title+' · '+(items.indexOf(i)+1)+' / '+items.length

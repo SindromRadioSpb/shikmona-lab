@@ -493,5 +493,7 @@ try:
  blob=(out/'geometry.bin').read_bytes()
  if '--bake' in sys.argv:bake()
  if '--bake' not in sys.argv or '--render' in sys.argv:build()
-except Exception:traceback.print_exc(file=log)
+except Exception:
+ traceback.print_exc(file=log)
+ raise
 finally:log.close()

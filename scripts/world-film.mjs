@@ -3,30 +3,33 @@
 import {chromium} from 'playwright'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {mkdirSync,writeFileSync,renameSync} from 'node:fs'
+import {mkdirSync,writeFileSync,renameSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 // --proof plays the full paths but writes only their first and last JPEG.
 // A finished film is installed only after all paths and the encoder succeed.
 const proof=process.argv.includes('--proof')
 const base=process.argv.slice(2).find(x=>!x.startsWith('--'))??'http://127.0.0.1:52494/'
-const dir=proof?'build/archRidge/film':'release/0.9.4/rc4'
+const version=JSON.parse(readFileSync('package.json','utf8')).version
+const dir=proof?'build/walkthrough/'+version:'release/'+version
 mkdirSync(dir,{recursive:true})
-const metadata='comment=Saloon, Estate and Hatchback adapted for Shikmona from Edinburgh Through the Lens (w1379, https://github.com/w1379/Edinburgh-Through-the-Lens, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/).'
+const metadata='comment=Coastal terrain derived in part from Haifa Oceanographic Institute air dec 2021 by Eldar Eldadi (CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/). Saloon, Estate and Hatchback adapted for Shikmona from Edinburgh Through the Lens (w1379, https://github.com/w1379/Edinburgh-Through-the-Lens, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/).'
 // The first mouse displacement is composed before the shot. Subsequent
 // drags ease in and out while forward speed comes from the visitor controller.
-// id, place, seconds, daylight, lead-in seconds, pan start/end, tilt start/end, strafe
+// id, place, seconds, daylight, lead-in seconds, pan start/end, tilt start/end, strafe, observation
 const shots=[
- ['01-strand','strand',6,true,0,0,-23,-139,10],
- ['02-yard','yard',4.5,true,0,-285,-195,-105,-8],
- ['03-lane','lane',5.5,true,0,10,-5,-122,12],
- ['04-garden','facade',5,true,5.6,240,204,-148,-47,true],
- ['05-stairs','facade',6.5,false,3.25,0,0,-106,4],
- ['06-passage','passage',4.5,false,0,33,-313,-92,-19]
+ ['00-facade','facade',4,true,0,62,-62,-18,7,false,true],
+ ['01-boulders','boulders',4,true,0,-39,6,-28,6,false,true],
+ ['01-strand','strand',5,true,0,0,-23,-88,14],
+ ['02-yard','yard',4.5,true,1,-73,34,2,29],
+ ['03-lane','lane',5.5,true,4,10,-32,-78,12],
+ ['04-garden','facade',4,true,5.6,240,204,-148,-24,true],
+ ['05-stairs','facade',5,true,8.8,0,0,-32,1],
+ ['06-passage','passage',5,true,0,33,-313,16,-19]
 ]
 const browser=await chromium.launch({channel:'chrome',args:['--ignore-gpu-blocklist']})
 let movie,done,completed=false
 try{
- const page=await browser.newPage({viewport:{width:1440,height:900}})
+ const page=await browser.newPage({viewport:{width:1600,height:1000}})
  const errors=[]
  page.on('pageerror',e=>errors.push(String(e)))
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,750))})
@@ -54,21 +57,22 @@ try{
   done=once(movie,'exit')
  }
  const roll=steps=>page.evaluate(n=>{for(let j=0;j<n;j++)window.frame()},steps)
- for(const [name,place,seconds,day,lead,x0,x1,y0,y1,side] of shots){
+ for(const [name,place,seconds,day,lead,x0,x1,y0,y1,side,observe] of shots){
   if(proof&&process.argv.includes('--coast-only')&&!/strand|yard|passage/.test(place))continue
-  await page.evaluate(([place,day])=>{
+  await page.evaluate(([place,day,observe])=>{
    const choice=document.querySelector('#visitor-places')
-   choice.value='walk:'+place
+   const mode=observe?'observe':'walk'
+   choice.value=mode+':'+place
    if(!choice.value)throw Error('Missing route '+place)
    choice.dispatchEvent(new Event('change'))
    const button=document.querySelector('#harbor-day')
    if((button.getAttribute('aria-pressed')==='true')!==day)button.click()
    const live=document.querySelector('#harbor-live')
-   if(live.dataset.visitorMode!=='walk'||live.dataset.currentSpot!==place)throw Error('No walking position '+place)
+   if(live.dataset.visitorMode!==mode||live.dataset.currentSpot!==place)throw Error('No walking position '+place)
    live.querySelector('canvas').focus()
-  },[place,day])
+  },[place,day,observe])
   await roll(3)
-  await page.keyboard.down('w')
+  if(!observe)await page.keyboard.down('w')
   if(lead)await roll(Math.round(lead*60))
   // Sweep the planted bed while moving parallel to the stair, then
   // countersteer into the opening toward the sea in the closing shot.
@@ -90,7 +94,7 @@ try{
    },capture)
    start??=data
    end=data
-   if(prev){
+   if(prev&&!observe){
     const dist=Math.hypot(data.position[0]-prev[0],data.position[2]-prev[2])
     still=dist<.006?still+1:0
     longest=Math.max(longest,still)
@@ -113,6 +117,7 @@ try{
   if(side)await page.keyboard.up('d')
   await page.mouse.up()
   console.log(name,start.position,start.heading,'→',end.position,end.heading,'still',longest)
+  if(observe)assert.notEqual(start.heading,end.heading)
   assert(longest<9,'Stalled at '+name)
   if(!proof)assert.deepEqual(errors,[],'WebGL error at '+name+': '+errors.join('\n'))
  }

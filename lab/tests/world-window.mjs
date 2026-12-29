@@ -31,6 +31,18 @@ try{
   await snap('walk')
   await page.selectOption('#visitor-places','observe:aerial');await snap('aerial')
   if(mobile){
+   const lens=live.locator('canvas').first(),session=await page.context().newCDPSession(page)
+   const pose=async()=>live.evaluate(e=>[e.dataset.visitorPosition,e.dataset.visitorHeading])
+   const fixed=await pose(),before=await lens.screenshot()
+   for(const distance of [38,56,80,114]){
+    await session.send('Input.dispatchTouchEvent',{type:distance===38?'touchStart':'touchMove',
+     touchPoints:[{id:4,x:195-distance,y:420},{id:5,x:195+distance,y:420}]})
+   }
+   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+   await page.waitForTimeout(250)
+   assert.deepEqual(await pose(),fixed)
+   assert(!before.equals(await lens.screenshot()),'Pinch did not change the observation lens')
+   await session.detach()
    await page.setViewportSize({width:844,height:390});await snap('wide')
    await page.setViewportSize({width:320,height:680});await snap('narrow')
   }
