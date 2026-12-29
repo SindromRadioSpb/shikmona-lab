@@ -56,6 +56,7 @@ export function impactSpray(reefHeight:(x:number,z:number)=>number,clock:{value:
   clock,day,size:{value:900}},vertexShader:`uniform float clock,day,size;
   ${contactGLSL}
   attribute vec3 launch,drop;varying float opacity;
+  varying vec3 trail;
   void main(){
    vec2 xz=position.xy;
    float phase=incomingPhase(xz,clock);
@@ -68,20 +69,31 @@ export function impactSpray(reefHeight:(x:number,z:number)=>number,clock:{value:
    vec3 at=vec3(xz.x+t*launch.x,h+.025+position.z,xz.y+t*launch.z);
    vec4 mv=viewMatrix*modelMatrix*vec4(at,1.);
    gl_Position=projectionMatrix*mv;
-   float pixels=size*.5*projectionMatrix[1][1]*drop.z/max(.1,-mv.z);
-   gl_PointSize=clamp(pixels,1.,7.);
+   // Project the ballistic velocity over a short exposure. A backlit
+   // airborne drop becomes a soft streak instead of a frozen white dot.
+   float projection=size*.5*projectionMatrix[1][1]/max(.1,-mv.z);
+   vec3 velocity=mat3(modelViewMatrix)*vec3(launch.x,speed-9.81*t,launch.z);
+   vec2 projected=(velocity.xy+mv.xy*velocity.z/max(.1,-mv.z))*vec2(1.,-1.);
+   float lengthPx=length(projected);
+   float pixels=projection*drop.z;
+   float blur=min(5.5,lengthPx*projection/165.);
+   gl_PointSize=clamp(pixels+blur,1.,11.);
+   trail=vec3(lengthPx>.0001?projected/lengthPx:vec2(1.,0.),1.+blur/max(1.35,pixels));
    float visible=smoothstep(0.,.075,age)*(1.-smoothstep(duration*.65,duration,age));
    float burst=smoothstep(-.21,.73,sin(xz.x*.16+xz.y*.057+clock*.39)+.34*cos(clock*.68+xz.y*.12));
-   opacity=visible*mix(burst,.54+.46*burst,pier)*smoothstep(.12,1.05,pixels)*(.36+.49*drop.y)*mix(1.,.82,day);
-  }`,fragmentShader:`varying float opacity;void main(){
-   vec2 q=(gl_PointCoord-.5)*2.;float r=dot(q,q);
+   opacity=visible*mix(burst,.56+.44*burst,pier)*smoothstep(.12,1.05,pixels)*(.41+.49*drop.y)*mix(1.,.86,day);
+   opacity/=sqrt(trail.z);
+  }`,fragmentShader:`varying float opacity;varying vec3 trail;void main(){
+   vec2 q=(gl_PointCoord-.5)*2.;
+   vec2 d=vec2(dot(q,trail.xy),dot(q,vec2(-trail.y,trail.x))*trail.z);
+   float r=dot(d,d);
    if(r>1.||opacity<.004)discard;
-   gl_FragColor=vec4(vec3(.83,.91,.92),opacity*(1.-smoothstep(.26,1.,r)));
+   gl_FragColor=vec4(vec3(.83,.91,.92)*(1.13-.29*d.x),opacity*(1.-smoothstep(.26,1.,r)));
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
   }`})
  const points=new T.Points(geometry,material);points.name='Breaking crests at exposed reef';points.frustumCulled=false
- const pixels=new T.Vector2()
- points.onBeforeRender=renderer=>{renderer.getDrawingBufferSize(pixels);material.uniforms.size.value=pixels.y}
+ const viewport=new T.Vector4()
+ points.onBeforeRender=renderer=>{renderer.getCurrentViewport(viewport);material.uniforms.size.value=viewport.w}
  return points
 }

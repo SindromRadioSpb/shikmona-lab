@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {encrustation} from './littoral'
 import {poolLedges,sillDepth,sillGLSL} from './marineSeaPool'
+import {outerLedges} from './marineSeaOuter'
 import {tileFaces} from './beachMesh'
 import {groundHeight} from './landscape'
 import {apronRelief,registerLedge} from './shore-apron'
@@ -328,7 +329,7 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
  patch(34,-148,110,-129,.27)
  patch(34,-129,67,-114,.27);patch(34,-114,51,-105,.27);patch(51,-114,67,-105,.075);patch(91,-129,110,-105,.27)
  patch(67,-129,91,-105,.075)
- root.add(poolLedges(maps,getHeight))
+ root.add(poolLedges(maps,getHeight),outerLedges(maps))
  patch(34,-105,51,-87,.27);patch(51,-105,88,-87,.075);patch(88,-105,110,-87,.27)
  patch(34,-87,110,-59,.27)
  // Storm-deposited stones collect in fissures and on the lip of the drying bench.
