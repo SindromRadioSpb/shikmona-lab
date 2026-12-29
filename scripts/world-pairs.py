@@ -1,4 +1,4 @@
-"""Offline side-by-side review. Pass the 0.9.7 and 0.9.8 ground and tour directories."""
+"""Offline side-by-side review. Pass the 0.9.8 and 0.9.9 ground and tour directories."""
 from pathlib import Path
 import base64, json, html, sys, re
 from PIL import Image
@@ -6,11 +6,14 @@ from io import BytesIO
 
 root=Path(__file__).resolve().parents[1]
 before,after,oldWalk,newWalk=[Path(arg) for arg in sys.argv[1:]]
-out=root/'release'/'0.9.8'
+out=root/'release'/'0.9.9'
 out.mkdir(parents=True,exist_ok=True)
 sources=root/'lab'/'tide'/'harbor'
 titles=dict(re.findall(r" (\w+):\{eye:.*?title:'([^']+)'",(sources/'viewpoints.ts').read_text('utf8')))
 ground={
+ 'glass':'Тамбур за двойным стеклом','desk':'Рабочий стол','lab':'Окно лаборатории','southgate':'Пальмы над оградой','road':'Изгородь и кроны','lid':'Крона изнутри','bark':'Основания листьев','awning':'Ткань над проездом',
+ 'ledge':'Вдоль стены','rust':'Обнажённая арматура','tie':'Второй скол','raised':'Свет под плитой','toe':'Влажный шов','floor':'Следы прибоя','seal':'Поворот галереи','seaward':'Кромка воды','returning':'Обратный взгляд','pierhead':'Под опорой','foot':'Основание колонны',
+ 'outlet':'К светлому проёму','stepout':'Первые шаги к берегу','apron':'Размытый край','cross':'Назад под корпус','beyond':'К береговой тропе','shingle':'Фасад со стороны песка','gap':'Под навесом','under':'Южный двор','double':'Технический блок','intake':'Защитные жалюзи','pipes':'Подводящие трубы','intake2':'Забор воздуха','releaseDoor':'Нижняя дверь',
  'portal':'У дверей института','stairs':'Входная лестница','eye':'Поручни','palms':'Между клумбами','forecourt':'Подход к институту',
  'cage':'Светильник под корпусом','lamp':'Кабельная линия','pier':'Под перекрытиями','barrier':'Южная ограда','gate':'Калитка','crate':'Снасти у стены','bollard':'Трубопроводы',
  'float':'Спасательный круг','cabinet':'Служебный шкаф','hose':'Водопровод','curb':'Бордюр','asphalt':'Служебный проезд','drain':'Сток','kerb':'У клумбы','concrete':'У борта',
@@ -49,7 +52,7 @@ for name,title in ground.items():
 for name in ['forecourt','kerb','asphalt','palms','tide','coast','shore','grit']:
  add('Дождь',ground[name],before/(name+'-rain.jpg'),after/(name+'-rain.jpg'))
 page="""<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Шикмона · фотосверка 0.9.8</title>
+<title>Шикмона · фотосверка 0.9.9</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:3vw;max-width:1780px;background:#0b1b22;color:#f2f5f0;font:16px/1.5 system-ui}
 h1{font-size:clamp(28px,4vw,62px);letter-spacing:-.04em;line-height:1.05;margin:.3em 0}p{max-width:76ch;color:#b9cdd1}small,a{color:#9fddd1}
@@ -66,14 +69,14 @@ dialog header strong{margin-inline-end:auto}#frame{position:relative;min-height:
 body:has(dialog[open]){overflow:hidden}body:has(dialog[open]) nav{visibility:hidden}
 @media(max-width:640px){button{padding:8px;font-size:14px}dialog header strong{width:100%}#slide{width:46vw}}
 </style>
-<small>ХАЙФА　 /　 0.9.7 → 0.9.8</small><h1>Шикмона с берега и с моря</h1>
+<small>ХАЙФА　 /　 0.9.8 → 0.9.9</small><h1>От лаборатории к воде</h1>
 <p>Откройте кадр и сдвиньте разделитель. Слева предыдущая версия, справа новая. Стрелки клавиатуры листают виды, когда фокус за пределами ползунка. У обзорных видов есть снимки места.</p>
 <nav>""" + ''.join('<button aria-pressed="'+('true' if i==0 else 'false')+'">'+t+'</button>' for i,t in enumerate(['Обзор','Прогулка','Вблизи','Дождь','Телефон'])) + """</nav>
 <main>""" + ''.join(cards)+"""</main>
-<p>Кадры Chrome сняты с одинаковых X и Z, высота глаз следует опорной поверхности. Телефон представлен эмуляцией 390 × 844. Ракурсы реальных фотографий приблизительны. Отделка, оборудование, растения и прибой реконструированы художественно.</p>
+<p>Кадры Chrome сняты с одинаковых X и Z. Высота глаз следует рельефу. Восемь камер у южной стены зафиксированы на новой высоте, в предыдущей версии этот участок был частично под водой. Телефон представлен эмуляцией 390 × 844. Ракурсы реальных фотографий приблизительны. Отделка, оборудование, растения и прибой реконструированы художественно.</p>
 <p>Фото из подборки проекта. Риф — Ор Бялик, 2025, CC0. Кровли — Элдар Эльдади, 2021, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Производные фрагменты сохраняют лицензию. Карта © OpenStreetMap contributors. Дополнительные сведения в документации проекта.</p>
 <dialog aria-labelledby="title"><header><strong id="title"></strong><button id="prev" aria-label="Предыдущий вид">←</button><button id="next" aria-label="Следующий вид">→</button><button id="photo">Фотография</button><button id="exit">Закрыть</button></header>
-<div id="frame"><img id="old" alt="0.9.7"><img id="now" alt="0.9.8"><i></i></div><footer>0.9.7<input id="slide" aria-label="Граница версий" type="range" value="50">0.9.8</footer></dialog>
+<div id="frame"><img id="old" alt="0.9.8"><img id="now" alt="0.9.9"><i></i></div><footer>0.9.8<input id="slide" aria-label="Граница версий" type="range" value="50">0.9.9</footer></dialog>
 <script>
 const views="""+json.dumps(data,ensure_ascii=False)+""",sources="""+json.dumps(refs)+"""
 const q=s=>document.querySelector(s),dialog=q('dialog'),slide=q('#slide'),photo=q('#photo')
@@ -106,7 +109,7 @@ new ResizeObserver(update).observe(frame)
 function show(i,real=false){
  current=i;const [group,title,a,b,key]=views[i]
  q('#title').textContent=title+' · '+(items.indexOf(i)+1)+' / '+items.length
- q('#old').src=real?sources[key]:a;q('#old').alt=real?'Фотография места':'0.9.7'
+ q('#old').src=real?sources[key]:a;q('#old').alt=real?'Фотография места':'0.9.8'
  q('#now').src=b;q('#now').hidden=q('i').hidden=real;q('footer').style.visibility=real?'hidden':'visible'
  photo.hidden=!key;photo.textContent=real?'Версии':'Фотография';update()
  if(!dialog.open)dialog.showModal()
