@@ -144,6 +144,21 @@ export async function fieldPassage(){
      `:pierFace?`
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.307,.308,.307)*(.85+gravelTone-.32*pits),.44);
      `:''}
+     ${wallFace||pierFace||m===north?`
+      // Close to the cast face the panorama no longer resolves the binder.
+      // Sample the CC0 breakwater at aggregate scale, preserving stains and
+      // writing from the registered source underneath the mineral layer.
+      vec2 matrixUV=mat2(.83,-.56,.56,.83)*meter;
+      vec3 cement=texture2D(abrasionScan,matrixUV*1.12+field.rg*.026).rgb;
+      vec3 lime=texture2D(depositScan,matrixUV*1.78).rgb;
+      float inclusion=clamp((cement.g-.062)*9.4,-.29,.45);
+      float airPocket=1.-smoothstep(.155,.29,lime.r*.51+lime.g*.49);
+      float closePour=1.-smoothstep(1.6,5.8,length(cameraPosition-passageP));
+      float worn=clamp(.14+.51*field.b+.32*field.r,.18,.81);
+      diffuseColor.rgb*=1.+closePour*worn*(inclusion+.37*(lime.g-.5)-.44*airPocket);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.443,.381),closePour*.11*smoothstep(.05,.24,inclusion)*worn);
+      roughnessFactor+=closePour*(.13*inclusion+.083*airPocket);
+     `:''}
      float grainScale=.45+.55*(1.-smoothstep(2.,12.,length(cameraPosition-passageP)));
      diffuseColor.rgb*=clamp(1.+grainScale*(.94*grit.r+.61*grit.g+.23*(field.r-.50)),.61,1.36);
      ${pale?`
@@ -230,6 +245,7 @@ export async function fieldPassage(){
      // size across the stretched patch at the pier and oblique views.
      float micro=.0022*field.b+.0012*gravelTone-.0015*pits+.00058*grit.x;
      ${treadFace?'micro*=1.-.57*puddle;':pierFace||wallFace?'micro-=.0028*fissure*brine+.002*peel;':''}
+     ${wallFace||pierFace||m===north?'micro+=closePour*(.00072*inclusion-.0011*airPocket);':''}
      vec3 dxCast=dFdx(-vViewPosition),dyCast=dFdy(-vViewPosition);
      vec3 aCast=cross(dyCast,normal),bCast=cross(normal,dxCast);
      float detCast=dot(dxCast,aCast);
@@ -258,7 +274,7 @@ export async function fieldPassage(){
       reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.17,.166,.14);
      `:''}`)
   }
-  m.customProgramCacheKey=()=>treadFace?'passage-spray':pale?'passage-pale':gravelBed?'passage-gravel':pierFace?'passage-pier':wallFace?'passage-return':'passage-wall'
+  m.customProgramCacheKey=()=>treadFace?'passage-spray':pale?'passage-pale':gravelBed?'passage-gravel':pierFace?'passage-pier':wallFace?'passage-return':m===north?'passage-north':'passage-wall'
  }
  // Dust and salt collect around the inner gasket. Tint the recess using
  // local pane coordinates, independent of the observer and time of day.

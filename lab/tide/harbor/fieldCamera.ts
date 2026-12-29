@@ -1,6 +1,21 @@
 import * as T from 'three'
 import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js'
 
+// Every ocean mirror uses linear light. On desktops the main scene also
+// goes into a linear target. Compiling only for the display back buffer
+// stalls the very first draw on the unprepared linear shader variants.
+export async function warmHarbor(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,displayPass:boolean,signal:AbortSignal){
+ const tiny=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
+ const previous=renderer.getRenderTarget()
+ try{
+  renderer.setRenderTarget(tiny)
+  await renderer.compileAsync(scene,camera)
+ }finally{renderer.setRenderTarget(previous);tiny.dispose()}
+ // Direct rendering (touch devices, no float extension or indoor views)
+ // uses the sRGB variant too. Let ANGLE link in parallel before drawing.
+ if(displayPass&&!signal.aborted)await renderer.compileAsync(scene,camera)
+}
+
 /** One linear-light negative for the main camera. The sky, glass and
  * translucent parts all receive the same display transform. Reflections
  * are rendered first in scene-linear space and never invoke this pass. */

@@ -184,3 +184,12 @@ body:has(.tide.is-immersive){overflow:hidden}
  .tide.is-immersive #harbor-spots{flex-direction:column;align-items:flex-start}
  .tide.is-immersive #harbor-spots .visitor-picker{flex-basis:auto}
 }
+/* Keep the first view visible while WebGL compiles behind it. */
+.harbor-stage #harbor-poster{z-index:1;object-fit:cover;pointer-events:none}
+.harbor-stage .tide-view,.harbor-stage #harbor-load{z-index:2}
+.harbor-stage #harbor-load{
+ max-width:calc(100% - 24px);overflow:hidden;line-height:1.5;
+ padding:10px 14px 13px;background:#10282fe8;font-size:14px;color:#f4fcff
+}
+#harbor-load::after{content:"";position:absolute;inset-inline-start:0;bottom:0;height:3px;width:var(--loaded,0);background:#9adbc8}
+@media(prefers-reduced-motion:no-preference){#harbor-load::after{transition:width .28s ease}}

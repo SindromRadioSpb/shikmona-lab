@@ -10,6 +10,9 @@ import bench from './assets/sea-bench.jpg'
 import institute from './assets/sea-detail.jpg'
 
 type Reference={image:string,credit:string,url:string}
+// Only the requested still is fetched. These frames are captured by Chrome
+// from the same cameras in the production bundle, with the controls hidden.
+const previews=import.meta.glob('./harbor/preview/*.webp',{eager:true,query:'?url',import:'default'}) as Record<string,string>
 const fieldImages=import.meta.glob('./harbor/selected/view-*.jpg',{eager:true,query:'?url',import:'default'}) as Record<string,string>
 function field(file:string,number:number):Reference{
  const image=fieldImages['./harbor/selected/view-'+file+'.jpg']
@@ -45,9 +48,11 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  if(mode==='orbit'&&hashParts.includes('rain'))day=false
  let lampOn=true,observing=hashParts.includes('photo')||!['passage','yard','gallery','lane','strand'].includes(selected)&&!(selected==='facade'&&hashParts.includes('walk'))||!!hashParts[3]&&selected!=='passage'&&!hashParts.includes('walk')
  const resumeInitial=!hashParts[3]||performance.getEntriesByType('navigation').some(e=>(e as PerformanceNavigationTiming).type==='reload')&&!observing
+ const preview=()=>mode==='orbit'?
+  previews['./harbor/preview/'+(day?'day':'rain')+'-'+(observing?'observe':'walk')+'-'+selected+'.webp']??institute:shots[mode].poster
  let app:Awaited<ReturnType<typeof import('./exterior').openSiteView>>=null
  host.innerHTML=`<article class="tide"><header class="tide-head"><div><small>Шикмона · Хайфа</small><h1>Приливная станция</h1></div><a id="visitor-lesson" hidden>Вернуться к занятию</a></header>
- <section class="tide-scene harbor-stage"><img id="harbor-poster" src="${hall}" alt="Морская мастерская"><div id="harbor-live"></div>
+ <section class="tide-scene harbor-stage"><img id="harbor-poster" fetchpriority="high" src="${preview()}" alt=""><div id="harbor-live"></div>
  <nav class="tide-view" aria-label="Расположение камеры">${Object.entries(shots).map(([key,s])=>'<button data-view="'+key+'">'+s.name+'</button>').join('')}</nav>
  <span id="harbor-load" role="status">Готовим трёхмерную сцену…</span>
  <div id="visitor-pad" hidden aria-label="Управление движением"><button data-move="w" aria-label="Вперёд">↑</button><button data-move="a" aria-label="Влево">←</button><button data-move="s" aria-label="Назад">↓</button><button data-move="d" aria-label="Вправо">→</button></div>
@@ -105,7 +110,7 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
   if(observing&&point.source){const ref=document.createElement('a');ref.href=point.source;ref.textContent='Исходная фотография ↗';ref.target='_blank';ref.rel='noopener';note.append(' ',ref)}
  }
  function view(v:SiteView,keepCamera=false){
-  mode=v;updateAddress();mark('[data-view]','view',v);poster.src=shots[v].poster
+  mode=v;updateAddress();mark('[data-view]','view',v);if(!app){poster.src=preview();poster.alt=v==='orbit'?shot(selected).title:shots[v].name}
   get('tide-description').textContent=shots[v].notes
   get('harbor-compare').hidden=true;get('visitor-pad').hidden=true;get('harbor-plus').hidden=false;get('harbor-minus').hidden=false;get('visitor-notice').hidden=true
   get('harbor-day').hidden=v!=='orbit'||!app
@@ -190,8 +195,17 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  labels();view(mode);document.title='Приливная станция · Метрология'
  try{
   const m=await import('./exterior')
-  if(!signal.aborted)app=await m.openSiteView(live,signal,reduced,t=>status.textContent=t,()=>({mode,spot:selected,day,resume:resumeInitial,observe:observing}))
-  if(!signal.aborted&&app){poster.hidden=true;status.hidden=true;view(mode,live.dataset.mode===mode&&(!day||live.dataset.currentSpot===selected));app.weather(!paused)}
+  if(!signal.aborted)app=await m.openSiteView(live,signal,reduced,(t,step)=>{
+   if(signal.aborted)return
+   if(status.textContent!==t)status.textContent=t
+   status.style.setProperty('--loaded',step+'%')
+  },()=>({mode,spot:selected,day,resume:resumeInitial,observe:observing}))
+  if(!signal.aborted&&app){
+   if(!reduced&&poster.complete&&poster.naturalWidth){
+    const fade=poster.animate([{opacity:1},{opacity:0}],{duration:320,easing:'ease-out',fill:'forwards'})
+    fade.onfinish=()=>poster.hidden=true
+   }else poster.hidden=true
+   status.hidden=true;view(mode,live.dataset.mode===mode&&(!day||live.dataset.currentSpot===selected));app.weather(!paused)}
  }catch(e){
   if(!signal.aborted){console.warn('Marine 3D',e);live.hidden=true;status.textContent='Доступны статичные ракурсы. Для вращения требуется WebGL 2.';waves.hidden=true;host.querySelector<HTMLElement>('.harbor-zoom')!.hidden=true;host.querySelector<HTMLButtonElement>('[data-view=orbit]')!.disabled=true}
  }

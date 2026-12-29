@@ -25,7 +25,7 @@ import {macroLens} from './harbor/optics'
 import {cacheMirror,FramePacer,shoreDetail,sceneRatio} from './harbor/performance'
 import {shelter} from './harbor/shelter'
 import {marineLight} from './harbor/marineLight'
-import {fieldCamera} from './harbor/fieldCamera'
+import {fieldCamera,warmHarbor} from './harbor/fieldCamera'
 import {dockModels,placeDock} from './harbor/dockside'
 import dockGrain from './harbor/entry-weather.jpg'
 import {groundFall} from './harbor/groundFall'
@@ -46,7 +46,7 @@ type Point=[number,number,number]
 const V=(...p:Point)=>new T.Vector3(...p)
 const up=V(0,1,0)
 
-export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:boolean,onProgress:(t:string)=>void,initial:()=>{mode:SiteView,spot:Landmark,day:boolean,resume?:boolean,observe?:boolean}){
+export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:boolean,onProgress:(t:string,step:number)=>void,initial:()=>{mode:SiteView,spot:Landmark,day:boolean,resume?:boolean,observe?:boolean}){
  const canvas=document.createElement('canvas')
  const context=canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance',alpha:false})
  if(!context)throw new Error('WebGL 2 unavailable')
@@ -363,21 +363,27 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  }
  const touches=new Map<number,T.Vector2>();let pinch=0
  const onTouch=(e:PointerEvent)=>{
-  if(mode==='orbit'||e.pointerType!=='touch')return
+  if(e.pointerType!=='touch')return
   if(e.type==='pointermove'&&!touches.has(e.pointerId))return
   if(e.type==='pointerup'||e.type==='pointercancel'){touches.delete(e.pointerId);pinch=0;return}
+  if(mode!=='detail'&&mode!=='orbit')return
   touches.set(e.pointerId,new T.Vector2(e.clientX,e.clientY))
-  if((mode==='detail'||walking())&&touches.size===2){const [a,b]=Array.from(touches.values());const d=a.distanceTo(b);if(pinch>1&&d>1)zoom(pinch/d);pinch=d}
+  if(touches.size>1)pointerDrag=undefined
+  if(!walking()&&touches.size===2){
+   const [a,b]=Array.from(touches.values()),d=a.distanceTo(b)
+   if(pinch>1&&d>1)zoom(pinch/d)
+   pinch=d
+  }
  }
  for(const key of ['pointerdown','pointermove','pointerup','pointercancel'])view.addEventListener(key,onTouch as EventListener)
  let pointerDrag:{id:number,x:number,y:number,startX:number,startY:number,moved:boolean}|undefined
  const moveKey=(e:KeyboardEvent)=>/^Key[WASD]$/.test(e.code)?e.code.slice(3).toLowerCase():e.key.toLowerCase()
  const releaseKey=(e:KeyboardEvent)=>{holdMove(moveKey(e),false);if(walking())savePose(true)}
- const blur=()=>{savePose(true);stopMotion();pointerDrag=undefined}
+ const blur=()=>{savePose(true);stopMotion();pointerDrag=undefined;touches.clear();pinch=0}
  const visitorPointer=(e:PointerEvent)=>{
   if(mode!=='orbit')return
   if(e.type==='pointerdown'){
-   if(e.button!==0||pointerDrag)return
+   if(e.button!==0||pointerDrag||touches.size>1)return
    view.focus({preventScroll:true});view.setPointerCapture(e.pointerId);targetWalk=undefined
    pointerDrag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,moved:false};return
   }
@@ -442,7 +448,8 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   dayEnv?.dispose();dayMap?.dispose();lampEnv?.dispose();skyEnv?.dispose();skyMap?.dispose();reflection.dispose();optics.dispose();sun.shadow.dispose();key.shadow.dispose();gl.dispose();gl.forceContextLoss();view.remove()
  }
  try{
-  onProgress('Загружаются мастерская, берег и институт…')
+  const loading='Загружаются мастерская, берег и институт…'
+  onProgress(loading,2)
   const load=async(url:string,parent:T.Object3D)=>{const asset=await loader.loadAsync(url);parent.add(asset.scene);return asset.scene}
   reflection.compileEquirectangularShader()
   const attach=(object:T.Group)=>{scene.add(object);return object}
@@ -464,7 +471,14 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    facadeDetails().then(attach),yardPalms(nearGround,gust).then(attach),towerFinish().then(attach),siteYard(groundHeight).then(attach),
    gardenPromise.then(gardens=>inland(gust,gardens,signal)).then(attach)
   ] as const
-  const results=await Promise.allSettled(loads)
+  let completed=0
+  // Budget the final quarter for shader compilation, navigation and the
+  // first rendered frame. This is stage progress, not downloaded bytes.
+  const results=await Promise.allSettled(loads.map(async task=>{
+   const value=await task
+   onProgress(loading,2+Math.round(63*++completed/loads.length))
+   return value
+  }))
   for(const result of results)if(result.status==='rejected')throw result.reason
   const [room,stand,body,shore,env,sky,water,clearSky,worn,passage,arrival,gardens,fittings,grain,detail,palms,tower,yard,terrain]=await Promise.all(loads)
   bench=stand;institute=body;lampEnv=env;skyMap=sky;sea=water
@@ -499,6 +513,8 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   const loadedLayers=await Promise.allSettled(layers)
   for(const layer of loadedLayers)if(layer.status==='rejected')throw layer.reason
   if(signal.aborted){dispose();return null}
+  const preparing='Подготавливаем освещение и материалы…'
+  onProgress(preparing,75)
   const campus=new T.Group();campus.add(body,detail);registerSeawardWing(campus);cutPassageDaylight(campus);campus.add(tower,passage,arrival,gardens);institute=campus;scene.add(campus)
   // Map X increases west and map Z north. Local coordinates keep the approved workshop camera.
   installStrandSurface(terrain,water.maps,water.water.material.uniforms.time)
@@ -520,10 +536,11 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   if(signal.aborted){dispose();return null}
   observer=new ResizeObserver(resize);observer.observe(root);visibility=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting});visibility.observe(root)
   const entry=initial();day=entry.day;resize();switchTo(entry.mode,false,entry.spot,entry.resume,entry.observe)
-  onProgress('Подготавливаем освещение и материалы…')
-  await gl.compileAsync(scene,cam)
+  onProgress(preparing,87)
+  await warmHarbor(gl,scene,cam,entry.mode!=='orbit'||!cameraFinish,signal)
   if(signal.aborted){dispose();return null}
   paint()
+  onProgress(preparing,100)
   root.dataset.ready='true';raf=requestAnimationFrame(animate)
   signal.addEventListener('abort',dispose,{once:true})
   return {switchTo,focusAt,walkTo,observeAt,resumeWalk,holdMove,walkPassage,passageStop,captureView,daylight(value:boolean){day=value;lighting();if(mode==='orbit')workshopSound(shoreSound());draw()},benchFocus,lightBench,zoom,weather(value:boolean){weather=value;draw()},shaft(value:boolean){spin=value},dispose}
