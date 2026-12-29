@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {RidgeContact} from './ridgeContact'
-import {residentialFinish} from './distantFacades'
+import {districtFittings,residentialFinish} from './distantFacades'
 import mapped from './landscapeCity.json'
 
 type Footprint = [number, number, number[][]]
@@ -169,7 +169,7 @@ export function neighborhoods(heightAt:(x:number,z:number)=>number,shade:RidgeCo
     rotation.setFromEuler(new T.Euler(-.40,a,0,'YXZ'))
     collectors.push(new T.Matrix4().compose(position,rotation,scale))
     for(const dx of [-.57,.57])box(stands,x+dx,top+.39,z+.67,.07,.73,.07)
-    position.set(x,top+1.22,z+.89);scale.set(.245,1.43,.245);rotation.setFromEuler(new T.Euler(0,a,.5*Math.PI,'YXZ'))
+    position.set(x,top+1.22,z+.89);scale.set(.324,1.61,.324);rotation.setFromEuler(new T.Euler(0,a,.5*Math.PI,'YXZ'))
     tanks.push(new T.Matrix4().compose(position,rotation,scale))
    }
   }
@@ -194,14 +194,15 @@ export function neighborhoods(heightAt:(x:number,z:number)=>number,shade:RidgeCo
   }
  }
  const group=new T.Group();group.add(mesh(wall,true),mesh(roof,false))
- for(const [matrices,color] of [[roofRails,0x90928b],[brackets,0x968577],[services,0x615f58],[slats,0xc9c6bb],[spines,0xaea598],[overhangs,0xe3dfce],[backs,0x384048],[balconies,0xc4bcb1],[parapets,0xb4b2a9],[roofPlant,0xa6a49b],[collectors,0x3e555f],[stands,0x797f7c],[ac,0xc7c8bd],[grilles,0x6e797b]] as [T.Matrix4[],number][]){
-  if(!matrices.length)continue
-  const unit=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({color,roughness:.88,envMapIntensity:.48}),matrices.length)
-  unit.name='distant · residential details'
-  matrices.forEach((m,i)=>unit.setMatrixAt(i,m));group.add(unit)
- }
+ group.add(districtFittings([
+  [roofRails,0x90928b],[brackets,0x968577],[services,0x615f58],[slats,0xc9c6bb,2],
+  [spines,0xaea598],[overhangs,0xe3dfce],[backs,0x384048,1],[balconies,0xc4bcb1],
+  [parapets,0xb4b2a9],[roofPlant,0xa6a49b],[collectors,0x3e555f,3],[stands,0x797f7c],
+  [ac,0xc7c8bd],[grilles,0x6e797b]
+ ]))
  if(tanks.length){
-  const cylinders=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,10),new T.MeshStandardMaterial({color:0xcecdc3,roughness:.64,metalness:.13}),tanks.length)
+  const cylinders=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,10),new T.MeshStandardMaterial({name:'distant · rooftop cylinders',color:0xd0cfc5,roughness:.58,metalness:.13}),tanks.length)
+  cylinders.name=cylinders.material.name
   tanks.forEach((m,i)=>cylinders.setMatrixAt(i,m));cylinders.receiveShadow=true;group.add(cylinders)
  }
  return group

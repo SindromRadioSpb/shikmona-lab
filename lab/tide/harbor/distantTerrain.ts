@@ -1,0 +1,109 @@
+import * as T from 'three'
+import district from './distant-district.webp'
+import compactDistrict from './distant-district-small.webp'
+
+export const districtRaster=()=>matchMedia('(pointer: coarse)').matches||innerWidth<650?compactDistrict:district
+
+// The landward road visible on 085 follows the coastal railway past the
+// pedestrian bridge. Width, median, paint and the two ends are inferred.
+// Work in the existing survey metres, without changing any visitor datum.
+export const avenue={x:-293.25,z:62.23,dx:-.72514,dz:.68860}
+// Continue around the two rail curves. Coefficients were fitted to
+// the existing survey polyline on either side of the pedestrian bridge.
+function boulevardOffset(t:number){
+ const south=Math.max(0,-t-286),north=Math.max(0,t-385)
+ return 18.1-.009*Math.min(t,0)+.00069*south*south+.000755*north*north
+}
+export function boulevard(t:number,offset:number){
+ const {x,z,dx,dz}=avenue
+ const d=boulevardOffset(t)+offset
+ return [x+dx*t-dz*d,z+dz*t+dx*d]
+}
+export function inAvenue(x:number,z:number){
+ const dx=x-avenue.x,dz=z-avenue.z
+ const along=dx*avenue.dx+dz*avenue.dz
+ const cross=dz*avenue.dx-dx*avenue.dz
+ return along> -912&&along<828&&Math.abs(cross-boulevardOffset(along))<10.8
+}
+
+export function districtMaterial(mat:T.MeshStandardMaterial,survey:T.Texture){
+ // Non-colour raster, red shadows, green hardstanding, blue dry habitat.
+ survey.flipY=false;survey.anisotropy=8
+ mat.userData.distantDistrict=survey
+ const before=mat.onBeforeCompile,base=mat.customProgramCacheKey()
+ mat.customProgramCacheKey=()=>base+'/distant-district'
+ mat.onBeforeCompile=(shader,renderer)=>{
+  before.call(mat,shader,renderer)
+  shader.uniforms.distantDistrict={value:survey}
+  shader.vertexShader='varying float hillAltitude;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   hillAltitude=position.y;`)
+  shader.fragmentShader='varying float hillAltitude;uniform sampler2D distantDistrict;\n'+shader.fragmentShader
+   .replace('#include <alphamap_fragment>',`
+    vec2 districtUV=(land+vec2(1640.,1170.))/2048.;
+    vec2 insideDistrict=min(districtUV,1.-districtUV);
+    float distanceBand=smoothstep(107.,212.,length(land));
+    float regional=distanceBand*smoothstep(.0,.062,min(insideDistrict.x,insideDistrict.y));
+    vec3 survey=texture2D(distantDistrict,districtUV).rgb;
+    float dryCover=mix(.47,survey.b,regional);
+    float dryRoads=1.-smoothstep(.19,.49,survey.g);
+    float settlement=regional*smoothstep(.29,.77,survey.g);
+    float sunWall=regional*smoothstep(.07,.86,survey.r);
+    // Enter the hills through the dry grass. A finite set of texture
+    // rotations alone produces a visible metre grid at long focal lengths.
+    // The unwrapped field controls the exposure of whole heaths.
+    float coastMask=smoothstep(.13,2.5,hillAltitude);
+    float pasture=regional*coastMask;
+    float stones=smoothstep(.52,.95,dryCover+.23*groundPatch);
+    float wetGully=1.-smoothstep(.07,.59,dryCover+.08*leaves.g);
+    float rockFace=smoothstep(.02,.13,1.-abs((normalize(vNormal)*mat3(viewMatrix)).y));
+    vec3 dry=vec3(.136,.118,.058);
+    vec3 maquis=vec3(.028,.049,.018);
+    vec3 olive=mix(dry,maquis,wetGully*.91);
+    vec3 pale=mix(vec3(.174,.153,.105),vec3(.238,.212,.159),stones);
+    vec3 slopeTint=mix(olive,pale,clamp(stones*.58+rockFace*.67,0.,.86));
+    float mottled=clamp(.51+1.52*pebbles.g+.87*shingle.r+.79*grass.g+.64*leaves.g,.53,1.66);
+    vec2 erosionUV=vec2(.071*land.x+.093*land.y,.044*land.x-.036*land.y)+vec2(.24*dryCover,.43*shingle.r);
+    float rubble=texture2D(understory,erosionUV,-1.7).r;
+    float dryStone=smoothstep(.52,.86,dryCover+.92*(rubble-.16));
+    float debris=texture2D(groundGrain,land*.021+vec2(dryCover*.19),-1.6).g;
+    float ravine=clamp(1.94*survey.b-.49,0.,1.);
+    float salt=clamp(.38+1.33*debris+2.45*rubble+.31*dryCover,.42,1.67);
+    slopeTint*=mottled*mix(.66+.39*ravine,1.11,dryStone)*salt;
+    slopeTint=mix(slopeTint,vec3(.09,.099,.052)*salt,.81*(1.-dryRoads));
+    diffuseColor.rgb=mix(diffuseColor.rgb,slopeTint,pasture*(.56+.33*hillside));
+    vec3 pavement=mix(vec3(.141,.134,.118),vec3(.049,.053,.057),smoothstep(.56,.88,survey.g));
+    pavement*=.53+.38*grit+.31*groundPatch+.67*debris;
+    diffuseColor.rgb=mix(diffuseColor.rgb,pavement,settlement*.92);
+    vec2 deltaRoad=land-vec2(-293.25,62.23);
+    float reach=dot(deltaRoad,vec2(-.72514,.68860));
+    float south=max(0.,-reach-286.),north=max(0.,reach-385.);
+    float bend=.00069*south*south+.000755*north*north;
+    float side=dot(deltaRoad,vec2(-.68860,-.72514))-18.1+.009*min(reach,0.)-bend;
+    float shoulder=abs(side);
+    float aa=clamp(.62*fwidth(side),.04,2.35);
+    float access=smoothstep(-917.,-733.,reach)*(1.-smoothstep(678.,832.,reach))*smoothstep(.3,1.4,hillAltitude);
+    float planted=access*(1.-smoothstep(10.,17.,shoulder));
+    float tarmac=1.-smoothstep(8.35-aa,8.35+aa,shoulder);
+    float median=1.-smoothstep(.77-aa,.77+aa,shoulder);
+    float verge=(1.-smoothstep(.15,1.3,abs(shoulder-8.96)));
+    float line=1.-smoothstep(.072,.072+aa,abs(shoulder-4.55));
+    float dash=1.-smoothstep(.27,.35,abs(fract(reach*.081)-.5));
+    vec3 lane=vec3(.048,.054,.059)*(.83+.23*grit);
+    lane+=vec3(.37,.34,.28)*dash*line*min(.87,.135/aa);
+    vec3 roadBase=mix(vec3(.068,.101,.036)*mottled,lane,tarmac);
+    roadBase=mix(roadBase,vec3(.212,.194,.143),max(median,.72*verge));
+    diffuseColor.rgb=mix(diffuseColor.rgb,roadBase,planted);
+    // Keep a broken nearshore beach rather than a featureless line where
+    // the air-photo coverage stops south of the headland.
+    float outerBeach=smoothstep(129.,180.,-local.y)*(1.-smoothstep(368.,497.,-local.y))*
+     (1.-smoothstep(1.45,4.38,hillAltitude))*smoothstep(-.32,.17,hillAltitude);
+    vec3 beachTone=mix(vec3(.149,.132,.094),vec3(.081,.094,.042),
+      smoothstep(.68,1.81,hillAltitude+.39*dryCover));
+    diffuseColor.rgb=mix(diffuseColor.rgb,beachTone*salt*mottled,outerBeach*.88);
+    #include <alphamap_fragment>`)
+   .replace('#include <aomap_fragment>',`#include <aomap_fragment>
+    reflectedLight.directDiffuse*=1.-.95*sunWall;
+    reflectedLight.indirectDiffuse*=1.-.13*sunWall;
+    reflectedLight.indirectSpecular*=1.-.32*sunWall;`)
+ }
+}

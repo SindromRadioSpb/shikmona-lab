@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {coveredSamples} from './distantCentroid'
 import type {RidgeContact} from './ridgeContact'
 
 // Crossed clusters keep their azimuth under camera motion and reflection.
@@ -9,6 +10,18 @@ export class RidgePlants{
  private readonly tiles:number[]=[]
  constructor(private shade:RidgeContact){}
  add(x:number,z:number,ground:number,h:number,w:number,tile:number,angle:number,color:T.Color,depth=.12){
+  // The exposed ridge beside the fixed 085 lens carries low brush.
+  // Limit tall crowns there in world space, never in camera space, so
+  // turning towards the road cannot make a foreground tree pop in.
+  if(x< -770&&x> -1130&&z> -12&&z<298){
+   const dx=x+1089.17,dz=z-158.85,across=dx*.138+dz*.99
+   const distance=dx*.99-dz*.138
+   const strip=1-T.MathUtils.smoothstep(Math.abs(across),Math.max(22,distance*.146),Math.max(41,distance*.218))
+   const available=Math.max(.13,Math.min(.019*distance,127.7-distance*.176-ground))
+   const factor=1-strip*(1-Math.min(1,available/h))
+   h*=factor
+   w*=factor
+  }
   const c=Math.cos(angle),s=Math.sin(angle)
   this.transforms.push(c*w,0,-s*w,0,0,h,0,0,s*w,0,c*w,0,x,ground-depth*h-.018,z,1)
   this.tint.push(color.r,color.g,color.b)
@@ -46,8 +59,9 @@ export class RidgePlants{
   m.name=name
   const cardRange=compact?14:21
   m.onBeforeCompile=s=>{
+   coveredSamples(s)
    s.uniforms.cardRange={value:cardRange}
-   s.vertexShader='attribute float leafCell;uniform float cardRange;varying vec3 plantHue;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+   s.vertexShader='attribute float leafCell;uniform float cardRange;centroid varying vec3 plantHue;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
     vec2 sampleCell=vec2(mod(leafCell,4.),3.-floor(leafCell*.25));
     vMapUv=(sampleCell+uv)*.25;
     plantHue=vec3(leafCell,uv.y,fract(dot(instanceMatrix[3].xz,vec2(.714,-.632))));`)
@@ -62,14 +76,14 @@ export class RidgePlants{
      float foot=leafCell>11.5?0.:.36;
      transformed*=mix(foot,1.,groundSprig);
     }`)
-   s.fragmentShader='varying vec3 plantHue;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   s.fragmentShader='centroid varying vec3 plantHue;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     vec3 branchColor=diffuseColor.rgb/max(diffuseColor.a,.43);
     float basal=(.45+.81*plantHue.y)*(.66+.74*plantHue.z);
     float straw=smoothstep(11.5,12.,plantHue.x);
-    vec3 reflectedSoil=mix(vec3(.045,.051,.027),vec3(.213,.172,.084),straw)*basal;
+    vec3 reflectedSoil=mix(vec3(.045,.051,.027),vec3(.165,.151,.073),straw)*basal;
     float yellow=step(4.,plantHue.x);
     vec3 variegated=mix(branchColor*vec3(.94,.96,.98),reflectedSoil,.29+.26*straw);
-    float fringeLight=.49+.91*smoothstep(.02,.93,plantHue.y);
+    float fringeLight=.39+.82*smoothstep(.02,.93,plantHue.y);
     vec3 hueShift=mix(vec3(.67,.87,.54),vec3(1.09,.87,.74),plantHue.z);
     diffuseColor.rgb=variegated*mix(vec3(1.),hueShift*fringeLight,straw*.78)+vec3(.012,.015,.011);
     // Reduce the visible buried edge of the alpha clusters at eye level.
@@ -77,7 +91,10 @@ export class RidgePlants{
     float localCluster=1.-smoothstep(12.,52.,1./gl_FragCoord.w);
     float edgeDark=.83-.24*rim+.55*plantHue.y;
     float canopy=.71+.56*plantHue.z;
-    diffuseColor.rgb*=mix(vec3(.73,.87,.69),vec3(1.08,1.,.94),canopy)*edgeDark;
+    diffuseColor.rgb*=mix(vec3(.58,.77,.57),vec3(.96,.94,.77),canopy)*edgeDark;
+    float textureLight=clamp(.27+3.81*dot(branchColor,vec3(.28,.59,.13)),.46,1.24);
+    diffuseColor.rgb*=mix(.76+.46*plantHue.z,textureLight,.65);
+    diffuseColor.a*=.92+.17*plantHue.z;
     diffuseColor.a*=mix(.74,1.13,smoothstep(.034,.27,plantHue.y));
     float rootFeather=smoothstep(.06,.43,plantHue.y);
     float cut=abs(fract(17.07*vMapUv.x+plantHue.z+.82*plantHue.y)-.5);

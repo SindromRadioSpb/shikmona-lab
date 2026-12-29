@@ -1,3 +1,4 @@
+import {inAvenue} from './distantTerrain'
 import data from './geography.json'
 import buildings from './landscapeCity.json'
 import transit from './yardSurveyTransit.json'
@@ -20,9 +21,22 @@ export function exclusion(){
  }
  for(const row of buildings){
   const points=row[2] as number[][]
-  let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity
-  for(const [x,z] of points){x0=Math.min(x,x0);x1=Math.max(x,x1);z0=Math.min(z,z0);z1=Math.max(z,z1)}
-  rectangle(x0-1,z0-1,x1+1,z1+1,1)
+  let z0=Infinity,z1=-Infinity
+  for(const [,z] of points){z0=Math.min(z,z0);z1=Math.max(z,z1)}
+  // Follow the true polygon at two-metre scanline spacing. The former
+  // axis-aligned exclusion rectangles erased entire gardens beside the
+  // oblique apartment blocks adjoining the railway.
+  const scan:number[]=[]
+  for(let z=Math.floor(z0/2)*2+1;z<z1+2;z+=2){
+   scan.length=0
+   for(let i=0;i<points.length;i++){
+    const [x,a]=points[i],[u,b]=points[(i+1)%points.length]
+    if((a>z)===(b>z))continue
+    scan.push(x+(u-x)*(z-a)/(b-a))
+   }
+   scan.sort((a,b)=>a-b)
+   for(let i=0;i+1<scan.length;i+=2)rectangle(scan[i]-1.6,z-1.6,scan[i+1]+1.6,z+1.6,1)
+  }
  }
  function trace(pts:number[][],r:number,value:number){
   for(let j=1;j<pts.length;j++){
@@ -34,6 +48,7 @@ export function exclusion(){
  for(const row of data.roads)trace(row[1] as number[][],(row[0] as number)*.52+.25,2)
  for(const tr of transit.tracks)trace(tr,3.8,3)
  return (x:number,z:number)=>{
+  if(inAvenue(x,z))return 2
   const i=Math.floor((x+2400)/2),j=Math.floor((z+2000)/2)
   return i<0||i>=W||j<0||j>=H?0:grid[i+W*j]
  }

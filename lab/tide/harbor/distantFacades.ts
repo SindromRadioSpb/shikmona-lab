@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {coveredSamples} from './distantCentroid'
 
 /** Reconstructed Mediterranean apartment facades. The reveal, glass,
  * floor edge and shutters share a metre-registered bay grid. The trace of
@@ -6,10 +7,11 @@ import * as T from 'three'
 export function residentialFinish(material:T.MeshStandardMaterial){
  material.name='distant · balconies and limestone'
  material.onBeforeCompile=s=>{
-  s.vertexShader='attribute float bldStyle; varying float variant; varying vec2 face; varying vec3 district;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  coveredSamples(s)
+  s.vertexShader='attribute float bldStyle; centroid varying float variant; centroid varying vec2 face; centroid varying vec3 district;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    face=uv;variant=bldStyle;district=position;`)
   s.fragmentShader=`
-   varying float variant; varying vec2 face; varying vec3 district;
+   centroid varying float variant; centroid varying vec2 face; centroid varying vec3 district;
    float apartmentHash(vec2 a){
     vec3 p=fract(a.xyx*vec3(.1031,.1099,.13787));
     p+=dot(p,p.yzx+27.17);
@@ -80,4 +82,56 @@ export function residentialFinish(material:T.MeshStandardMaterial){
   `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    roughnessFactor=mix(.84,.32,exposedPane);`)
  }
+}
+
+/** Partition incidental details by city block, instead of combining
+ * every balcony from the coast to the summit into one bounding sphere. */
+export function districtFittings(parts:[T.Matrix4[],number,number?][]){
+ type Batch={poses:T.Matrix4[],colors:number[],styles:number[]}
+ const groups=new Map<number,Batch>()
+ for(const [list,rgb,style=0] of parts){
+  const tone=new T.Color(rgb)
+  for(const matrix of list){
+   const p=matrix.elements
+   const key=1000*Math.floor(p[12]/440)+Math.floor(p[14]/465)
+   let batch=groups.get(key)
+   if(!batch){batch={poses:[],colors:[],styles:[]};groups.set(key,batch)}
+   batch.poses.push(matrix)
+   const weather=.86+.18*Math.abs(Math.sin(p[12]*3.78+p[14]*1.21+p[13]*.42))
+   batch.colors.push(tone.r*weather,tone.g*weather,tone.b*weather)
+   batch.styles.push(style)
+  }
+  list.length=0
+ }
+ const root=new T.Group()
+ const mat=new T.MeshStandardMaterial({name:'distant · residential details',roughness:.84,envMapIntensity:.49})
+ mat.onBeforeCompile=s=>{
+  coveredSamples(s)
+  const flags='centroid varying vec2 localBay;centroid varying float panel;\n'
+  s.vertexShader='attribute float usePanel;'+flags+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   localBay=uv;panel=usePanel;`)
+  s.fragmentShader=flags+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   float footprint=max(fwidth(localBay).x,fwidth(localBay).y);
+   float resolve=1.-smoothstep(.16,.66,footprint);
+   float jamb=abs(fract(localBay.x*3.)-.5);
+   float divider=1.-smoothstep(.016,.036+.35*footprint,jamb);
+   float track=1.-smoothstep(.007,.031+.45*footprint,abs(localBay.y-.79));
+   if(panel>.5&&panel<1.5){
+    vec3 glass=diffuseColor.rgb*mix(.52,1.24,smoothstep(.07,.73,localBay.y));
+    diffuseColor.rgb=mix(glass,vec3(.26,.258,.239),resolve*max(divider,track));
+   }
+   if(panel>1.5&&panel<2.5)diffuseColor.rgb*=.78+.16*resolve*cos(localBay.y*57.);
+   if(panel>2.5)diffuseColor.rgb*=.41+.43*resolve*divider;`)
+ }
+ for(const {poses,colors,styles} of groups.values()){
+  const geometry=new T.BoxGeometry()
+  geometry.setAttribute('usePanel',new T.InstancedBufferAttribute(new Float32Array(styles),1))
+  const unit=new T.InstancedMesh(geometry,mat,poses.length)
+  unit.name=mat.name
+  unit.instanceColor=new T.InstancedBufferAttribute(new Float32Array(colors),3)
+  poses.forEach((pose,i)=>unit.setMatrixAt(i,pose))
+  root.add(unit)
+ }
+ groups.clear()
+ return root
 }
