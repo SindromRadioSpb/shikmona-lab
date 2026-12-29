@@ -289,13 +289,19 @@ export async function fieldPassage(){
     float dt=dot(reflected.xz,transverse);
     float sideHit=(dt>0.?7.58-t0:t0-1.93)/max(.001,abs(dt));
     float turnHit=(reflected.y>0.?3.728-at.y:at.y-.32)/max(.001,abs(reflected.y));
-    vec3 point=at+min(6.7,min(sideHit,turnHit))*reflected;
-    vec2 wallUv=vec2(dot(point.xz,direction)+.05,(turnHit<sideHit?dot(point.xz,transverse):point.y));
+    float rayLength=min(sideHit,turnHit);
+    vec3 point=at+min(6.7,rayLength)*reflected;
+    // At normal incidence both distances grow unbounded. Fade into the
+    // distant bay before choosing a face, avoiding a cross on the pane.
+    float wallWeight=1.-smoothstep(4.3,6.7,rayLength);
+    float topWeight=smoothstep(-.48,.48,sideHit-turnHit);
+    vec2 wallUv=vec2(dot(point.xz,direction)+.05,mix(point.y,dot(point.xz,transverse),topWeight));
     float grout=1.-smoothstep(.001,.011,abs(fract(wallUv.y*4.63)-.5));
     float wash=texture2D(bayMap,wallUv*.45+.004*flecks.rg).r;
-    float outside=smoothstep(-.86,-.39,dt)*(1.-smoothstep(turnHit-.24,turnHit+.25,sideHit));
+    float outside=smoothstep(.16,.56,-dt)*(1.-topWeight);
     vec3 echo=vec3(.12,.139,.15)*(.27+3.37*wash)*(1.-grout*.29);
-    echo=mix(echo,vec3(.19,.29,.35),outside);
+    vec3 aperture=mix(vec3(.083,.17,.208),vec3(.29,.35,.37),smoothstep(-.11,.03,reflected.y));
+    echo=mix(vec3(.092,.108,.114),mix(echo,aperture,outside),wallWeight);
     float fresnel=pow(1.-clamp(abs(dot(eyeRay.xz,direction)),0.,1.),3.);
     outgoingLight=outgoingLight*.43+echo*(.36+.62*fresnel)+vec3(.014,.015,.013)*mist;
     outgoingLight*=.47+.53*shade;

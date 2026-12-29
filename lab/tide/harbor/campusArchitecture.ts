@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {architectureRoof} from './architectureRoof'
 import lettering from './entrance-name.json'
 import {landwardGallery} from './facadeStudyEntrance'
 import inlandReference from './facadeStudyInlandGlass.jpg'
@@ -95,6 +96,11 @@ export async function campusArchitecture(){
     vec2 p=roofLocal;
     float drain=min(min(distance(p,vec2(20.8,6.8)),distance(p,vec2(-2.8,7.1))),min(distance(p,vec2(-19.1,-13.4)),distance(p,vec2(-8.4,-2.5))));
     float wet=1.-smoothstep(.4,3.4,drain+roofNoise(p*.87)*1.55);
+    float tower=max(abs(p.x-4.),abs(p.y+1.))-1.126;
+    float dirt=1.-smoothstep(.12,1.03,tower+.35*roofNoise(p*3.4));
+    vec2 plant=max(abs(p-vec2(.55,5.77))-vec2(1.04,1.66),vec2(0.));
+    float shadow=1.-smoothstep(.05,.64,length(plant));
+    diffuseColor.rgb*=1.-.38*dirt-.41*shadow;
     float wear=roofNoise(p*.33+vec2(19.,-.7));
     diffuseColor.rgb*=mix(.85,1.04,wear)*(1.-wet*.30);
     roughnessFactor=clamp(roughnessFactor-.18*wear-.37*wet,.17,.94);`)
@@ -513,6 +519,7 @@ export async function campusArchitecture(){
  built.box(coping,-13.36,18.57,1.14,3.43,.11,3.50)
  for(let i=0;i<2;i++)built.place(vent,new T.CylinderGeometry(.19,.23,1.0,16).translate(-13.05+i*.69,19.10,1.42))
  for(const x of [.4,3.1])built.box(canopies,x,17.36,-11.56,1.97,.88,1.32)
+ architectureRoof(built,{vent,seal,sill,fascia,coping,precast})
  const inlandGlass=new T.MeshStandardMaterial({name:'Milky and clear landward glazing',map:inlandMap,roughness:.23,metalness:.18,envMapIntensity:.9})
  marineFinish(inlandGlass,maps,'pane')
  const surveyed=built.finish()

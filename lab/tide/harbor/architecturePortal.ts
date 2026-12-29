@@ -1,11 +1,12 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import portalUrl from './architecture-portal.glb?url'
 
 // The Blender source is already in site coordinates. Three static batches
 // preserve continuous tube normals across the elbows and rail returns.
 export async function architecturePortal(){
- const {scene}=await new GLTFLoader().loadAsync(portalUrl)
+ const {scene}=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(portalUrl)
  scene.traverse(child=>{
   if(!(child instanceof T.Mesh))return
   child.castShadow=child.receiveShadow=true
