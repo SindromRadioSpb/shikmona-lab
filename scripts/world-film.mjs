@@ -17,22 +17,18 @@ const metadata='comment=Coastal terrain derived in part from Haifa Oceanographic
 // drags ease in and out while forward speed comes from the visitor controller.
 // id, place, seconds, daylight, lead-in seconds, pan start/end, tilt start/end, strafe, observation
 const shots=[
- ['01-passage','passage',23,true,0,0,0,0,0],
- ['02-boulders','boulders',4,true,0,-39,6,-28,6,false,true],
- ['03-lane','lane',5,true,3.5,117,-8,117,12],
- ['04-glass','facade',4.5,true,9.37,0,0,-38,-21],
- ['05-lab','gallery',4.5,true,2.75,82,67,-18,-5],
- ['06-shower','piers',4,false,0,52,-22,-25,-4,false,true],
- ['07-facade','facade',4,true,0,54,-45,-19,5,false,true]
+ ['01-overlook','hillside',4,true,0,-44,139,15,-38,false,true],
+ ['02-tower','tower',4.5,true,0,128,-84,17,36,false,true],
+ ['03-road','lane',5,true,2,65,-23,65,-116],
+ ['04-rain','lane',5.5,false,3,-15,-3,-126,-58],
+ ['05-cycle','lane',5.9,true,11.25,-127,-313,-72,-225],
+ ['06-laboratory','gallery',4.5,false,2.75,83,62,-18,-15],
+ ['07-door','facade',4.5,true,9.37,0,0,-38,-21],
+ ['08-pier','piers',4,false,0,54,-32,7,-62,false,true],
+ ['09-reef','pools',4.5,true,0,-64,18,-88,24,false,true],
+ ['10-open','sea',4,true,0,26,-37,-41,21,false,true],
+ ['11-facade','facade',4.5,true,0,79,-45,-17,5,false,true]
 ]
-// A continuous, human-height route, controlled only by W and dragging.
-// The shoulder after the pier is narrower than the dry beach beyond it.
-function passagePan(time){
- const s=(start,end)=>{let x=Math.max(0,Math.min(1,(time-start)/(end-start)));return x*x*(3-2*x)}
- const x=-64*s(5.83,6.51)+48*s(7.22,8.46)-25*s(9.34,12.66)+818*s(16.42,22.68)
- const y=12-55*s(3,6.5)+29*s(7.27,10.1)-29*s(10.2,13.91)+92*s(14,21.65)
- return [x,y]
-}
 const browser=await chromium.launch({channel:'chrome',args:['--ignore-gpu-blocklist']})
 let movie,done,completed=false
 try{
@@ -65,7 +61,7 @@ try{
  }
  const roll=steps=>page.evaluate(n=>{for(let j=0;j<n;j++)window.frame()},steps)
  for(const [name,place,seconds,day,lead,x0,x1,y0,y1,side,observe] of shots){
-  if(proof&&process.argv.includes('--coast-only')&&!/strand|yard|passage/.test(place))continue
+  if(proof&&process.env.SHOT&&!name.startsWith(process.env.SHOT))continue
   await page.evaluate(([place,day,observe])=>{
    const choice=document.querySelector('#visitor-places')
    const mode=observe?'observe':'walk'
@@ -81,18 +77,19 @@ try{
   await roll(3)
   if(!observe)await page.keyboard.down('w')
   if(lead)await roll(Math.round(lead*60))
-  // Sweep the planted bed while moving parallel to the stair, then
-  // countersteer into the opening toward the sea in the closing shot.
+  // The side step holds the view along the wire fence.
   if(side)await page.keyboard.down('d')
   await page.mouse.move(sx,sy);await page.mouse.down()
   const count=Math.round(seconds*30)
   let start,end,prev,still=0,longest=0,priorFrame,repeats=0
   for(let i=0;i<count;i++){
-   if(place==='passage'&&i===30*17)await page.keyboard.up('w')
+   if(name==='05-cycle'&&i===115)await page.keyboard.down('a')
    const t=i/(count-1),a=t*t*(3-2*t)
-   const [dx,dy]=place==='passage'?passagePan(i/30):[x0+(x1-x0)*a,y0+(y1-y0)*a]
+   const delay=name==='05-cycle'?Math.max(0,(t-.43)/.57):t
+   const pan=delay*delay*(3-2*delay)
+   const [dx,dy]=[x0+(x1-x0)*pan,y0+(y1-y0)*a]
    await page.mouse.move(sx+dx,sy+dy)
-   const capture=!proof||i===0||i===count-1||place==='passage'&&i%60===0
+   const capture=!proof||i===0||i===count-1||i===Math.floor(count/2)
    const data=await page.evaluate(capture=>{
     window.frame();window.frame()
     const live=document.querySelector('#harbor-live')
@@ -102,7 +99,7 @@ try{
    },capture)
    start??=data
    end=data
-   if(prev&&!observe&&(place!=='passage'||i<30*17)){
+   if(prev&&!observe){
     const dist=Math.hypot(data.position[0]-prev[0],data.position[2]-prev[2])
     still=dist<.006?still+1:0
     longest=Math.max(longest,still)
@@ -121,7 +118,7 @@ try{
    }
   }
   await page.keyboard.up('w')
-  if(place==='passage')assert(end.position[2]<-27,'Failed to emerge on the south beach')
+  if(name==='05-cycle')await page.keyboard.up('a')
   if(side)await page.keyboard.up('d')
   await page.mouse.up()
   console.log(name,start.position,start.heading,'→',end.position,end.heading,'still',longest)

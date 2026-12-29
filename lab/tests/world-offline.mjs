@@ -35,12 +35,12 @@ if(await page.locator('#visitor-places option[value="walk:strand"]').count()){
  assert.doesNotMatch(await page.locator('.tide').innerText(),/[а-яё]/i)
  console.log('offline strand',report.metres,report.turned)
 }
-await page.goto(pathToFileURL(process.argv[3]??'release/0.9.9/Фотосверка.html').href)
+await page.goto(pathToFileURL(process.argv[3]??'release/0.10.0/Фотосверка.html').href)
 await page.waitForFunction(()=>[...document.querySelectorAll('figure img')].every(i=>i.complete&&i.naturalWidth>0))
-await page.locator('figure a').first().click()
+await page.locator('figure:visible a').first().click()
 await page.locator('dialog[open] img').first().waitFor()
 if(await page.locator('dialog #slide').count()){
- assert.equal(await page.locator('figure').count(),119)
+ assert.equal(await page.locator('figure').count(),157)
  await page.waitForFunction(()=>[...document.querySelectorAll('dialog img')].every(i=>i.complete&&i.naturalWidth))
  await page.locator('#slide').fill('27')
  const image=page.locator('#now')

@@ -47,7 +47,7 @@ describe('harbor rendering',()=>{
   expect(reflections).toBe(6)
  })
  it('reprojects a small step on the strand and refreshes under the piers and on rotation',()=>{
-  const water=new T.Mesh(),scene=new T.Scene(),camera=new T.PerspectiveCamera()
+  const water=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial()),scene=new T.Scene(),camera=new T.PerspectiveCamera()
   let renders=0
   water.onBeforeRender=()=>{renders++}
   cacheMirror(water)
