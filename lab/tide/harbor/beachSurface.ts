@@ -131,7 +131,20 @@ const surface=`
   vec3 understoryTint=diffuseColor.rgb*clamp(.61+1.47*groundLayer.tint,.62,1.69);
   vec3 leafMould=mix(vec3(.057,.063,.025),vec3(.163,.139,.070),mineral);
   leafMould*=clamp(.39+3.86*pebbles.r+1.5*leaves.g,.42,1.59);
-  gravelTint=mix(gravelTint,mix(understoryTint,leafMould,.68),mulch*.96);
+  // A jagged edge of dry litter and small stones under the low foliage.
+  // The worn centre is retained. Use wind-swept shingle at a smaller
+  // scale here, preserving the distinct wet profile below the bank.
+  float sheltered=smoothstep(8.,18.,easting)*(1.-smoothstep(22.,53.,cameraRange));
+  float brokenEdge=clamp(mulch+.59*(shingle.r-.13)+.76*(pebbles.g-.16),0.,1.);
+  float rooting=mix(mulch,smoothstep(.11,.86,brokenEdge),sheltered*.74);
+  float seedDust=clamp(3.35*pebbles.r+1.28*shingle.g+.21*mineral,.0,1.);
+  vec3 warmBed=mix(vec3(.047,.056,.019),vec3(.24,.176,.095),seedDust);
+  leafMould=mix(leafMould,warmBed,sheltered*.63);
+  gravelTint=mix(gravelTint,mix(understoryTint,leafMould,.68),rooting*.96);
+  float cobbleEdge=1.-smoothstep(.18,.72,abs(track-.51));
+  float pockets=smoothstep(.62,.92,seedDust+.18*groundLayer.height);
+  gravelTint=mix(gravelTint,grit.tint*vec3(.73,.63,.49),sheltered*cobbleEdge*pockets*.44);
+  gravelTint*=mix(1.,clamp(.63+1.71*pebbles.g+.66*grit.height,.53,1.49),sheltered*.81);
   diffuseColor.rgb=mix(diffuseColor.rgb,gravelTint,detailAlpha*.97);
   float puddle=smoothstep(.3,.73,damp)*(.70+.30*(1.-groundLayer.height));
   float sheen=(1.-smoothstep(.17,.42,shoreZ))*(.32+.68*washMemory);
