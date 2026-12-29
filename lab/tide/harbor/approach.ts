@@ -3,7 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {architecturePortal,brushedFinish,entranceGlass} from './architecturePortal'
 import {emblem} from './facadeStudy'
-import probe from './court-probe.jpg'
+import {glazingMaps} from './glazing'
 import stone from './yardSurveyConcrete.jpg'
 import grit from './entry-stone.jpg'
 import sandNormal from './entry-grain.jpg'
@@ -13,8 +13,8 @@ import pores from './concrete_wall_006-nor_gl.jpg'
 // Looking from the parking court towards the doors. Local metres.
 export async function approach(){
  const root=new T.Group();root.name='Raised approach'
- const [portal,[wall,grain,relief,view,micro,weather]]=await Promise.all([
-  architecturePortal(),Promise.all([stone,grit,pores,probe,sandNormal,weathering].map(url=>new T.TextureLoader().loadAsync(url)))
+ const [portal,optics,[wall,grain,relief,micro,weather]]=await Promise.all([
+  architecturePortal(),glazingMaps(),Promise.all([stone,grit,pores,sandNormal,weathering].map(url=>new T.TextureLoader().loadAsync(url)))
  ])
  root.add(portal)
  for(const t of [wall,grain,relief,micro,weather]){t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=6}
@@ -189,10 +189,9 @@ export async function approach(){
   const y=height(start+(j+.5)*run)
   for(const offset of [.052,.073,.094])box(soil,start+j*run+offset,y+.003,z,.007,.005,2.73)
  }
- // Panorama rendered at the actual door, never a background. Reflect
- // the eye ray through each pane and correct for the offset from the probe.
- view.colorSpace=T.SRGBColorSpace;view.wrapS=T.RepeatWrapping
- entranceGlass(glass,view,weather)
+ // The door remains the physical collision surface, independent of
+ // the transparent coating and weather state.
+ entranceGlass(glass,weather,optics)
  brushedFinish(metal)
  glass.envMapIntensity=1.23
  glass.normalMap=relief;glass.normalScale.setScalar(.013)

@@ -604,7 +604,7 @@ export async function campusArchitecture(){
  cutLandwardGallery(surveyed);cutLandwardGallery(existing)
  openWorkrooms(surveyed)
  const sampleGlass=new T.MeshStandardMaterial({name:'Sample room glazing',map:maps.cast,color:0x8bb4b8,roughness:.19,metalness:.12})
- entranceGlass(sampleGlass,maps.court,maps.mineral,false)
+ entranceGlass(sampleGlass,maps.mineral)
  const entrance=new Fabric()
  const entranceBadge=landwardGallery(entrance,{wall:precast,cover:covered,shade:deep,frame:sill,light:fascia,seal,roof:membrane,inland:inlandGlass,inner:interiors[2],reflect:glass[0],sampleGlass,lamp})
  const west=entrance.finish()
