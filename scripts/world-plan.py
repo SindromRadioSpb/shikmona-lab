@@ -68,8 +68,13 @@ def section(y,label,items,colour):
         text(1243,line+13,photo,19,muted)
         pin(x,z,key,colour)
 text(42,24,'Шикмона  /  План прогулки',47,ink,True)
-text(45,84,'Хайфа    ·    Проекция 3D-модели на горизонтальную плоскость    ·    0.9.8',21,muted)
+text(45,84,'Хайфа    ·    Проекция 3D-модели на горизонтальную плоскость    ·    0.9.9',21,muted)
 text(1628,67,'СРЕДИЗЕМНОЕ МОРЕ     /     ИЗРАИЛЬ',18,muted,True,'ra')
+# Route swept by WalkSurface in both directions, drawn in the same coordinates.
+route=[(11.715,-1.95),(12.22,-7.3),(12.48,-10.98),(13.62,-16.3),(13.84,-20),(16,-26),(19,-32),(20,-44),(25.7,-64)]
+trace=[(42+place(x,z)[0],128+place(x,z)[1]) for x,z in route]
+d.line(trace,fill=paper,width=11,joint='curve')
+d.line(trace,fill='#ac4528',width=6,joint='curve')
 section(146,'Стартовые точки',[
  ('1',11.715,-1.95,'Под корпусом','152, 153  ·  дорожка у воды'),
  ('2',9,-44,'У служебного двора','037, 125  ·  калитка и навес'),
@@ -82,12 +87,12 @@ section(755,'Ориентиры',[
  ('Б',-12.93,-21.74,'Подъёмная рама','037  ·  южная стена'),
  ('В',41,-69,'Камни у пляжа','022  ·  три выступа куркара')],'#154c59')
 text(1190,1111,'Числа под названиями — номера фото.',19,muted)
-text(1190,1142,'План показывает реконструкцию.',19,muted)
+text(1190,1142,'Линия соединяет проход и тропу.',19,muted)
 text(1190,1173,'Высота глаз при ходьбе — 1,68 м.',19,muted)
 text(298,240,'С Р Е Д И З Е М Н О Е   М О Р Е',19,'#285a6b',True,'mm')
 text(641,1120,'К  С К Л О Н У  К А Р М Е Л Я',17,'#5e6b5b',True,'mm')
 d.polygon([(99,168),(84,216),(99,206),(114,216)],fill=ink);text(99,146,'С',18,ink,True,'ma')
 for i in range(2):d.rectangle((82+i*70,1158,152+i*70,1167),outline=ink,fill=ink if not i else paper)
 for i in range(3):text(82+i*70,1173,str(i*10)+(' м' if i==2 else ''),16,ink,True,'ma')
-im.save(root/'docs/world-098-map.png')
+im.save(root/'docs/world-099-map.png')
 im.thumbnail((990,740));im.save(root/'build/map-review.png')

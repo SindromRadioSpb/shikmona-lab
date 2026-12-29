@@ -74,7 +74,23 @@ function elevation(x:number,z:number){
  const pool=Math.max(67-px,px-88,-130-pz,pz+103)
  const piles=Math.max(-5-px,px-29,-15-pz,pz-16)
  ground=excavation(pool,ground,-2.6)
- return carmelHeight(x,z,excavation(piles,ground,-2.8))
+ ground=excavation(piles,ground,-2.8)
+ // The blanket footing cut left a channel through the sand visible in
+ // 125 and 152. Rebuild only the sheltered south return. The taper passes
+ // below the existing sill and joins the surveyed beach outside the piles.
+ if(px> -14&&px<24&&pz< -5&&pz> -31){
+  const width=T.MathUtils.smoothstep(px,8,12)
+  const cut=T.MathUtils.smoothstep(-pz,5.15+4.55*width,7.84+4.31*width)
+  const inland=T.MathUtils.smoothstep(px,-14,-5)
+  const shoreX=14.8+T.MathUtils.smoothstep(-pz,16,26)*8.2+.28*Math.sin(1.72*pz)+.18*Math.sin(px*1.9+pz*.74)
+  const shelf=Math.min(1.23,.22+.117*Math.max(0,-pz-16)+.036*Math.max(0,8-px))
+  const wear=.018*Math.sin(px*2.62+pz*1.97)+.014*Math.sin(px*6.1-pz*2.6)+.036*Math.sin(px*.73+pz*1.2)
+  const apron=shelf+wear*(.25+.75*T.MathUtils.smoothstep(-pz,16,21))
+  const depth=Math.min(apron,(shoreX-px)*.39)
+  const merge=inland*cut*(1-T.MathUtils.smoothstep(-pz,24,30))*(1-T.MathUtils.smoothstep(px,21,24))
+  ground=mix(ground,Math.max(ground,depth),merge)
+ }
+ return carmelHeight(x,z,ground)
 }
 let sampleTriangles:ReturnType<typeof triangleSurface>|undefined
 // The water can load before the geometry is built, so keep the calibrated
@@ -126,7 +142,8 @@ async function topography(signal:AbortSignal){
   const x=(xs[i]+xs[i+1])*.5,z=(zs[j]+zs[j+1])*.5,edge=strand(x,z)
   const south=edge.pz< -24&&edge.pz> -134&&edge.px> -53
   const track=south&&edge.pz> -89&&Math.abs(edge.px-wheelLine(edge.pz))<4.2
-  if(track||south&&edge.setback> -4&&edge.setback<10)refined[j*cols+i]=16
+  const southReturn=edge.px> -11&&edge.px<24&&edge.pz< -9&&edge.pz> -28
+  if(southReturn||track||south&&edge.setback> -4&&edge.setback<10)refined[j*cols+i]=16
   else if(edge.confidence>.02&&Math.abs(edge.setback)<16&&Math.abs(x)<230&&Math.abs(z)<230)refined[j*cols+i]=8
   else if(south&&edge.pz> -107&&edge.setback>0&&edge.setback<41)refined[j*cols+i]=8
   else if(south&&edge.setback>0&&edge.setback<45)refined[j*cols+i]=4

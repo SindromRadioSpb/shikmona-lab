@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {southService} from './southService'
 import {marineApron,talus} from './marineApron'
 import poreUrl from './tidal-grain.webp'
 import returnUrl from './tidal-concrete.glb?url'
@@ -78,7 +79,7 @@ export function removeCircularFoundation(model:T.Object3D){
  })
 }
 
-export const passageRubble=(maps:Parameters<typeof talus>[1])=>talus(pos,maps)
+export const passageRubble=(floor:Parameters<typeof talus>[1],maps:Parameters<typeof talus>[2])=>talus(pos,floor,maps)
 export async function fieldPassage(){
  const loader=new T.TextureLoader()
  const [relief,[front,side,ceiling,tread,concrete,normal,pier,gravel,abrasion,oxidation,weather,pores]]=await Promise.all([
@@ -592,7 +593,7 @@ export async function fieldPassage(){
    store(form,new T.BoxGeometry(1.145,.011,1.367).translate(x,height,z))
   }
  }
- const group=new T.Group();group.add(relief.scene,apron);group.name='Seaward passage and recessed windows — field study 152'
+ const group=new T.Group();group.add(relief.scene,apron,southService(weather,pores));group.name='Seaward passage and recessed windows — field study 152'
  for(const [m,parts] of batches){
   const merged=mergeGeometries(parts);const mesh=new T.Mesh(merged,m);mesh.castShadow=m!==glass;mesh.receiveShadow=true;group.add(mesh)
   parts.forEach(g=>g.dispose())

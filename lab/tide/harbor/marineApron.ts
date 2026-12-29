@@ -50,7 +50,7 @@ export function marineApron(pos:Spot,mat:T.MeshStandardMaterial){
 
  return group
 }
-export function talus(pos:Spot,maps:{capping:T.Texture,rockNormal:T.Texture,specimens:Specimens}){
+export function talus(pos:Spot,floor:(x:number,z:number)=>number,maps:{capping:T.Texture,rockNormal:T.Texture,specimens:Specimens}){
  const group=new T.Group()
  let state=15298
  const random=()=>((state=Math.imul(state,1664525)+1013904223|0)>>>0)/4294967296
@@ -66,7 +66,7 @@ export function talus(pos:Spot,maps:{capping:T.Texture,rockNormal:T.Texture,spec
    const r=main?.12+random()*.309:.003+random()**3*.035
    const atEnd=random()>.52
    const s=atEnd?19.09+random()**2*(small?.32:1.41):15.1+4*random()
-   const t=atEnd?-.29+random()*2.61:.38-random()**2*(small?.28:1.05)
+   const t=atEnd?-1.68+random()*1.86:.38-random()**2*(small?.28:1.05)
    const h=main?r*(.3+.21*random()):r*(.38+.48*random())
    const above=small&&random()<.67
    if(above){
@@ -81,5 +81,27 @@ export function talus(pos:Spot,maps:{capping:T.Texture,rockNormal:T.Texture,spec
   }
   group.add(mesh)
  }
+ const drift=new T.InstancedMesh(maps.specimens.flake,mat,480)
+ drift.name='Shell wrack / southern beach';drift.receiveShadow=true
+ const item=new T.Object3D()
+ let count=0
+ for(let cluster=0;cluster<40;cluster++){
+  const cx=1.1+random()*17.8,cz=-14.2-random()*12.1
+  const reach=.27+random()*.84
+  for(let j=0;j<12;j++){
+   const x=cx+reach*(random()+random()-1),z=cz+(random()-.5)*reach*.91
+   if(x<4.69&&x>.12&&z< -15.72&&z> -18.84||x>11.3&&z> -16.8)continue
+   const h=floor(x,z)
+   if(h<.08)continue
+   const r=.007+random()**4*.078
+   item.position.set(x,h-.07*r,z)
+   item.scale.set(r,r*(.29+.27*random()),r*(.46+.39*random()))
+   item.rotation.set(.23*(random()-.5),random()*6.28,.21*(random()-.5),'YXZ')
+   item.updateMatrix()
+   drift.setMatrixAt(count,item.matrix)
+   drift.setColorAt(count++,new T.Color(0xc3b39d).multiplyScalar(.52+random()*.81))
+  }
+ }
+ drift.count=count;group.add(drift)
  return group
 }

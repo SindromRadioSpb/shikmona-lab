@@ -53,7 +53,7 @@ function pack(src){
 export default {
  name:'harbor-static-layers',apply:'build',enforce:'pre',
  async load(id){
-  const match=id.replaceAll('\\','/').match(/\/(?:tide\/harbor\/(?:shore|campus|worn-stones|dockside|littoral|littoral-palms|tidal-concrete|architecture-portal|architecture-rooms)|tide\/world\/room|bench\/bench)\.glb\?url$/)
+  const match=id.replaceAll('\\','/').match(/\/(?:tide\/harbor\/(?:shore|campus|worn-stones|dockside|littoral|littoral-palms|tidal-concrete|gull|architecture-portal|architecture-rooms)|tide\/world\/room|bench\/bench)\.glb\?url$/)
   if(!match)return
   const name=match[0].split('/').at(-1).split('?')[0],src=await readFile(id.split('?')[0])
   if(originals[name]&&createHash('sha256').update(src).digest('hex')!==originals[name]){

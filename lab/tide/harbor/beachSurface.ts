@@ -50,7 +50,8 @@ const surface=`
  float northApron=(1.-smoothstep(26.,31.,ss.y))*smoothstep(12.,17.,ss.y)
    *smoothstep(-67.,-57.,ss.x)*(1.-smoothstep(-3.,2.,ss.x));
  float strandWidth=beachEdge.y*(1.-smoothstep(9.,20.,easting))*smoothstep(-3.,-.18,easting);
- float shoreZone=max(max(southern,northApron),strandWidth);
+ float leeBeach=smoothstep(10.,13.,-ss.y)*(1.-smoothstep(22.,30.,-ss.y))*smoothstep(-10.,-4.,ss.x);
+ float shoreZone=max(max(southern,northApron),max(leeBeach,strandWidth));
  float detailAlpha=shoreZone*(1.-smoothstep(41.,123.,cameraRange));
  vec2 wetSlope=vec2(0.);
  vec2 gradX=dFdx(ss),gradY=dFdy(ss);
@@ -127,6 +128,12 @@ const surface=`
   float scour=ss.y+.24*ss.x+.32*sin(.76*ss.x+ss.y*.16);
   float crossRibs=sin(41.*scour+2.*vein)*(1.-smoothstep(.015,.11,fwidth(scour)));
   gravelTint*=1.+polished*(.20+.43*(mineral-.5))-pressure*(.32+.16*crossRibs+.37*(vein-.43));
+  // Contact of the twin doors, conduit and footings on the south bench.
+  vec2 pad=max(vec2(0.),abs(ss-vec2(2.42,-17.26))-vec2(2.19,1.43));
+  float seat=length(pad);
+  float duct=length(max(vec2(0.),abs(ss-vec2(3.775,-12.99))-vec2(.16,2.85)));
+  float foundation=exp(-seat*4.9)*.48+exp(-seat*18.)*.28+.32*exp(-duct*6.);
+  gravelTint*=1.-min(.79,foundation);
   float mulch=clamp(turfWeight-.16*track,0.,1.)*(1.-polished);
   vec3 understoryTint=diffuseColor.rgb*clamp(.61+1.47*groundLayer.tint,.62,1.69);
   vec3 leafMould=mix(vec3(.057,.063,.025),vec3(.163,.139,.070),mineral);

@@ -462,11 +462,17 @@ def build():
  camera('14 Bulkhead',(12.13,2,-4.44),(11.02,2.815,-5.26),55)
  camera('15 Entrance',(-37,4.336,-8.42),(-25,3.5,-8.49),55)
  camera('16 Hose',(-54.5,3.36,7.6),(-53.19,2.687,6.39),55)
+ camera('17 Vestibule',(-29.9,4.34,-8.46),(-28,4,-8.46),55)
+ camera('18 Laboratory',(-28.73,3.34,-12.22),(-26.71,3.28,-11.76),55)
+ camera('19 Spalling',(11.84,2,-3.22),(11.1,1.36,-4.46),55)
+ camera('20 Service doors',(3,2.67,-21),(2.41,2.18,-18.6),55)
+ camera('21 Shore exit',(13.05,1.96,-12.8),(14.1,.46,-17.5),55)
+ camera('22 Palms',(-63,3.32,8.1),(-48,9.14,3),55)
  camera('06 Court return',(-38,3.34,-13),(-22,5,-8),55)
  marine_air()
  bpy.context.view_layer.update()
  credits=bpy.data.texts.new('Sources and licences')
- for path in [lib/'CREDITS.md',root/'docs/WORLD-VEHICLES-RU.md',root/'docs/WORLD-FABRIC-RU.md',root/'docs/WORLD-BEACH-RU.md',root/'docs/WORLD-GARDEN-RU.md',root/'docs/WORLD-RIDGE-RU.md',root/'docs/WORLD-NATURE-RU.md',root/'docs/ARCH-098.md',root/'docs/COAST-098.md',root/'docs/LIGHT-098.md',lib/'shore-credits.md',lib/'landscapeSources.md']:
+ for path in [lib/'CREDITS.md',root/'docs/WORLD-VEHICLES-RU.md',root/'docs/WORLD-FABRIC-RU.md',root/'docs/WORLD-BEACH-RU.md',root/'docs/WORLD-GARDEN-RU.md',root/'docs/WORLD-RIDGE-RU.md',root/'docs/WORLD-NATURE-RU.md',root/'docs/ARCH-099.md',root/'docs/COAST-099.md',root/'docs/LIGHT-099.md',lib/'shore-credits.md',lib/'landscapeSources.md']:
   credits.write(path.read_text(encoding='utf8')+'\n\n')
  bpy.ops.file.pack_all()
  say('objects',len(bpy.data.objects),'faces',sum(len(m.polygons) for m in bpy.data.meshes))

@@ -98,7 +98,13 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  }
  function describeSpot(){
   const note=get('tide-description'),point=shot(selected)
-  note.textContent=observing?point.description:'Вы находитесь в едином мире. Осматривайтесь на месте или двигайтесь по доступной поверхности.'
+  const hints:Partial<Record<Landmark,string>>={
+   passage:'Пройдите под перекрытием к светлому проёму. За опорой дорожка выходит на песок. Вдоль воды можно дойти до береговой тропы.',
+   strand:'Идите к институту вдоль воды. У выступающих камней сверните на узкую дорожку под корпусом.',
+   facade:'Подойдите к стеклянным дверям. За ними видны тамбур и панно с видом на риф. Обстановка воссоздана по предположению.',
+   gallery:'Посмотрите в окна рядом с пальмой. Оборудование лаборатории за стеклом показано условно.'
+  }
+  note.textContent=observing?point.description:hints[selected]??'Вы находитесь в едином мире. Осматривайтесь на месте или двигайтесь по доступной поверхности.'
   get('visitor-kind').textContent=observing?'Наблюдение':'Прогулка'
   get('visitor-place').textContent=!observing&&selected==='gallery'?'Подход с суши':!observing&&selected==='facade'?'Входная лестница':point.title
   get<HTMLSelectElement>('visitor-places').value=(observing?'observe:':'walk:')+selected
