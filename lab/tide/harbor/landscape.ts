@@ -119,6 +119,8 @@ export function meshFloor(x:number,z:number){
 export {meshFloor as groundHeight}
 // Everything inside the walkable coast is planted by coastField.ts.
 const managed=(x:number,z:number)=>inField((x-9)*cs-(z-6)*sn,(x-9)*sn+(z-6)*cs)
+/** Surveyed trees inside the walkable coast: x, z and height in world metres. */
+export const treeSites:[number,number,number][]=[]
 /** Growth, wear and distance to the water at a point of the walking frame. */
 export function coastHabitat(){
  const blocked=exclusion()
@@ -376,6 +378,7 @@ async function vegetation(gust:{value:number},leaf:T.MeshStandardMaterial){
  atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4
  // Wait for the final terrain triangles before planting.
  return (shade:RidgeContact,leafTexture:T.Texture)=>{
+ treeSites.length=0
  const group=new T.Group(),blocked=exclusion()
  group.add(districtGroves(groves,meshFloor,blocked,shade,leafTexture,atlas))
  group.add(coastalBelt(meshFloor,strand,atlas,shade,blocked,gust,leaf),escarpments(meshFloor,blocked,rock,shade))
@@ -411,6 +414,7 @@ async function vegetation(gust:{value:number},leaf:T.MeshStandardMaterial){
  function specimen(x:number,z:number,h:number){
   const ground=meshFloor(x,z)
   if(ground<.53||openApron(x,z)||blocked(x,z))return
+  if(managed(x,z)){treeSites.push([(x-9)*cs-(z-6)*sn,(x-9)*sn+(z-6)*cs,h]);return}
   eye.set(x,ground-Math.max(.16,h*.055),z)
   q.setFromAxisAngle(axis,random()*Math.PI*2);scale.setScalar(h/4.53)
   scale.x*=.82+.35*random();scale.z*=.84+.30*random()
@@ -428,7 +432,7 @@ async function vegetation(gust:{value:number},leaf:T.MeshStandardMaterial){
  for(const [x,z,h,tile] of plants.crowns){
   if(openApron(x,z)||blocked(x,z))continue
   const d=Math.hypot(x,z)
-  if(tile<2&&d<184&&yard.length<36){specimen(x,z,h);continue}
+  if(tile<2&&d<184&&(managed(x,z)?treeSites.length<60:yard.length<36)){specimen(x,z,h);continue}
   const y=meshFloor(x,z)
   if(d<173&&tile<2)continue
   grove(x,z,y,h,tile,.81+.56*random())

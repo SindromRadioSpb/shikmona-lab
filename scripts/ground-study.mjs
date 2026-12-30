@@ -18,6 +18,7 @@ export const views={
  fieldDown:[-30,-55,-60,-50],farField:[-70,-60,-90,-4],farDown:[-70,-60,-90,-42],
  back:[-60,-55,60,-6],hillFoot:[-110,-40,-90,2],hillDown:[-110,-40,-100,-35],
  roadside:[-120,0,-90,0],northLawn:[-70,25,-120,-6],northDown:[-70,25,-120,-40],
+ verge:[-6,-66,-20,-8],bushNear:[-14,-62,-75,-14],treeNear:[-66,-58,-60,8],trackWest:[-24,-47,-90,-4],
  yardEdge:[-40,-32,-120,-10],southWalk:[-20,-90,-60,-6],southCarmel:[10,-90,-75,2]
 }
 const chosen=args.filter(a=>views[a]);const list=chosen.length?chosen:Object.keys(views)
@@ -26,7 +27,7 @@ const srv=await createServer({configFile:resolve(source,'lab/vite.config.mjs'),l
   if(!id.endsWith('/tide/exterior.ts'))return
   assert(code.includes('  cacheMirror(water.water)'))
   return code.replace('  cacheMirror(water.water)',`  globalThis.survey={T,gl,scene,cam,nav,walkGround,terrain,campus,sun,
-   look(x,z,y,p){const eye=nav.spawn(x,z,walkGround(x,z),3);walker.place(eye??V(x,walkGround(x,z)+EYE_HEIGHT,z));rig.reset();yaw=y*Math.PI/180;pitch=p*Math.PI/180;cam.fov=visitorFov(cam.aspect);cam.near=.045;lensShift=undefined;frame();visitorLook();aimSun();globalThis.plains?.update(cam);paint();return [...cam.position.toArray(),!!eye]},
+   paint,look(x,z,y,p){const eye=nav.spawn(x,z,walkGround(x,z),3);{const at=eye??V(x,walkGround(x,z)+EYE_HEIGHT,z);if(typeof walker!=='undefined'){walker.place(at);rig.reset()}else cam.position.copy(at)}yaw=y*Math.PI/180;pitch=p*Math.PI/180;cam.fov=visitorFov(cam.aspect);cam.near=.045;lensShift=undefined;frame();visitorLook();if(typeof aimSun!=='undefined')aimSun();globalThis.plains?.update(cam);paint();return [...cam.position.toArray(),!!eye]},
    setTime(t){clock=t;gust.value=t;sea.water.material.uniforms.time.value=t}}
   cacheMirror(water.water)`)
  }}]})
@@ -62,6 +63,18 @@ try{
   await page.waitForTimeout(120);await page.evaluate(v=>survey.look(...v),views[name])
   await page.screenshot({path:resolve(dir,name+'.jpg'),type:'jpeg',quality:90})
   console.log(name,at.map(v=>typeof v==='number'?+v.toFixed(2):v).join(' '))
+ }
+ if(flag('cost')){
+  // Milliseconds of a complete, synchronised frame while stepping forward.
+  const cost=await page.evaluate(views=>{
+   const g=survey.gl,c=g.getContext(),px=new Uint8Array(4),out={},sync=()=>{g.setRenderTarget(null);c.readPixels(0,0,1,1,c.RGBA,c.UNSIGNED_BYTE,px)}
+   for(const [name,[x,z,y,p]] of Object.entries(views)){
+    const t=[];for(let i=0;i<26;i++){survey.setTime(7+i*.05);const a=performance.now();survey.look(x-i*.09,z,y,p);sync();t.push(performance.now()-a)}
+    out[name]=+t.slice(6).sort((a,b)=>a-b)[10].toFixed(1)
+   }
+   return out
+  },Object.fromEntries(['beachInland','duneSouth','farField','hillFoot','yardEdge'].map(k=>[k,views[k]])))
+  console.log('ms',JSON.stringify(cost))
  }
  const info=await page.evaluate(()=>{const g=survey.gl;g.info.autoReset=false;g.info.reset();g.setRenderTarget(null);g.render(survey.scene,survey.cam);return ({calls:survey.gl.info.render.calls,tris:survey.gl.info.render.triangles,geometries:survey.gl.info.memory.geometries,textures:survey.gl.info.memory.textures})})
  console.log('loaded ms',loaded,'total ms',Date.now()-started,JSON.stringify(info),errors.length?'ERRORS '+errors.join('\n'):'no errors')

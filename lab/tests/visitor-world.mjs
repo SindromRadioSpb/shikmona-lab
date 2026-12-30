@@ -27,10 +27,14 @@ try {
  await page.locator('#harbor-home').click();await canvas.focus();await page.keyboard.down('w');await page.waitForTimeout(1500);await page.keyboard.up('w');await page.waitForTimeout(300);await shot('world-passage-walk')
  const walked=await state();assert.notEqual(walked.visitorPosition,start.visitorPosition)
  // Collision with the wall and the water edge: position must stop rather than fall or tunnel.
- await page.locator('#harbor-home').click();await canvas.focus();await page.keyboard.down('a');await page.waitForTimeout(1800);await page.keyboard.up('a');const wall=await state();assert(Math.abs(Number(wall.visitorPosition.split(',')[0])-Number(start.visitorPosition.split(',')[0]))<1.2)
+ await page.locator('#harbor-home').click();await canvas.focus();await page.keyboard.down('a');await page.waitForTimeout(1800);await page.keyboard.up('a');const wall=await state(),[wx,wy,wz]=wall.visitorPosition.split(',').map(Number),[sx,sy,sz]=start.visitorPosition.split(',').map(Number)
+ // The visitor slides past the jamb into the door recess; the door leaf at x=9.27 is the limit.
+ assert(wx>9.4&&wx<=sx&&wy===sy&&Math.abs(wz-sz)<.4,wall.visitorPosition)
  await page.locator('#harbor-home').click();await canvas.focus();await page.keyboard.down('d');await page.waitForTimeout(1800);await page.keyboard.up('d');const coast=await state();assert(Math.abs(Number(coast.visitorPosition.split(',')[0])-Number(start.visitorPosition.split(',')[0]))<1.4);console.log('wall and coast',wall.visitorPosition,coast.visitorPosition)
  await page.locator('#harbor-home').click();await canvas.focus();await page.keyboard.down('w');await page.waitForTimeout(800);await page.keyboard.up('w')
- await canvas.focus();await page.keyboard.press('ArrowLeft');const saved=await state()
+ await canvas.focus();await page.keyboard.press('ArrowLeft')
+ // The body coasts for a moment after the key is released.
+ await page.waitForFunction(()=>document.querySelector('#harbor-live').dataset.visitorGait==='still');const saved=await state()
  await page.locator('#visitor-places').selectOption('observe:aerial');await shot('world-aerial');assert.equal((await state()).visitorMode,'observe')
  await page.locator('#visitor-return').click();await shot('world-return');assert.equal((await state()).visitorPosition,saved.visitorPosition);assert.equal((await state()).visitorHeading,saved.visitorHeading)
  await page.reload();await page.locator('#harbor-live[data-ready=true]').waitFor({timeout:150000});await shot('world-reload');assert.equal((await state()).visitorPosition,saved.visitorPosition)
@@ -39,7 +43,8 @@ try {
  await page.locator('#visitor-return').click();await shot('world-return2')
  await page.locator('#visitor-places').selectOption('walk:yard')
  const yard0=await state(),yardBox=await canvas.boundingBox()
- await page.mouse.click(yardBox.x+yardBox.width*.5,yardBox.y+yardBox.height*.82)
+ // A plain click now captures the mouse for looking; Alt+click walks to the point.
+ await page.keyboard.down('Alt');await page.mouse.click(yardBox.x+yardBox.width*.5,yardBox.y+yardBox.height*.82);await page.keyboard.up('Alt')
  await page.waitForTimeout(1400);assert.notEqual((await state()).visitorPosition,yard0.visitorPosition);console.log('tap ground',yard0.visitorPosition,(await state()).visitorPosition)
  await page.locator('#harbor-compare').click();await page.locator('#harbor-comparison[open]').waitFor();const beforePhoto=await state();await page.waitForTimeout(500);await page.locator('#harbor-comparison form button').click();console.log('photo comparison closed');assert.equal((await state()).visitorPosition,beforePhoto.visitorPosition);assert.equal((await state()).visitorHeading,beforePhoto.visitorHeading)
  // Course mastery stays independent of navigation, and world-off preference survives.
@@ -64,7 +69,7 @@ try {
  const mp=await mobile.newPage();mp.on('pageerror',e=>errors.push(e.message));mp.setDefaultTimeout(150000);await mp.goto(base+'?lang=he#/tide/orbit/yard/walk/day');await mp.locator('#harbor-live[data-ready=true]').waitFor();await mp.screenshot({path:'world-mobile-he.jpg',fullPage:true,type:'jpeg',quality:85});console.log('mobile',await mp.locator('#harbor-live').evaluate(e=>({...e.dataset})),await mp.locator('#harbor-spots').innerText())
  const btn=mp.locator('[data-move=w]'), b=await btn.boundingBox(), cd=await mobile.newCDPSession(mp)
  const old=await mp.locator('#harbor-live').getAttribute('data-visitor-position')
- await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]});await mp.waitForTimeout(1000);await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await mp.waitForTimeout(150)
+ await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]});await mp.waitForTimeout(1000);await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await mp.waitForFunction(()=>document.querySelector('#harbor-live').dataset.visitorGait==='still')
  const after=await mp.locator('#harbor-live').getAttribute('data-visitor-position');assert.notEqual(old,after);console.log('mobile walk',old,after)
  const cb=await mp.locator('#harbor-live canvas').boundingBox(),head=await mp.locator('#harbor-live').getAttribute('data-visitor-heading')
  await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:cb.x+cb.width*.45,y:cb.y+cb.height*.4}]});await cd.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:cb.x+cb.width*.75,y:cb.y+cb.height*.4}]});await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await mp.waitForTimeout(100)

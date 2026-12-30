@@ -113,6 +113,8 @@ export function installFieldGround(mat:T.MeshStandardMaterial,assets:Pick<Assets
    }
    void main() {`).replace(marker,`
    float fieldIn=smoothstep(6.5,14.,easting+3.4*(fieldNoise(ss*.31)-.5)+1.6*(fieldNoise(ss*1.7)-.5));
+   // Asphalt, yards and the surveyed Carmel slopes keep their own material.
+   fieldIn*=(1.-settlement)*(1.-planted)*(1.-.78*smoothstep(205.,350.,length(land)));
    if(fieldIn>.002){
     Cover cover=coastCover(ss,belt.x,belt.y,easting);
     float reach=smoothstep(7.,46.,cameraRange),grain=.5*fieldNoise(ss*2.9)+.5*fieldNoise(ss*7.3);
@@ -131,12 +133,25 @@ export function installFieldGround(mat:T.MeshStandardMaterial,assets:Pick<Assets
     vec3 earth=bed.tint*mix(vec3(.80,.76,.70),vec3(1.05,1.03,1.),cover.broad)*(.70+.42*bed.height)*mix(1.,photo,.34);
     earth*=mix(1.,.80+.36*grain,1.-reach);
     earth*=1.+.16*cover.track;
+    // Light that the stems keep from the soil.
+    earth*=1.-.44*cover.turf*(1.-smoothstep(60.,140.,cameraRange));
     // Beyond the last grass blade the ground itself carries the colour of the stand.
     float stand=smoothstep(34.,110.,cameraRange);
     vec3 sward=mix(vec3(.150,.140,.070),vec3(.300,.236,.158),cover.dry)*(.72+.62*cover.fine);
     earth=mix(earth,sward,stand*cover.turf*.72);
+    // Evergreen maquis on the slopes that nobody walks: dark crowns with
+    // straw and limestone between them, resolved down to two metres.
+    float slopes=smoothstep(150.,240.,-land.x)+smoothstep(-185.,-235.,ss.y);
+    float crowns=fieldNoise(ss*.052+13.)*.42+fieldNoise(ss*.17+7.)*.33+fieldNoise(ss*.47)*.25;
+    float maquis=smoothstep(.45,.56,crowns)*clamp(slopes,0.,1.);
+    // From the observation heights the shrubs stand too far off to be drawn
+    // one by one, so their crowns and the denser straw are carried by the soil.
+    float aloft=smoothstep(11.,30.,cameraPosition.y)*smoothstep(45.,120.,cameraRange);
+    earth=mix(earth,sward*vec3(.62,.66,.58),aloft*cover.turf*.62);
+    maquis=max(maquis,aloft*smoothstep(.37,.52,crowns+.10*(cover.fine-.5))*cover.turf*.88);
+    earth=mix(earth,mix(vec3(.030,.040,.018),vec3(.085,.098,.045),fieldNoise(ss*.83+3.)*.6+.4*cover.fine),maquis*.90);
     earth*=mix(vec3(.80),vec3(.46,.47,.48),fieldRain);
-    float hold=1.-.62*smoothstep(210.,620.,cameraRange);
+    float hold=1.-.45*smoothstep(260.,900.,cameraRange);
     diffuseColor.rgb=mix(diffuseColor.rgb,earth,fieldIn*hold);
     roughnessFactor=mix(roughnessFactor,mix(.97,.66+.2*bed.height,fieldRain),fieldIn);
     wetSlope=mix(wetSlope,bed.slope*1.15*(1.-smoothstep(20.,85.,cameraRange)),fieldIn);
@@ -238,13 +253,13 @@ function cardGeometry(tiles:number[],size:number,sink=0){
 type Habitat=(x:number,z:number)=>{brush:number,path:number,setback:number,blocked:boolean}
 type Shade={plant(x:number,z:number,w:number,v:number,weight:number):void}
 const kinds=[ // model, card edge length and share of the trunk below ground
- {name:'lentisk_a',tile:0,size:2.516,sink:.72,h:[.7,1.7],hue:[.74,.96,.50]},
- {name:'lentisk_b',tile:1,size:1.963,sink:.54,h:[.55,1.3],hue:[.88,1.02,.46]},
- {name:'scrub_a',tile:2,size:3.807,sink:.70,h:[.45,1.15],hue:[.82,.92,.72]},
- {name:'broom_a',tile:3,size:.921,sink:.12,h:[.32,.70],hue:[1.20,1.14,.84]}
+ {name:'lentisk_a',tile:0,size:2.516,sink:.72,h:[1.0,2.15],hue:[.37,.50,.31]},
+ {name:'lentisk_b',tile:1,size:1.963,sink:.54,h:[.85,1.65],hue:[.46,.57,.32]},
+ {name:'scrub_a',tile:2,size:3.807,sink:.70,h:[.70,1.4],hue:[.80,.84,.64]},
+ {name:'broom_a',tile:3,size:.921,sink:.12,h:[.45,.85],hue:[1.20,1.14,.84]}
 ] as const
 
-export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids:T.Object3D[],nav:WalkSurface,floor:(x:number,z:number)=>number,habitat:Habitat,shade:Shade,gust:{value:number}){
+export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids:T.Object3D[],nav:WalkSurface,floor:(x:number,z:number)=>number,habitat:Habitat,trees:readonly (readonly [number,number,number])[],shade:Shade,gust:{value:number}){
  const compact=small(),group=new T.Group();group.name='Open coast'
  const site=survey(gl,ground,solids,compact?1024:2048)
  const shared:Shared={siteMap:{value:site.texture},fieldEye:{value:new T.Vector3()},fieldGust:gust}
@@ -259,7 +274,7 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
   const {geometry,material}=merged(model,name)
   add(ring(geometry,leaf(material.map),shared,nearSpan,(compact?420:3400)*share,.22,101+i,`
    float keep=step(lot,cover.turf*.93+.05*cover.open)*(1.-built)*step(.6,site.x);
-   float size=${grow.toFixed(2)}*(.62+.78*turnLot)*(.70+.5*cover.turf)*fade*keep;
+   float size=${grow.toFixed(2)}*(.52+.68*turnLot)*(.70+.5*cover.turf)*fade*keep;
    fieldRise=clamp(position.y/.2,0.,1.);transformed.xz=turn*transformed.xz;transformed*=size;${bladeMotion}${bladeTint}
    transformed+=vec3(home.x,site.x-.012,home.y);`,bladeFragment))
  })
@@ -270,7 +285,7 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
   add(ring(cardGeometry([a,b],size),leaf(assets.cards),shared,span,count*[.20,.16,.38,.26][i],ahead,201+level*10+i,`
    float keep=step(lot,cover.turf*${level?'.95':'.98'}+.04*cover.open)*(1.-built)*step(.6,site.x);
    float arrive=smoothstep(${(inner*.26).toFixed(1)},${(inner*.46).toFixed(1)},eyeRange);
-   float size=${(grow*(i===3?1.45:1)).toFixed(2)}*(.62+.78*turnLot)*(.70+.5*cover.turf)*fade*keep*arrive;
+   float size=${(grow*(i===3?1.45:1)).toFixed(2)}*(.52+.68*turnLot)*(.70+.5*cover.turf)*fade*keep*arrive;
    fieldRise=clamp(position.y/${(size*.7).toFixed(3)},0.,1.);transformed.xz=turn*transformed.xz;transformed*=size;${bladeMotion}${bladeTint}
    transformed+=vec3(home.x,site.x-.02,home.y);`,bladeFragment))
  }))
@@ -278,7 +293,7 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
  // 2. Loose limestone, from grit to fist size.
  const pale=(m:T.MeshStandardMaterial)=>{
   const out=m.clone();out.roughness=.95;out.metalness=0;out.envMapIntensity=.5
-  out.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nfloat stoneLight=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(vec3(stoneLight),diffuseColor.rgb,.34)*vec3(1.24,1.17,1.04)+.035;')}
+  out.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nfloat stoneLight=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb=mix(vec3(stoneLight),diffuseColor.rgb,.12)*vec3(1.44,1.30,1.08)+vec3(.060,.052,.038);')}
   return out
  }
  ;(['stone_a','stone_b','stone_c'] as const).forEach((name,i)=>{
@@ -309,12 +324,30 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
   const y=floor(x,z);if(y<1||!free(x,z,y))continue
   // Tall evergreens inland, wind-pruned scrub towards the sea.
   const shelter=step(h.setback,20,85),roll=rand(),k=verge?(roll<.06?1:roll<.55?2:3):roll<.26+.14*shelter?0:roll<.50+.10*shelter?1:roll<.76?2:3,kind=kinds[k]
-  const tall=T.MathUtils.lerp(kind.h[0],kind.h[1],rand()**1.5)*(.62+.38*shelter),grow=tall/(kind.size*.9-kind.sink)*(k===2?1.25:1)
+  // Several crowns close into one mound, tallest in the middle.
+  for(let m=0,crowns=verge?2+Math.floor(rand()*3):1+Math.floor(rand()*4),cx=x,cz=z;m<crowns;m++){
+  const x=m?cx+(rand()-.5)*2.1*kind.h[1]:cx,z=m?cz+(rand()-.5)*2.1*kind.h[1]:cz,y=floor(x,z)
+  if(m&&(y<1||habitat(x,z).path>.3||!free(x,z,y)))continue
+  const tall=T.MathUtils.lerp(kind.h[0],kind.h[1],rand()**1.5)*(.62+.38*shelter)*(m?.62+.3*rand():1),grow=tall/(kind.size*.9-kind.sink)*(k===2?1.25:1)
   const wide=grow*(1.05+.35*rand()),reach=kind.size*.36*wide
   const v=.80+.42*rand(),tint=new T.Color(kind.hue[0]*v*(1+.22*c.dry),kind.hue[1]*v,kind.hue[2]*v)
   stands[k].push({x,y,z,reach,tint,matrix:new T.Matrix4().compose(new T.Vector3(x,y-kind.sink*grow,z),turned(rand()*6.28,.16),new T.Vector3(wide,grow,wide))})
   shade.plant(x,z,reach*1.25,reach*1.15,.62);planted++
-  if(tall>1.02)post(nav,x,z,y,reach*.40,tall*.62)
+  // Foliage parts for the visitor. One slim stem per mound stays solid, so
+  // neighbouring crowns can never close into a pocket.
+  if(!m&&tall>1.3)post(nav,x,z,y,.14,tall*.62)
+  }
+ }
+ // Surveyed trees: multi-stemmed crowns of the same evergreen, not sunk.
+ for(const [x,z,h] of trees){
+  const y=floor(x,z);if(y<1||!free(x,z,y))continue
+  const tall=T.MathUtils.clamp(h*.72,2.5,4.6)
+  for(let m=0;m<2;m++){
+   const kind=kinds[2],grow=tall*(m?.72:1)/(kind.size*.68),wide=grow*(1.02+.3*rand()),xx=x+m*(rand()-.5)*tall*.5,zz=z+m*(rand()-.5)*tall*.5,v=.66+.22*rand()
+   stands[2].unshift({x:xx,y:floor(xx,zz),z:zz,reach:kind.size*.4*wide,tint:new T.Color(kind.hue[0]*v,kind.hue[1]*v,kind.hue[2]*v),matrix:new T.Matrix4().compose(new T.Vector3(xx,floor(xx,zz)-.06*grow,zz),turned(rand()*6.28,.1),new T.Vector3(wide,grow,wide))})
+   shade.plant(xx,zz,tall*.42,tall*.38,.60)
+  }
+  post(nav,x,z,y,T.MathUtils.clamp(tall*.15,.35,.65),2.2)
  }
  const bend=(m:T.Material,h:number)=>{
   m.onBeforeCompile=s=>{
@@ -326,13 +359,13 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
       vec2 rootAt=instanceMatrix[3].xz;float sway=sin(.31*rootAt.x-.44*rootAt.y+1.5*fieldGust)+.35*sin(5.*position.x+4.3*fieldGust+rootAt.y);
       transformed.xz+=fieldRise*fieldRise*sway*.016*${h.toFixed(2)};
      #endif`)
-   s.fragmentShader='varying float fieldRise;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=1.42*(.36+.80*smoothstep(.05,.75,fieldRise));').replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
+   s.fragmentShader='varying float fieldRise;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(length(vViewPosition)<.70+.95*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))))discard; // leaves pressed against the lens\ndiffuseColor.rgb*=1.42*(.24+.92*smoothstep(.02,.80,fieldRise));').replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
   }
   m.customProgramCacheKey=()=>'coast-shrub/'+h.toFixed(2);return m
  }
  const crowds=kinds.map((kind,k)=>{
   const plants=stands[k],{geometry,material}=merged(model,kind.name),card=cardGeometry([kind.tile,kind.tile+4],kind.size),h=kind.size*.86
-  const limit=Math.min(plants.length,compact?14:90)
+  const limit=Math.min(plants.length,compact?10:40)
   const near=new T.InstancedMesh(geometry,bend(leaf(material.map),h),Math.max(1,limit)),far=new T.InstancedMesh(card,bend(leaf(assets.cards),h),Math.max(1,plants.length))
   const cast=new T.InstancedMesh(card,new T.MeshBasicMaterial({map:assets.cards,alphaTest:.3,side:T.DoubleSide,colorWrite:false,depthWrite:false}),Math.max(1,plants.length))
   plants.forEach((p,i)=>cast.setMatrixAt(i,p.matrix));cast.count=plants.length;cast.castShadow=true
@@ -362,7 +395,7 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
  })
  hulls.forEach(g=>g.dispose())
 
- const last=new T.Vector3(Infinity,0,0),view=new T.Vector3(),range=compact?9:21
+ const last=new T.Vector3(Infinity,0,0),view=new T.Vector3(),range=compact?7:15
  return {group,counts:{shrubs:stands.map(s=>s.length),rocks:rocks.map(r=>r.length)},
   update(camera:T.Camera){
    const eye=shared.fieldEye.value.setFromMatrixPosition(camera.matrixWorld)

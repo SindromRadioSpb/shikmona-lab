@@ -134,6 +134,7 @@
 #visitor-hint{display:none;position:absolute;left:50%;bottom:16px;translate:-50% 0;margin:0;padding:8px 14px;gap:6px 14px;flex-wrap:wrap;justify-content:center;max-width:calc(100% - 380px);border-radius:10px;background:#0c1f28b8;color:#fff;font-size:13px;line-height:1.5;pointer-events:none;transition:opacity .35s}
 #visitor-hint kbd{font:600 12px/1 inherit;padding:2px 6px;border:1px solid #ffffff70;border-radius:5px;margin-inline-end:3px}
 .harbor-stage:has(#harbor-live[data-look=locked]) :is(#visitor-hint,#visitor-pad,.tide-view,.harbor-zoom){opacity:0;pointer-events:none}
+.harbor-stage:has(#harbor-live[data-visitor-gait]:not([data-visitor-gait=still])) #visitor-hint{opacity:0}
 @media (pointer:fine) and (min-width:900px){#visitor-actions{display:none}#visitor-hint:not([hidden]){display:flex}#visitor-pad{opacity:.62;scale:.8;transform-origin:0 100%}#visitor-pad:hover,#visitor-pad:focus-within{opacity:1}}
 @media(max-width:650px){.harbor-stage{min-height:340px;aspect-ratio:.95}#harbor-spots{gap:8px;padding:9px}.visitor-location{min-width:8rem}.visitor-picker{min-width:9rem;max-width:none;flex:1}.visitor-picker select{font-size:13px}#visitor-help{font-size:12px}#visitor-pad{left:10px;bottom:10px;width:112px;height:112px}#visitor-pad [data-move=w],#visitor-pad [data-move=s]{left:38px}#visitor-pad [data-move=a],#visitor-pad [data-move=d]{top:38px}#visitor-return{min-height:44px}}
 

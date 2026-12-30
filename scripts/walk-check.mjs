@@ -5,8 +5,9 @@ import {spawn} from 'node:child_process'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 mkdirSync('build/ground/walk',{recursive:true})
-const server=spawn(process.execPath,['lab/server.mjs','--silent'],{stdio:['ignore','pipe','inherit']})
-const url=await new Promise((ok,no)=>{server.stdout.on('data',d=>{const m=/http:\S+/.exec(d);if(m)ok(m[0])});setTimeout(()=>no(Error('server')),9000)})
+// Give SITE when several checks share one running server.
+const server=process.env.SITE?undefined:spawn(process.execPath,['lab/server.mjs','--silent'],{stdio:['ignore','pipe','inherit']})
+const url=process.env.SITE??await new Promise((ok,no)=>{server.stdout.on('data',d=>{const m=/http:\S+/.exec(d);if(m)ok(m[0])});setTimeout(()=>no(Error('server')),9000)})
 const browser=await chromium.launch({channel:'chrome',args:['--ignore-gpu-blocklist']})
 const errors=[]
 async function open(options,spot){
@@ -43,4 +44,4 @@ async function touch(){
  return {walk:dist(s,w),run:dist(w,r),jump:top-e.y,fps:r.fps}
 }
 try{const [d,t]=[await desktop(),await touch()];console.log(JSON.stringify({desktop:d,touch:t}));assert.deepEqual(errors,[])}
-finally{await browser.close();server.kill()}
+finally{await browser.close();server?.kill()}

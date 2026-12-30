@@ -131,10 +131,10 @@ def photograph():
     sheet.pixels = px; sheet.filepath_raw = str(ROOT / "build/ground/coast-cards.png"); sheet.file_format = "PNG"; sheet.save()
     print("CARD SIZES", boxes)
 (ROOT / "build/ground").mkdir(parents=True, exist_ok=True)
-photograph()
+if "--keep-cards" not in sys.argv: photograph()
 
-keep = [thin(pick(lucida, "lucida_a"), 8200, "lentisk_a"), thin(pick(lucida, "lucida_c"), 6400, "lentisk_b"),
-        thin(pick(burch, "medium"), 7600, "scrub_a"), thin(pick(rooibos, "bush_a"), 2400, "broom_a")]
+keep = [thin(pick(lucida, "lucida_a"), 17000, "lentisk_a"), thin(pick(lucida, "lucida_c"), 14000, "lentisk_b"),
+        thin(pick(burch, "medium"), 16000, "scrub_a"), thin(pick(rooibos, "bush_a"), 4600, "broom_a")]
 keep += [reduce(pick(g1, "_mid_c"), 520, "tuft_a"), reduce(pick(g1, "_tall_c"), 330, "tuft_b"), reduce(pick(g2, "_02_c"), 620, "tuft_c"), reduce(pick(g2, "_02_a"), 420, "tuft_d")]
 rocks, stones = bring("namaqualand_rocks_01"), bring("namaqualand_stones_01")
 for part, name, n in (("_a", "rock_a", 1300), ("_b", "rock_b", 1300), ("_c", "rock_c", 1200), ("_d", "rock_d", 1200)): keep.append(reduce(pick(rocks, "02" + part), n, name))

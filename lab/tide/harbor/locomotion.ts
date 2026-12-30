@@ -66,7 +66,7 @@ export class Body{
   const rate=grounded?(amount<.02?13:this.running?6.5:10):(amount<.02?.25:2.1)
   const k=1-Math.exp(-rate*h)
   this.velocity.x+=(tx-this.velocity.x)*k;this.velocity.z+=(tz-this.velocity.z)*k
-  if(grounded&&amount<.02&&this.speed<.03)this.velocity.x=this.velocity.z=0
+  if(grounded&&amount<.02&&this.speed<.05)this.velocity.x=this.velocity.z=0
 
   this.wish=Math.max(0,this.wish-h)
   this.air=grounded?0:this.air+h

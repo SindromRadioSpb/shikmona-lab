@@ -9,7 +9,7 @@ try{
  page.on('pageerror',e=>{throw e})
  await page.goto(process.argv[2]+'?lang=ru#/tide/orbit/passage/day')
  await page.waitForSelector('#harbor-live[data-ready=true]',{timeout:120000})
- await page.addStyleTag({content:'.tide-view,#visitor-pad,.harbor-zoom,#harbor-poster{visibility:hidden!important}.harbor-stage{border-radius:0!important}'})
+ await page.addStyleTag({content:'.tide-view,#visitor-pad,#visitor-actions,#visitor-hint,.harbor-zoom,#harbor-poster{visibility:hidden!important}.harbor-stage{border-radius:0!important}'})
  const canvas=page.locator('#harbor-live canvas').first()
  const places=await page.locator('#visitor-places option').evaluateAll(options=>options.map(o=>o.value))
  for(const light of ['day','rain']){
