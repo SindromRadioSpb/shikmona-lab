@@ -50,7 +50,8 @@ const surface=`
  float northApron=(1.-smoothstep(26.,31.,ss.y))*smoothstep(12.,17.,ss.y)
    *smoothstep(-67.,-57.,ss.x)*(1.-smoothstep(-3.,2.,ss.x));
  float strandWidth=beachEdge.y*(1.-smoothstep(9.,20.,easting))*smoothstep(-3.,-.18,easting);
- float shoreZone=max(max(southern,northApron),strandWidth);
+ float leeBeach=smoothstep(10.,13.,-ss.y)*(1.-smoothstep(22.,30.,-ss.y))*smoothstep(-10.,-4.,ss.x);
+ float shoreZone=max(max(southern,northApron),max(leeBeach,strandWidth));
  float detailAlpha=shoreZone*(1.-smoothstep(41.,123.,cameraRange));
  vec2 wetSlope=vec2(0.);
  vec2 gradX=dFdx(ss),gradY=dFdy(ss);
@@ -127,11 +128,30 @@ const surface=`
   float scour=ss.y+.24*ss.x+.32*sin(.76*ss.x+ss.y*.16);
   float crossRibs=sin(41.*scour+2.*vein)*(1.-smoothstep(.015,.11,fwidth(scour)));
   gravelTint*=1.+polished*(.20+.43*(mineral-.5))-pressure*(.32+.16*crossRibs+.37*(vein-.43));
+  // Contact of the twin doors, conduit and footings on the south bench.
+  vec2 pad=max(vec2(0.),abs(ss-vec2(2.42,-17.26))-vec2(2.19,1.43));
+  float seat=length(pad);
+  float duct=length(max(vec2(0.),abs(ss-vec2(3.775,-12.99))-vec2(.16,2.85)));
+  float foundation=exp(-seat*4.9)*.48+exp(-seat*18.)*.28+.32*exp(-duct*6.);
+  gravelTint*=1.-min(.79,foundation);
   float mulch=clamp(turfWeight-.16*track,0.,1.)*(1.-polished);
   vec3 understoryTint=diffuseColor.rgb*clamp(.61+1.47*groundLayer.tint,.62,1.69);
   vec3 leafMould=mix(vec3(.057,.063,.025),vec3(.163,.139,.070),mineral);
   leafMould*=clamp(.39+3.86*pebbles.r+1.5*leaves.g,.42,1.59);
-  gravelTint=mix(gravelTint,mix(understoryTint,leafMould,.68),mulch*.96);
+  // A jagged edge of dry litter and small stones under the low foliage.
+  // The worn centre is retained. Use wind-swept shingle at a smaller
+  // scale here, preserving the distinct wet profile below the bank.
+  float sheltered=smoothstep(8.,18.,easting)*(1.-smoothstep(22.,53.,cameraRange));
+  float brokenEdge=clamp(mulch+.59*(shingle.r-.13)+.76*(pebbles.g-.16),0.,1.);
+  float rooting=mix(mulch,smoothstep(.11,.86,brokenEdge),sheltered*.74);
+  float seedDust=clamp(3.35*pebbles.r+1.28*shingle.g+.21*mineral,.0,1.);
+  vec3 warmBed=mix(vec3(.047,.056,.019),vec3(.24,.176,.095),seedDust);
+  leafMould=mix(leafMould,warmBed,sheltered*.63);
+  gravelTint=mix(gravelTint,mix(understoryTint,leafMould,.68),rooting*.96);
+  float cobbleEdge=1.-smoothstep(.18,.72,abs(track-.51));
+  float pockets=smoothstep(.62,.92,seedDust+.18*groundLayer.height);
+  gravelTint=mix(gravelTint,grit.tint*vec3(.73,.63,.49),sheltered*cobbleEdge*pockets*.44);
+  gravelTint*=mix(1.,clamp(.63+1.71*pebbles.g+.66*grit.height,.53,1.49),sheltered*.81);
   diffuseColor.rgb=mix(diffuseColor.rgb,gravelTint,detailAlpha*.97);
   float puddle=smoothstep(.3,.73,damp)*(.70+.30*(1.-groundLayer.height));
   float sheen=(1.-smoothstep(.17,.42,shoreZ))*(.32+.68*washMemory);

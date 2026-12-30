@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {laneAt} from './serviceLane'
 
 // Work in metres against the final placed surfaces. Do not query the DEM
 // beneath a raised kerb or the base of the model under the entrance ramp.
@@ -8,7 +9,7 @@ function substrate(...roots:T.Object3D[]){
  const key=(x:number,z:number)=>x*1000+z
  for(const root of roots)root.traverseVisible(o=>{
   if(!(o instanceof T.Mesh)||o instanceof T.InstancedMesh||!o.material?.visible)return
-  if(!/IOLR \/ yard|Yard · (asphalt|soil|paving)|Root bed|Washed aggregate|Terracotta inlay/.test(o.name+' '+o.material.name))return
+  if(!/IOLR \/ yard|Yard · (asphalt|soil|paving|flagstone)|Root bed|Washed aggregate|Terracotta inlay/.test(o.name+' '+o.material.name))return
   const attr=o.geometry.getAttribute('position'),index=o.geometry.index
   const p=(i:number)=>new T.Vector3().fromBufferAttribute(attr,index?index.getX(i):i).applyMatrix4(o.matrixWorld)
   for(let i=0,n=index?.count??attr.count;i+2<n;i+=3){
@@ -42,7 +43,9 @@ export function groundFall(campus:T.Group,yard:T.Group){
  const rand=()=>((sequence=Math.imul(sequence,1664525)+1013904223|0)>>>0)/4294967296
  const root=new T.Group()
  root.name='Fallen leaves and washed gravel'
- const pos:number[]=[],colors:number[]=[],faces:number[]=[]
+ const pos:number[]=[],colors:number[]=[],faces:number[]=[],blade:number[]=[]
+ const stains:number[]=[],shadeUV:number[]=[],shadeIndex:number[]=[]
+ const compact=matchMedia('(pointer: coarse)').matches||innerWidth<650
  const point=(x:number,y:number,z:number,c:T.Color,f:number)=>{
   pos.push(x,y,z);colors.push(c.r*f,c.g*f,c.b*f)
   return pos.length/3-1
@@ -56,26 +59,55 @@ export function groundFall(campus:T.Group,yard:T.Group){
   const length=leaf?.038+.11*rand()**2:.008+.028*rand()**2
   const half=length*(leaf?.072+.135*rand():.29+.27*rand())
   // Reject larger pieces straddling a change of elevation.
-  if(Math.abs(y-level(x+length*u,z+length*v))>.005)return
+  const end=level(x+length*u,z+length*v)
+  if(!Number.isFinite(end)||Math.abs(y-end)>.005)return
   const t=new T.Color().lerpColors(leaf?umber:dark,leaf?straw:stone,rand())
   if(leaf&&rand()<.22)t.lerp(green,.8)
-  const at=(f:number,g:number,rise:number,light:number)=>
-   point(x+length*u*f+v*half*g,y+.0012+rise,z+length*v*f-u*half*g,t,light)
+  const at=(f:number,g:number,rise:number,light:number)=>{
+   blade.push(leaf?f:-1,g)
+   return point(x+length*u*f+v*half*g,y+(end-y)*f+.0011+rise,z+length*v*f-u*half*g,t,light)
+  }
+  // A narrow contact footprint sits on the same interpolated triangle
+  // height as the object. The soft falloff avoids noisy micro-shadows.
+  if(leaf||length>(compact?.024:.015)){
+   const base=stains.length/3
+   for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+    const f=.5+a*.76,g=b*(leaf?1.75:1.65)
+    stains.push(x+length*u*f+v*half*g,y+(end-y)*f+.00075,z+length*v*f-u*half*g)
+    shadeUV.push(a,b)
+   }
+   shadeIndex.push(base,base+1,base+2,base,base+2,base+3)
+  }
   if(!leaf){
-   const m=at(.49,.04,length*.37,1)
-   for(let i=0;i<5;i++){
-    const a=i*1.256637
-    at(.5+.5*Math.cos(a),Math.sin(a),-.002,.41+.36*rand())
-    faces.push(m,m+i+1,m+(i+1)%5+1)
+   const m=at(.43+.17*rand(),.18*rand(),length*(.14+.24*rand()),1.09)
+   const sides=length>.021?7:5
+   for(let i=0;i<sides;i++){
+    const a=i*2*Math.PI/sides,r=.78+.29*rand()
+    at(.5+.5*r*Math.cos(a),r*Math.sin(a),-.0014,.38+.43*rand())
+    faces.push(m,m+i+1,m+(i+1)%sides+1)
    }
    return
   }
-  const fold=(rand()-.3)*length*.087
-  const k=at(0,0,.001,.54)
-  at(.29,.8,.004+fold,.84);at(.46,0,.002,1)
-  at(.32,-.7,.004,.68);at(.67,.88,.005,1.13)
-  at(.71,-.84,.005+fold,.76);at(1,0,.002+rand()*.013,.91)
-  faces.push(k,k+1,k+2,k,k+2,k+3,k+1,k+4,k+2,k+2,k+5,k+3,k+2,k+4,k+6,k+2,k+6,k+5)
+  // Salt-dried leaves follow a raised midrib. Unequal edges curl and
+  // fold back on themselves as the blade tapers towards its tip.
+  const twist=(rand()-.5)*.75,curl=rand()*.18,warp=rand()*.062
+  const start=at(0,0,0,.49)
+  let prior:number[]=[]
+  for(const f of [.09,.26,.48,.74,.90]){
+   const row:number[]=[]
+   const span=Math.sin(.06+f*Math.PI)**.83*(1.14-.44*f)
+   const mid=twist*Math.sin(Math.PI*f)*.56
+   const ridge=length*(warp*Math.sin(f*Math.PI)+curl*f**5)
+   for(const sign of [-1,0,1]){
+    const dist=sign*span*(.88+.18*rand())
+    row.push(at(f,mid+dist,ridge+Math.abs(dist)*half*(.16+rand()*.32)+dist*twist*half*.23,sign===0?1.19:.56+.38*rand()))
+   }
+   if(prior.length===0)faces.push(start,row[0],row[1],start,row[1],row[2])
+   else for(let j=0;j<2;j++)faces.push(prior[j],row[j],row[j+1],prior[j],row[j+1],prior[j+1])
+   prior=row
+  }
+  const tip=at(1,twist*.41,length*curl,.84)
+  faces.push(prior[0],tip,prior[1],prior[1],tip,prior[2])
  }
  function drift(x:number,z:number,count:number,dx:number,dz:number,leaves:number){
   const wind=rand()*.7
@@ -107,13 +139,45 @@ export function groundFall(campus:T.Group,yard:T.Group){
   drift(-34.83-rand()*6,-11.26-rand()*.32,12,.66,.18,.39)
   drift(-41-rand()*6.8,1.5-rand()*.23,9,.68,.31,.37)
  }
+ // Accumulations in the leeward corners of 106, outside the car tracks.
+ for(let i=0;i<47;i++){
+  const x=-64.2+rand()*32.3
+  const z=laneAt(x,i%4===0?3.05:4.33)
+  drift(x,z,7+Math.floor(rand()*9),.72,.17,i%3?.12:.34)
+ }
+ for(const [x,z] of [[-51.54,13.01],[-52.9,13.56],[-34.5,14.57],[-38.7,14.25],[-47.34,14.12]]){
+  drift(x,z,compact?18:36,.66,.35,.21)
+ }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ g.setAttribute('blade',new T.Float32BufferAttribute(blade,2))
  g.setIndex(faces);g.computeVertexNormals()
  const mesh=new T.Mesh(g,new T.MeshStandardMaterial({name:'Dry leaves and limestone grit',vertexColors:true,roughness:.81,side:T.DoubleSide,envMapIntensity:.6}))
+ mesh.material.onBeforeCompile=s=>{
+  s.vertexShader='attribute vec2 blade;centroid varying vec2 margin;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nmargin=blade;')
+  s.fragmentShader='centroid varying vec2 margin;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   if(margin.x>=0.){
+    float veins=abs(fract((margin.x-.18*abs(margin.y))*9.)-.5);
+    float f=1.-smoothstep(.025,.088+fwidth(veins),veins);
+    float middle=1.-smoothstep(.034,.077+fwidth(margin.y),abs(margin.y));
+    float dryness=1.-smoothstep(.54,1.,abs(margin.y));
+    diffuseColor.rgb*=vec3(.87,.69,.56)+dryness*vec3(.14,.24,.225)+.19*middle+.08*f;
+   }`)
+ }
  mesh.castShadow=false;mesh.receiveShadow=true
  mesh.material.polygonOffset=true;mesh.material.polygonOffsetFactor=-.35;mesh.material.polygonOffsetUnits=-.5
  mesh.name=root.name;root.add(mesh)
+ const base=new T.BufferGeometry()
+ base.setAttribute('position',new T.Float32BufferAttribute(stains,3))
+ base.setAttribute('uv',new T.Float32BufferAttribute(shadeUV,2));base.setIndex(shadeIndex)
+ const contact=new T.Mesh(base,new T.ShaderMaterial({
+  transparent:true,side:T.DoubleSide,depthWrite:false,forceSinglePass:true,
+  vertexShader:`varying vec2 ellipse;
+   void main(){ellipse=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec2 ellipse;
+   void main(){float r=dot(ellipse,ellipse);gl_FragColor=vec4(.022,.013,.008,.36*(1.-smoothstep(.05,.92,r)));}`
+ }))
+ contact.name='Litter contact';root.add(contact)
  return root
 }

@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {lane,laneEdge,laneAt,laneLevel,fenceOffset,vergeRise,hedgePatches,rosettes} from './serviceLane'
+import {loadQuay,quayHardware} from './quayHardware'
+import {kerbFinish,kerbCourse} from './kerb'
 import weatherSample from './entry-weather.jpg'
 import {parkedCars} from './cars'
 import {mergeGeometries,toCreasedNormals} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -8,7 +11,7 @@ import paintUrl from './yardSurveyPaint.jpg'
 
 type Point=[number,number,number]
 type Plan=[number,number]
-type Finish='soil'|'asphalt'|'concrete'|'render'|'paving'|'galvanized'|'rust'|'blue'|'ochre'|'rubber'|'glazing'|'white'|'red'|'kerbBlue'|'hoop'|'paint'|'screen'|'wire'
+type Finish='soil'|'asphalt'|'concrete'|'render'|'paving'|'galvanized'|'rust'|'blue'|'ochre'|'rubber'|'glazing'|'white'|'red'|'kerbBlue'|'hoop'|'paint'|'screen'|'wire'|'diffuser'|'flagstone'
 const up=new T.Vector3(0,1,0)
 
 /** Coastal service yard in the local frame of the laboratory. Anchors follow the public overhead view.
@@ -17,14 +20,15 @@ const up=new T.Vector3(0,1,0)
 export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
  const loader=new T.TextureLoader()
  const deck=1.612
- const laneLevel=(x:number)=>1.625+.075*T.MathUtils.smoothstep(x,-69,-48)
- const [aggregate,road,paint,cars,wearMap]=await Promise.all([loader.loadAsync(concreteUrl),loader.loadAsync(asphaltUrl),
-  loader.loadAsync(paintUrl),parkedCars(deck,laneLevel(-36)),loader.loadAsync(weatherSample)])
+ const [aggregate,road,paint,cars,wearMap,quay]=await Promise.all([loader.loadAsync(concreteUrl),loader.loadAsync(asphaltUrl),
+  loader.loadAsync(paintUrl),parkedCars(deck,laneLevel(-36)),loader.loadAsync(weatherSample),loadQuay()])
  wearMap.wrapS=wearMap.wrapT=T.RepeatWrapping;wearMap.anisotropy=4
  for(const tex of [aggregate,road,paint]){tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8}
  for(const tex of [aggregate,road])tex.wrapS=tex.wrapT=T.RepeatWrapping
  const surface=(color:number,roughness:number,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness})
  const materials:Record<Finish,T.MeshStandardMaterial>={
+  flagstone:surface(0xb4ac9c,.81),
+  diffuser:new T.MeshStandardMaterial({color:0xcfc3aa,roughness:.63,emissive:0xffdfac,emissiveIntensity:.54}),
   soil:surface(0x473d2e,.95),asphalt:surface(0xd7cfc4,.94),
   concrete:surface(0xd6d6ca,.88),render:surface(0xd0d1c5,.84),paving:surface(0xc8cbca,.90),
   galvanized:surface(0x828a88,.50,.43),rust:surface(0x785745,.79,.24),
@@ -144,18 +148,47 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
      roughnessFactor=clamp(.15+.88*roughnessFactor+.38*spots,.25,.99);`)
   }
  }
+ materials.flagstone.map=aggregate
+ materials.flagstone.bumpMap=aggregate;materials.flagstone.bumpScale=.009
+ materials.flagstone.onBeforeCompile=s=>{
+  s.uniforms.leak={value:wearMap}
+  s.fragmentShader='uniform sampler2D leak;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   vec2 paving=vMapUv;
+   vec3 pressure=texture2D(leak,paving*.62).rgb;
+   float yRow=floor(paving.y/.203);
+   vec2 cell=vec2(paving.x/.307+.5*mod(yRow,2.),paving.y/.203);
+   float grit=texture2D(leak,paving*2.46).b;
+   vec2 margin=abs(fract(cell)-.5);
+   float joint=.5-max(margin.x,margin.y);
+   float aa=min(.27,max(fwidth(paving.x/.307),fwidth(paving.y/.203)));
+   float crack=1.-smoothstep(.004,.019+aa*.46,joint+.015*(grit-.5));
+   float variation=fract(sin(dot(floor(cell),vec2(11.63,6.81)))*2398.04);
+   diffuseColor.rgb=mix(vec3(.315,.279,.229),diffuseColor.rgb,.48);
+   diffuseColor.rgb*=.64+.23*variation+.29*pressure.r+.21*grit;
+   vec2 q=cameraPosition.xz-(vViewPosition*mat3(viewMatrix)).xz;
+   vec2 foot=max(abs(q-vec2(-51.,13.55))-vec2(.675,.427),vec2(0.));
+   float cementSeat=1.-smoothstep(.0,.18,length(foot));
+   float seamDark=1.-smoothstep(.0,.14,min(paving.y,1.80-paving.y));
+   float silt=smoothstep(.51,.79,.39*pressure.r+.34*pressure.b+.32*grit+.18*seamDark);
+   diffuseColor.rgb*=1.-.66*crack*(1.-smoothstep(.10,.30,aa));
+   diffuseColor.rgb*=clamp(.55+.33*pressure.r+.49*grit+.27*texture2D(map,paving*3.).g,.55,1.33);
+   diffuseColor.rgb*=1.-.36*cementSeat-.19*seamDark-.24*silt;
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.123,.117,.082),silt*.24);`)
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    roughnessFactor=clamp(.77+.23*(pressure.g-.45)+.1*crack,.49,.98);`)
+ }
  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256
  const ctx=canvas.getContext('2d')!
- ctx.clearRect(0,0,256,256);ctx.strokeStyle='rgba(239,239,232,.94)';ctx.lineWidth=3.3
+ ctx.clearRect(0,0,256,256);ctx.strokeStyle='rgba(239,239,232,.94)';ctx.lineWidth=1.65
  ctx.beginPath()
- for(let x=0;x<=256;x+=32){ctx.moveTo(x,0);ctx.lineTo(x,256)}
+ for(let x=0;x<=256;x+=256/12){ctx.moveTo(x,0);ctx.lineTo(x,256)}
  for(const y of [0,36,74,112,150,188,225,256]){ctx.moveTo(0,y);ctx.lineTo(256,y)}
  ctx.stroke()
  const gridTex=new T.CanvasTexture(canvas);gridTex.wrapS=gridTex.wrapT=T.RepeatWrapping;gridTex.anisotropy=8
  materials.wire.alphaMap=gridTex
  // AlphaMap reads the green channel. Set the line pattern in RGB on a black backing, including antialiased edges.
  ctx.globalCompositeOperation='destination-over';ctx.fillStyle='black';ctx.fillRect(0,0,256,256);gridTex.needsUpdate=true
- materials.wire.transparent=true;materials.wire.opacity=.88;materials.wire.depthWrite=false
+ materials.wire.transparent=true;materials.wire.opacity=.93;materials.wire.depthWrite=false
  materials.wire.side=T.DoubleSide;materials.wire.forceSinglePass=true
 
  const group=new T.Group();group.name='Photographed service frontage'
@@ -202,6 +235,7 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
   box(key,(a[0]+b[0])/2,y,(a[1]+b[1])/2,Math.hypot(dx,dz),h,depth,-Math.atan2(dz,dx))
  }
  const between=(a:Plan,b:Plan,t:number):Plan=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
+ const posts:[number,number,number,number][]=[]
  function fence(a:Plan,b:Plan,sill:number,height:number,solid:boolean){
   const length=Math.hypot(a[0]-b[0],a[1]-b[1]),spans=Math.max(1,Math.round(length/2.55))
   const dx=(b[0]-a[0])/length,dz=(b[1]-a[1])/length
@@ -226,6 +260,14 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
     continue
    }
    const base=cap+.015,top=cap+height,tip=shift(p,.18)
+   if(height===1.83){
+    posts.push([p[0],base,p[1],-Math.atan2(dz,dx)])
+    box('galvanized',p[0],base+.016,p[1],.175,.038,.156,-Math.atan2(dz,dx))
+    for(const end of [-1,1]){
+     const cx=p[0]+end*.063*dx,cz=p[1]+end*.063*dz
+     beam('rust',[cx,base+.019,cz],[cx,base+.056,cz],.013,6)
+    }
+   }
    beam(j%4===2?'rust':'galvanized',[p[0],cap-.18,p[1]],[p[0],top,p[1]],.035)
    beam('galvanized',[p[0],top,p[1]],[tip[0],top+.26,tip[1]],.032)
    beam('galvanized',[p[0],top,p[1]],[q[0],top,q[1]],.024)
@@ -341,18 +383,105 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
  box('ochre',-12.93,5.16,-21.75,.90,.20,.35)
  beam('rubber',[-12.93,5.06,-21.74],[-12.93,4.24,-21.74],.014)
 
- // Lower, lightly bowed rectangular suncloth extends landward beyond the high rigid portal.
+ // The low suncloth between the higher ochre portal and the parking
+ // court has two independent catenaries. Its wall edge attaches above
+ // the sloped shed fascia, clear of the roof rather than through it.
  const skirtPts:number[]=[],skirtUv:number[]=[],skirtIndices:number[]=[]
- for(let j=0;j<=5;j++)for(let i=0;i<=22;i++){
-  const t=i/22,s=j/5
-  skirtPts.push(-24.95-9.25*t,4.58-.48*t-.39*Math.sin(Math.PI*t)-.14*Math.sin(Math.PI*s)+.026*Math.cos(t*6*Math.PI+s),-18.32-3.24*s-1.82*t)
-  skirtUv.push(t,s)
-  if(i&&j){const k=j*23+i;skirtIndices.push(k-1,k,k-23,k-1,k-23,k-24)}
+ const columns=72,rows=16
+ function skirtPoint(t:number,s:number):Point{
+  const x=-25.54-8.66*t,zOpen=-18.22-1.92*t,zShed=-21.76-.76*t
+  const tension=Math.sin(Math.PI*t),across=Math.sin(Math.PI*s)
+  const open=4.516-.387*t-.247*tension,shed=4.504-.32*t-.043*tension
+  const wrinkle=.019*Math.sin(t*33.5+s*2.3)+.012*Math.sin(s*38.7+t*3.6)
+  const y=open*(1-s)+shed*s-.146*across*tension+wrinkle*across*tension
+  return [x,y,zOpen+(zShed-zOpen)*s]
+ }
+ for(let j=0;j<=rows;j++)for(let i=0;i<=columns;i++){
+  const t=i/columns,s=j/rows
+  skirtPts.push(...skirtPoint(t,s));skirtUv.push(t,s)
+  if(i&&j){
+   const k=j*(columns+1)+i
+   skirtIndices.push(k-1,k,k-columns-1,k-1,k-columns-1,k-columns-2)
+  }
  }
  const shade=new T.BufferGeometry()
- shade.setAttribute('position',new T.Float32BufferAttribute(skirtPts,3));shade.setAttribute('uv',new T.Float32BufferAttribute(skirtUv,2));shade.setIndex(skirtIndices);shade.computeVertexNormals();add('screen',shade)
- for(const z of [-20.14,-23.38])beam('galvanized',[-34.2,1.03,z],[-34.2,4.09,z],.056)
- for(const z of [-20.14,-23.38])beam('galvanized',[-34.2,4.10,z],[-34.2,3.92,z-.53],.014)
+ shade.setAttribute('position',new T.Float32BufferAttribute(skirtPts,3))
+ shade.setAttribute('uv',new T.Float32BufferAttribute(skirtUv,2))
+ shade.setIndex(skirtIndices);shade.computeVertexNormals();add('screen',shade,'mapped')
+ const cloth=materials.screen
+ cloth.userData.fabric=wearMap
+ cloth.onBeforeCompile=shader=>{
+  shader.uniforms.canvasWear={value:wearMap}
+  shader.vertexShader='varying vec2 seamUV;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nseamUV=uv;')
+  shader.fragmentShader='uniform sampler2D canvasWear;varying vec2 seamUV;\n'+shader.fragmentShader
+   .replace('#include <color_fragment>',`#include <color_fragment>
+    vec2 cloth=seamUV*vec2(8.66,3.33-1.05*seamUV.x);
+    vec2 edge=min(seamUV,1.-seamUV)*vec2(8.66,3.);
+    float border=min(edge.x,edge.y);
+    float aa=clamp(fwidth(cloth.x)+fwidth(cloth.y),.0005,.096);
+    float panel=abs(fract(seamUV.x*7.+.5)-.5)*1.237;
+    float selvage=1.-smoothstep(.031,.051+aa*.5,border);
+    float hem=1.-smoothstep(.013,.019+aa*.45,panel);
+    float stitch=1.-smoothstep(.0008,.0029+aa*.29,abs(panel-.012));
+    float knot=sin(cloth.y*722.5)*(.5-.5*smoothstep(.002,.011,aa));
+    vec3 weather=texture2D(canvasWear,cloth*vec2(.207,.317)).rgb;
+    vec3 fleck=texture2D(canvasWear,cloth*vec2(1.86,2.04)).rgb;
+    float stain=smoothstep(.49,.77,weather.g+.221*(fleck.r-.47)+.16*selvage);
+    vec2 grain=sin(1980.*cloth)*(1.-smoothstep(.001,.004,aa));
+    diffuseColor.rgb*=.74+.257*weather.r+.181*fleck.g+.051*(grain.x+grain.y);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.756,.69,.57),stain);
+    diffuseColor.rgb*=1.-.17*selvage-.12*hem-.07*stitch*(.75+knot);
+   `)
+   .replace('#include <opaque_fragment>',`
+    // Diffuse transmission through the weave, subdued at doubled hems.
+    float scatter=(1.-.34*hem-.44*selvage)*(.132+.125*weather.g);
+    if(!gl_FrontFacing)outgoingLight+=diffuseColor.rgb*vec3(1.,.90,.73)*scatter;
+    #include <opaque_fragment>`)
+ }
+ for(const v of [0,1]){
+  const edge=Array.from({length:13},(_,i)=>vec(skirtPoint(i/12,v)))
+  add('galvanized',new T.TubeGeometry(new T.CatmullRomCurve3(edge),24,.026,6))
+  beam('galvanized',[-34.2,v?4.02:1.03,edge[12].z],skirtPoint(1,v),.056)
+  box('galvanized',-34.2,edge[12].y,edge[12].z,.167,.128,.172)
+  box('rubber',-34.2,v?4.022:1.714,edge[12].z,.226,.076,.239)
+  if(!v)box('concrete',-34.2,1.541,edge[12].z,.228,.284,.241)
+ }
+ for(const i of [1,3,5]){
+  const [x,y,z]=skirtPoint(i/7,1)
+  box('galvanized',x,4.043,z,.268,.054,.186)
+  beam('galvanized',[x,4.045,z],[x,y,z],.035,6)
+ }
+ for(let j=1;j<7;j++){
+  const [x,y,z]=skirtPoint(j/7,0)
+  box('rubber',x,y-.011,z-.016,.096,.041,.08)
+  beam('galvanized',[x,y-.042,z-.033],[x,y+.032,z-.033],.017,6)
+ }
+ beam('galvanized',skirtPoint(1,0),skirtPoint(1,1),.041)
+ beam('galvanized',[-34.2,3.705,-20.14],skirtPoint(.919,0),.029,6)
+ // Shielded wall lights on the inside of the service return.
+ // Use the existing slope of the shed to locate every fixing.
+ const returnZ=(x:number)=>south[1]+sd/(2*Math.cos(.08))+Math.tan(.08)*(x-south[0])
+ const cable=(x:number,y:number):Point=>[x,y,returnZ(x)+.049]
+ beam('galvanized',cable(-35.12,3.675),cable(-25.62,3.675),.017,6)
+ for(let j=0;j<12;j++){
+  const x=-34.93+j*.817
+  box('rust',x,3.675,returnZ(x)+.033,.042,.108,.084,-.08)
+ }
+ beam('galvanized',cable(-35.12,3.675),cable(-35.12,2.109),.017,6)
+ box('rubber',-35.12,2.193,returnZ(-35.12)+.051,.148,.205,.108,-.08)
+ for(const x of [-32.431,-27.12]){
+  const z=returnZ(x)
+  beam('galvanized',cable(x,3.68),cable(x,3.518),.022)
+  box('rubber',x,3.468,z+.031,.463,.20,.087,-.08)
+  box('galvanized',x,3.468,z+.086,.422,.162,.064,-.08)
+  box('galvanized',x,3.557,z+.109,.475,.019,.205,-.08)
+  box('diffuser',x,3.461,z+.14,.385,.129,.091,-.08)
+  for(let j=-2;j<=2;j++){
+   const dx=j*.081
+   box('galvanized',x+dx,3.462,z+.194+dx*.08,.009,.166,.013,-.08)
+  }
+  for(const y of [3.39,3.531])box('galvanized',x,y,z+.193,.414,.01,.014,-.08)
+ }
  // The low slipway canopy in 106, 174 and 205 is beyond the seaward fence.
  // Its hoop feet sit on the plinth. The cover tucks in between successive ribs.
  const x0=-70.84,x1=-57.16,zMid=17,halfSpan=3.83,plinth=1.13,spring=plinth+.145
@@ -419,18 +548,13 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
 
  // Gate-side access lane. Its left retaining wall and the lighter, open fencing on the seaward side
  // provide the paired vanishing lines apparent in 106. The terminal apron joins the elevated slab.
- const lane:Plan[]=[[-81,1.32],[-67,7.02],[-52,9.5],[-38,10.2],[-24.1,10.4]]
- // The mapped road, asphalt and raised service apron overlap in plan.
- // A single shallow grade clears all three and meets the slab at the shed.
- function edge(i:number,side:number):Plan{
-  const [x,z]=lane[i],a=lane[Math.max(0,i-1)],b=lane[Math.min(lane.length-1,i+1)]
-  const len=Math.hypot(b[0]-a[0],b[1]-a[1])
-  return [x-side*(b[1]-a[1])/len,z+side*(b[0]-a[0])/len]
- }
+ const kerbs=kerbFinish(aggregate,wearMap)
+ // The paved strip in 106 lies between the cabinet and the road. The
+ // transverse return at the bend and last bay seals the raised shoulder.
  for(let j=0;j<lane.length-1;j++){
   const a=lane[j],b=lane[j+1],len=Math.hypot(b[0]-a[0],b[1]-a[1])
   const pt=(t:number,side:number):Point=>{
-   const [x,z]=between(edge(j,side),edge(j+1,side),t)
+   const [x,z]=between(laneEdge(j,side),laneEdge(j+1,side),t)
    return [x,laneLevel(x),z]
   }
   const segs=Math.ceil(len/2)
@@ -439,25 +563,53 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
    const a=pt(i/segs,-2.81),b=pt(i/segs,2.81),c=pt((i+1)/segs,2.81),d=pt((i+1)/segs,-2.81)
    quad('paving',a,b,c,d)
    skirt(a,d);skirt(c,b)
+   if(j>0){
+    const tile=(f:number,side:number):Point=>{const [x,y,z]=pt(f,side);return [x,y+vergeRise,z]}
+    const h=tile(i/segs,2.83),l=tile(i/segs,fenceOffset)
+    const r=tile((i+1)/segs,fenceOffset),m=tile((i+1)/segs,2.83)
+    const span=(p:Point)=>p[0]-81
+    const w=fenceOffset-2.83
+    quad('flagstone',h,l,r,m,[span(h),0,span(h),w,span(m),w,span(m),0])
+    skirt(l,r);skirt(m,h)
+    if(j===1&&!i)skirt(h,l)
+    if(j===lane.length-2&&i===segs-1)skirt(r,m)
+   }
    if(!j&&!i)skirt(b,a)
    if(j===lane.length-2&&i===segs-1)skirt(d,c)
   }
   const curbCount=Math.ceil(len/.86)
   for(const side of [-1,1]){
-   for(let i=0;i<curbCount;i++){
-    if(j===0&&side<0&&i<4)continue
-    const a0=pt(i/curbCount,side*2.75),a1=pt((i+1)/curbCount,side*2.75)
-    rail(i%2===0?'white':side===1?'red':'kerbBlue',[a0[0],a0[2]],[a1[0],a1[2]],(a0[1]+a1[1])*.5+.059,.142,.20)
-   }
+   group.add(kerbCourse(pt,side,j,curbCount,kerbs))
+   const left=pt(j===0&&side<0?4/curbCount:0,side*2.75),right=pt(1,side*2.75)
+   rail('concrete',[left[0],left[2]],[right[0],right[2]],(left[1]+right[1])*.5+.016,.044,.195)
   }
   if(j>0){
-   const a0=pt(0,3.13),a1=pt(1,3.13);fence([a0[0],a0[2]],[a1[0],a1[2]],Math.max(a0[1],a1[1])+.24,1.94,false)
+   const a0=pt(0,fenceOffset),a1=pt(1,fenceOffset)
+   fence([a0[0],a0[2]],[a1[0],a1[2]],Math.max(a0[1],a1[1])+.42,1.83,false)
    const l0=pt(0,-3.05),l1=pt(1,-3.05);fence([l0[0],l0[2]],[l1[0],l1[2]],Math.max(l0[1],l1[1])+1.75,0,true)
   }
  }
  // On the seaward fence the rescue float is mounted on a small backing plate.
- box('blue',-46.1,2.92,12.775,.62,.82,.051,-.05)
- const cabinetY=laneLevel(-51)
+ const floatZ=laneAt(-46.1,fenceOffset)
+ box('blue',-46.1,2.92,floatZ-.052,.62,.82,.051,-.05)
+ for(const side of [-1,1]){
+  const x=-46.10+side*.245,z=laneAt(x,fenceOffset)
+  beam('galvanized',[x,1.98,z-.061],[x,3.38,z-.061],.029)
+  box('rust',x,2.136,z-.112,.094,.203,.042,-.05)
+ }
+ for(const [a,b] of hedgePatches){
+  const zA=laneAt(a,-2.513),zB=laneAt(b,-2.513)
+  rail('soil',[a,zA],[b,zB],laneLevel((a+b)*.5)+.104,.085,.586)
+  rail('concrete',[a,zA+.32],[b,zB+.32],laneLevel((a+b)*.5)+.078,.175,.079)
+  for(const [x,z] of [[a,zA],[b,zB]])box('concrete',x,laneLevel(x)+.076,z,.079,.185,.688)
+ }
+ for(const [x,h] of rosettes){
+  const y=laneLevel(x)+vergeRise,z=laneAt(x,3.92),r=.19+h*.25
+  const ring=new T.CylinderGeometry(r,r-.025,.12,12)
+  add('concrete',ring.translate(x,y+.051,z))
+  add('soil',new T.CylinderGeometry(r-.026,r-.029,.049,12).translate(x,y+.105,z))
+ }
+ const cabinetY=laneLevel(-51)+vergeRise
  box('concrete',-51,cabinetY-.42,13.55,1.38,.92,.87)
  box('render',-51,cabinetY+.94,13.55,1.22,1.89,.71)
  box('white',-51,cabinetY+1.90,13.55,1.32,.10,.82)
@@ -481,35 +633,10 @@ export async function yardSurvey(mapHeight:(x:number,z:number)=>number){
   box(i%4?'white':'concrete',x,deck+.062,-16.88,1.078,.17,.215)
   if(x< -50)box(i%3?'white':'concrete',x,deck+.061,x< -70?-1.21:2.48,1.078,.17,.215)
  }
- for(const x of [-54.2,-71.5]){
-  // Drain lid and recessed slots. The dark bedding remains just above
-  // the deck to avoid a cut in the walk mesh at the grate.
-  const z=-11.18
-  box('rubber',x,deck+.002,z,.79,.006,.545)
-  box('rust',x,deck+.006,z,.756,.006,.51)
-  box('rubber',x,deck+.009,z,.673,.005,.44)
-  for(const side of [-1,1]){
-   box('galvanized',x+.35*side,deck+.013,z,.03,.014,.452)
-   box('galvanized',x,deck+.013,z+.231*side,.724,.014,.025)
-   for(const end of [-1,1]){
-    const u=x+.346*side,v=z+.207*end
-    beam('rust',[u,deck+.02,v],[u,deck+.024,v],.016,6)
-   }
-  }
-  box('rust',x,deck+.013,z,.675,.009,.017)
-  for(let j=-6;j<=6;j++){
-   box('rust',x+j*.05,deck+.012,z,.025,.011,.437)
-   box(j===-4?'rust':'galvanized',x+j*.05,deck+.019,z,.021,.005,.437)
-  }
- }
+ // The asphalt cut is visual only. A steel grate carries the visitor
+ // across each recessed opening at the original support height.
  group.add(cars)
- // Yellow lidded service bins along the dock appear in the arrival photograph.
- for(let j=0;j<2;j++){
-  const x=-31.10-j*1.02,z=12.64,y=laneLevel(x)
-  box('ochre',x,y+.47,z,.84,.87,.66)
-  box('ochre',x,y+.933,z,.91,.10,.71)
-  for(const dx of [-.31,.31])beam('rubber',[x+dx,y+.10,z-.23],[x+dx,y+.10,z-.12],.095,8)
- }
+ group.add(quayHardware(quay,wearMap,posts))
  // Stand-off service pipe follows the wall and turns below the photo's apron.
  beam('rubber',[2.3,1.42,-24.03],[-12.4,1.45,-26.02],.082,12)
  beam('rubber',[-12.4,1.45,-26.02],[-14.0,1.23,-26.21],.082,12)

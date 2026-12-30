@@ -29,7 +29,7 @@ export function fieldCamera(renderer:T.WebGLRenderer){
  const globals={
   tDepth:{value:depth},tScene:{value:frame.texture},tContact:{value:contacts.texture},
   projection:{value:new T.Vector4()},clipRange:{value:new T.Vector2()},pixel:{value:new T.Vector2()},
-  sunlit:{value:0}
+  sunlit:{value:0},worldRotation:{value:new T.Matrix3()},eyeY:{value:0},lightRay:{value:new T.Vector3(35,78,-53).normalize()}
  }
  const vertexShader=`varying vec2 uvFrame;
  void main(){uvFrame=uv;gl_Position=vec4(position.xy,0.,1.);}`
@@ -38,7 +38,9 @@ export function fieldCamera(renderer:T.WebGLRenderer){
  uniform sampler2D tDepth,tScene,tContact;
  uniform vec2 clipRange,pixel;
  uniform vec4 projection;
- uniform float sunlit;
+ uniform float sunlit,eyeY;
+ uniform mat3 worldRotation;
+ uniform vec3 lightRay;
  float distanceZ(vec2 uv){
   // Screen buffers have one level. Explicit LOD avoids implicit gradients
   // inside the depth-dependent sampling loop on ANGLE/D3D11.
@@ -91,14 +93,48 @@ export function fieldCamera(renderer:T.WebGLRenderer){
      occ/=max(.01,count);
      rgb*=1.-occ*vec3(.93,.91,.87);
     }
+    // A thin veil lifted by the sea breeze. Optical distance is the
+    // integral through a height-dependent layer, so raising the camera
+    // does not add a uniform milky tint to nearby roofs.
+    vec3 ray=worldRotation*unprojectPoint(uv,z);
+    float metres=length(ray);
+    float dz=ray.y/214.;
+    float column=exp(-max(.0,eyeY)/214.)*(abs(dz)<.009?1.-.5*dz:(1.-exp(-clamp(dz,-2.,20.)))/dz);
+    // The telephoto views keep more local contrast through haze.
+    float tele=smoothstep(2.8,8.6,1./projection.y);
+    float optical=max(.0,metres-32.)*column*mix(.00035,.000151,sunlit)*(1.-.63*tele);
+    float airWeight=(1.-exp(-optical))*(1.-smoothstep(2750.,5310.,z));
+    vec3 unitRay=normalize(ray);
+    float forward=pow(max(.0,dot(unitRay,lightRay)),5.);
+    vec3 scattering=mix(vec3(.384,.407,.435),vec3(.385,.494,.654),sunlit);
+    scattering+=sunlit*forward*vec3(.17,.15,.105);
+
+
+    // Resolve fine detail at native pixel pitch. Limit enhancement in
+    // bright edges and smooth sparse glints smaller than one pixel.
+    vec3 n=texture2D(tScene,uv+vec2(0.,pixel.y)).rgb;
+    vec3 s=texture2D(tScene,uv-vec2(0.,pixel.y)).rgb;
+    vec3 w=texture2D(tScene,uv-vec2(pixel.x,0.)).rgb;
+    vec3 e=texture2D(tScene,uv+vec2(pixel.x,0.)).rgb;
+    vec3 mid=texture2D(tScene,uv).rgb;
+    vec3 high=max(max(n,s),max(e,w)),low=min(min(n,s),min(e,w));
+    vec3 blur=.25*(n+s+w+e);
+    float contrast=dot(high-low,vec3(.2126,.7152,.0722));
+    float smoothness=1.-smoothstep(.10,.38,contrast);
+    vec3 deviation=mid-blur;
+    float outlier=dot(abs(mid-clamp(mid,low,high)),vec3(.2126,.7152,.0722));
+    float stipple=smoothstep(60.,150.,z)*smoothstep(.095,.41,outlier);
+    rgb+=clamp(deviation,vec3(-.028),vec3(.028))*.35*smoothness*(1.-smoothstep(65.,220.,z));
+    rgb=mix(rgb,blur,.70*stipple);
+    rgb=mix(rgb,scattering,min(.34,airWeight));
     // Daylight film response with an open shoulder in cloud highlights.
     float y=dot(rgb,vec3(.2126,.7152,.0722));
     // Keep the photographed blue sky through the AgX shoulder. Fade
     // smoothly through the far haze rather than keying on a hard sky mask.
     float sky=smoothstep(2200.,5900.,z);
-    float chroma=mix(1.02,1.085,sunlit)+sky*sunlit*.23;
+    float chroma=mix(1.005,1.061,sunlit)+sky*sunlit*.28;
     rgb=mix(vec3(y),rgb,chroma);
-    rgb*=mix(vec3(.971,1.,1.046),vec3(1.015,1.,1.017),sunlit);
+    rgb*=mix(vec3(.971,1.,1.046),vec3(1.034,1.,.993),sunlit);
     rgb*=1.-.10*dot(uv-.5,uv-.5);
     gl_FragColor=vec4(max(vec3(0.),rgb),1.);
     #include <tonemapping_fragment>
@@ -118,6 +154,9 @@ export function fieldCamera(renderer:T.WebGLRenderer){
    const m=cam.projectionMatrix.elements
    globals.projection.value.set(1/m[0],1/m[5],m[8],m[9])
    globals.sunlit.value=day?1:0
+   cam.updateMatrixWorld()
+   globals.worldRotation.value.setFromMatrix4(cam.matrixWorld)
+   globals.eyeY.value=cam.position.y
    const tone=renderer.toneMapping,exposure=renderer.toneMappingExposure
    try{
     renderer.setRenderTarget(frame);renderer.render(scene,cam)

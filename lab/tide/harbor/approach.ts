@@ -3,7 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {architecturePortal,brushedFinish,entranceGlass} from './architecturePortal'
 import {emblem} from './facadeStudy'
-import probe from './court-probe.jpg'
+import {glazingMaps} from './glazing'
 import stone from './yardSurveyConcrete.jpg'
 import grit from './entry-stone.jpg'
 import sandNormal from './entry-grain.jpg'
@@ -13,8 +13,8 @@ import pores from './concrete_wall_006-nor_gl.jpg'
 // Looking from the parking court towards the doors. Local metres.
 export async function approach(){
  const root=new T.Group();root.name='Raised approach'
- const [portal,[wall,grain,relief,view,micro,weather]]=await Promise.all([
-  architecturePortal(),Promise.all([stone,grit,pores,probe,sandNormal,weathering].map(url=>new T.TextureLoader().loadAsync(url)))
+ const [portal,optics,[wall,grain,relief,micro,weather]]=await Promise.all([
+  architecturePortal(),glazingMaps(),Promise.all([stone,grit,pores,sandNormal,weathering].map(url=>new T.TextureLoader().loadAsync(url)))
  ])
  root.add(portal)
  for(const t of [wall,grain,relief,micro,weather]){t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=6}
@@ -116,8 +116,8 @@ export async function approach(){
  }
  rampWall(lime,-.97,.929,.216)
  rampWall(lime,.929,.991,.242)
- for(let i=0;i<10;i++){
-  const length=1.55,x=start+run*6+(i+.5)*length
+ for(let i=0;i<8;i++){
+  const length=(-28.15-start-run*6)/8,x=start+run*6+(i+.5)*length
   box(lime,x,2.55,z+1.57,length-.009,2.13,.216,.012)
   box(lime,x,3.62,z+1.57,length-.007,.062,.242,.01)
  }
@@ -127,12 +127,16 @@ export async function approach(){
   if(j>2)box(lime,x,1.72,z+1.57,.97,.39,.21)
   if(j>4&&j!==10)box(lime,x,1.69,z-1.56,.97,.32,.21)
  }
- for(let j=0;j<19;j++){
+ for(let j=0;j<16;j++){
   const x=-41.05+j*.89,y=height(x)
   box(lime,x,(1.42+y+.19)*.5,z-1.545,.881,y+.19-1.42,.18,.012)
   box(soil,x,y-.09,z-2.036,.89,.27,.80)
   box(lime,x,(1.39+y+.12)*.5,z-2.48,.89,y+.12-1.39,.13)
  }
+ // The soil strip terminates outside the laboratory reveal.
+ box(lime,-26.83,2.045,z-2.01,.112,1.49,1.057,.012)
+ box(lime,-27.038,2.079,z-2.48,.346,1.399,.13,.009)
+ box(soil,-27.039,2.57,z-2.036,.35,.266,.80)
  // Close the raised soil bed at the foot of the staircase.
  box(lime,-41.55,1.70,z-2,.15,.51,1.08,.014)
  for(let k=0;k<6;k++){
@@ -158,16 +162,31 @@ export async function approach(){
  box(soil,end-1.05,top+.006,z,1.36,.014,2.16)
  for(let i=0;i<29;i++)box(metal,end-1.7+i*.046,top+.016,z,.012,.007,2.1)
  box(glass,end,top+1.32,z,.09,2.64,3.21)
- for(const dz of [-1.6,-.93,.93,1.60])box(metal,end-.056,top+1.32,z+dz,.11,2.64,.066)
- for(const y of [0,.9,2.21,2.64])box(metal,end-.057,top+y,z,.105,.076,3.27)
- box(metal,end-.056,top+1.105,z,.11,2.21,.066)
+ for(const dz of [-1.6,-.93,.93,1.60])box(metal,end-.056,top+1.32,z+dz,.11,2.64,.066,.004)
+ for(const y of [0,.9,2.21,2.64])box(metal,end-.057,top+y,z,.105,.076,3.27,.004)
+ box(metal,end-.056,top+1.105,z,.11,2.21,.066,.004)
  const crest=emblem(.390)
  crest.scale.set(1,1,.15);crest.rotation.y=-Math.PI/2
  crest.position.set(end-.058,top+2.558,z-.195)
  root.add(crest)
  const gasket=new T.MeshStandardMaterial({name:'Entrance · weather seal',color:0x161b1b,roughness:.73})
  const lamp=new T.MeshStandardMaterial({name:'Entrance · sheltered light',color:0xc3b19a,emissive:0xffda9e,emissiveIntensity:2.3})
+ // Separate the two meeting stiles above and below the lock. A drip
+ // tongue over the kick strips seals the bottom of the door leaves.
+ for(const [dy,h] of [[.516,.935],[1.634,1.045]])box(gasket,end-.113,top+dy,z,.005,h,.006)
  for(const side of [-1,1]){
+  for(const dz of [.051,.883,.975,1.552]){
+   box(metal,end-.077,top+1.092,z+side*dz,.067,2.155,.016,.003)
+   box(gasket,end-.063,top+1.091,z+side*(dz+.008),.034,2.153,.011)
+  }
+  for(const dy of [.845,.949,2.161,2.271]){
+   box(gasket,end-.077,top+dy,z+.465*side,.046,.017,.849)
+   box(gasket,end-.077,top+dy,z+1.26*side,.046,.017,.559)
+  }
+  box(gasket,end-.077,top+2.57,z+.789*side,.046,.019,1.47)
+  box(metal,end-.123,top+.238,z+.465*side,.025,.025,.846,.004)
+  box(gasket,end-.106,top+.02,z+.465*side,.022,.009,.862)
+  for(const dx of [.115,.816])box(gasket,end-.12,top+.075,z+dx*side,.009,.012,.052,.002)
   box(metal,end-.09,top+.13,z+side*.46,.055,.205,.865)
   for(const dz of [.047,.885,1.556])box(gasket,end-.067,top+1.09,z+side*dz,.038,2.18,.018)
   for(const dy of [.26,2.161])box(gasket,end-.07,top+dy,z+.465*side,.041,.022,.84)
@@ -185,15 +204,14 @@ export async function approach(){
   const y=height(start+(j+.5)*run)
   for(const offset of [.052,.073,.094])box(soil,start+j*run+offset,y+.003,z,.007,.005,2.73)
  }
- // Panorama rendered at the actual door, never a background. Reflect
- // the eye ray through each pane and correct for the offset from the probe.
- view.colorSpace=T.SRGBColorSpace;view.wrapS=T.RepeatWrapping
- entranceGlass(glass,view,weather)
+ // The door remains the physical collision surface, independent of
+ // the transparent coating and weather state.
+ entranceGlass(glass,weather,optics)
  brushedFinish(metal)
  glass.envMapIntensity=1.23
  glass.normalMap=relief;glass.normalScale.setScalar(.013)
  for(const [m,list] of parts){
-  const mesh=new T.Mesh(mergeGeometries(list)!,m);mesh.castShadow=mesh.receiveShadow=true;mesh.name=m.name
+  const mesh=new T.Mesh(mergeGeometries(list)!,m);mesh.castShadow=m!==glass;mesh.receiveShadow=true;mesh.name=m.name
   root.add(mesh);list.forEach(g=>g.dispose())
  }
  return root

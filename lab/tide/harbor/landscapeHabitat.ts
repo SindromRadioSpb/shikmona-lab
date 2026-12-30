@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {pathDeposits} from './landscapeDrift'
 import {scans} from './gardenSprigs'
 import data from './geography.json'
 import {RidgePlants} from './ridgePlants'
@@ -168,7 +169,7 @@ function saltBush(random:()=>number,compact:boolean){
   uv.push(u/1024,w/1024)
   return p.length/3-1
  }
- const wood=new T.Color(.69,.61,.47)
+ const wood=new T.Color(.32,.43,.39)
  const stem=(a:T.Vector3,b:T.Vector3,r:number)=>{
   const n=new T.Vector3(.8*r,0,.6*r),k=v(a.clone().sub(n),wood,.38)
   v(a.clone().add(n),wood,.73);n.multiplyScalar(.47)
@@ -186,7 +187,7 @@ function saltBush(random:()=>number,compact:boolean){
    tip.x+=.08-branch*.14*axis.z;tip.z+=branch*.14*axis.x
    tip.y=h*(.76+.34*random())
    stem(knee,tip,.008)
-   const mineral=new T.Color(.57,.74,.79).lerp(new T.Color(1.28,.91,.83),random()**2)
+   const mineral=new T.Color(.49,.84,.88).lerp(new T.Color(1.02,.91,.73),random()**2)
    for(let j=0;j<9;j++){
     const t=.12+.106*j
     const at=knee.clone().lerp(tip,t)
@@ -242,7 +243,7 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
   if(kind<2&&Math.abs(x)<156&&Math.abs(z)<148){
    const q=new T.Quaternion().setFromAxisAngle(axis,angle)
    const matrix=new T.Matrix4().compose(new T.Vector3(x,y-.055*h,z),q,new T.Vector3(w*.76,h,w*.76))
-   const color=new T.Color(.76,1.13,.89).lerp(new T.Color(1.29,.86,.79),dry)
+   const color=new T.Color(.76,1.09,.89).lerp(new T.Color(1.12,.92,.74),dry)
    salts.push({matrix,color})
   }
   if(kind!==0&&Math.abs(x)<156&&Math.abs(z)<148){
@@ -321,6 +322,21 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
    plant(x+dx,z+dz,height*(.52+.68*rand()),k===0&&cover>.48?1:2,dry)
   }
  }
+ // Drifting clumps of ankle-high grass fringe the compacted sand.
+ // Leave the centre of the worn paths bare and recess each stem.
+ for(let i=0;i<1850;i++){
+  const px=-52+rand()*81,pz=-97+rand()*59
+  const [x,z]=xz(px,pz)
+  const edge=measure(x,z)
+  if(edge.setback<9.4||px>wheelLine(pz)-2.25||blocked(x,z))continue
+  const {brush,path}=habitat(x,z,edge)
+  if(path>.32||brush>.51||rand()>.23+brush*.84)continue
+  const h=.058+rand()*.19,extent=.21+.76*rand()
+  for(let k=0;k<7;k++){
+   const a=k*2.4+rand(),r=extent*rand()
+   plant(x+r*Math.cos(a),z+r*.6*Math.sin(a),h*(.52+.61*rand()),2,.31+rand()*.67)
+  }
+ }
  // Broken seed heads above a lower carpet, visible in 041. Their shafts
  // bend independently of the lower clumps, not towards the camera.
  const shoots:number[]=[],tipTint:number[]=[]
@@ -358,17 +374,18 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
  const wild=new T.Mesh(seeds,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}))
  wild.name='Dry seed heads'
  group.add(wild)
- group.add(thicket.mesh(atlas,4,'Wind-pruned bushes'),herbs.mesh(atlas,2,'Berm grass and sage'))
+ group.add(thicket.mesh(atlas,4,'Wind-pruned bushes',112),herbs.mesh(atlas,2,'Berm grass and sage',82))
  const compact=matchMedia('(pointer: coarse)').matches||innerWidth<650
- const bladeRange=compact?15:23
+ group.add(pathDeposits(height,measure,road,compact))
+ const bladeRange=compact?14:19,patchSize=12
  const blade=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})
  // Grass blades are narrower than a pixel beyond the immediate swale.
- // Cull 16 m tiles and shrink each tuft before its tile leaves the near ring.
+ // Cull 12 m tiles and shrink each tuft before its tile leaves the near ring.
  function tilesOf(plants:Plant[]){
  const tiles=new Map<number,Plant[]>()
  for(const plant of plants){
   const e=plant.matrix.elements
-  const key=Math.floor(e[12]/16)*1000+Math.floor(e[14]/16)
+  const key=Math.floor(e[12]/patchSize)*1000+Math.floor(e[14]/patchSize)
   if(!tiles.has(key))tiles.set(key,[])
   tiles.get(key)!.push(plant)
  }
@@ -386,12 +403,18 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
    float distant=distance(plantOrigin,cameraPosition);
    // Vary the lean about a fixed root. The prevailing bend faces inland.
    float curl=fract(dot(plantOrigin.xz,vec2(.7413,-.6325)));
+   float angleWind=(curl-.5)*.29;
+   transformed.x+=transformed.y*transformed.y*angleWind;
    transformed.z+=transformed.y*transformed.y*(curl-.5)*.43;
    float phase=.58*plantOrigin.x-.82*plantOrigin.z;
    float gustWave=sin(phase*.42+1.83*seaGust)+.33*sin(phase+3.2*seaGust+curl);
    float bend=max(0.,transformed.y)*max(0.,transformed.y)*gustWave*.041;
    transformed.xz+=bend*(vec3(-1.,0.,-.13)*mat3(modelMatrix*instanceMatrix)).xz;
-   transformed.y*=.83+.30*curl;
+   transformed.y*=.78+.41*curl;
+   #ifdef USE_COLOR
+    float cover=.67+.25*curl+.22*position.y;
+    vColor.rgb*=vec3(.90,1.,.92)*cover;
+   #endif
    transformed*=1.-smoothstep(.52*bladeRange,bladeRange,distant);`)
  }
  const twig=new T.MeshBasicMaterial({map:leaf.map,alphaMap:leaf.alphaMap,alphaTest:.29,alphaToCoverage:true,side:T.DoubleSide,vertexColors:true})
@@ -400,7 +423,7 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
  for(const [plants,geometry,name] of [[salts,sage,'Salt shrub shoots'],[straw,grass,'Dry grass']] as const)
  for(const rows of tilesOf(plants)){
   const centre=new T.Vector3().setFromMatrixPosition(rows[0].matrix)
-  centre.x=Math.floor(centre.x/16)*16+8;centre.z=Math.floor(centre.z/16)*16+8
+  centre.x=(Math.floor(centre.x/patchSize)+.5)*patchSize;centre.z=(Math.floor(centre.z/patchSize)+.5)*patchSize
   const lod=new T.LOD(),tile=new T.InstancedMesh(geometry,geometry===sage?twig:blade,rows.length)
   lod.position.copy(centre)
   rows.forEach((o,i)=>{
@@ -408,7 +431,7 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
    tile.setMatrixAt(i,o.matrix.setPosition(pos));tile.setColorAt(i,o.color)
   })
   tile.name=name
-  lod.addLevel(tile,0);lod.addLevel(new T.Group(),bladeRange+13)
+  lod.addLevel(tile,0);lod.addLevel(new T.Group(),bladeRange+10)
   group.add(lod)
  }
  // The wind uniforms outlive the staging matrices. InstancedMesh owns

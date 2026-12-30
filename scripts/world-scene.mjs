@@ -8,10 +8,10 @@ const srv=await createServer({configFile:'lab/vite.config.mjs',cacheDir:'../buil
  transform(code,id){
   if(id.endsWith('/tide/exterior.ts'))return code.replace('  cacheMirror(water.water)',`
    const fixedLayers=[]
-   for(const [zone,root] of Object.entries({campus,palms,terrain,shore,fittings:dock.group})){
+   for(const [zone,root] of Object.entries({campus,palms,terrain,shore,fittings:dock.group,flight:flight.group})){
     root.traverseVisible(m=>{
      if(!m.isMesh||m.material?.isShaderMaterial)return
-     let group=zone==='fittings'?'yard':zone
+     let group=zone==='fittings'?'yard':zone==='flight'?'sea':zone
      for(let o=m;o;o=o.parent){
       if(o===passage)group='passage'
       if(o===yard)group='yard'
@@ -95,7 +95,7 @@ try{
      if(!a.array.every(Number.isFinite))throw Error('Non-finite '+(m.name||mat.name||group)+'/'+k)
     }
     if(m.isInstancedMesh&&!m.instanceMatrix.array.every(Number.isFinite))throw Error('Non-finite instances '+(m.name||mat.name||group))
-    const rec={group,name:m.name||m.parent?.name||mat.name||group,material:mat.name,base:mat.color.toArray(),metal:mat.metalness,rough:mat.roughness,alpha:mat.opacity,texture:pic(mat.map),cutout:pic(mat.alphaMap),normal:pic(mat.normalMap),flip:mat.map?.flipY,scale:mat.map?.repeat.toArray(),world:m.matrixWorld.toArray()}
+    const rec={group,name:m.name||m.parent?.name||mat.name||group,material:mat.name,base:mat.color.toArray(),metal:mat.metalness??0,rough:mat.roughness??.65,alpha:mat.opacity,texture:pic(mat.map),cutout:pic(mat.alphaMap),normal:pic(mat.normalMap),flip:mat.map?.flipY,scale:mat.map?.repeat.toArray(),world:m.matrixWorld.toArray()}
     for(const key of ['position','uv','color','normal']){
      const a=g.getAttribute(key)
      if(!a||key==='color'&&!mat.vertexColors)continue

@@ -1,3 +1,4 @@
+import {inAvenue} from './distantTerrain'
 import data from './geography.json'
 import buildings from './landscapeCity.json'
 import transit from './yardSurveyTransit.json'
@@ -20,9 +21,22 @@ export function exclusion(){
  }
  for(const row of buildings){
   const points=row[2] as number[][]
-  let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity
-  for(const [x,z] of points){x0=Math.min(x,x0);x1=Math.max(x,x1);z0=Math.min(z,z0);z1=Math.max(z,z1)}
-  rectangle(x0-1,z0-1,x1+1,z1+1,1)
+  let z0=Infinity,z1=-Infinity
+  for(const [,z] of points){z0=Math.min(z,z0);z1=Math.max(z,z1)}
+  // Follow the true polygon at two-metre scanline spacing. The former
+  // axis-aligned exclusion rectangles erased entire gardens beside the
+  // oblique apartment blocks adjoining the railway.
+  const scan:number[]=[]
+  for(let z=Math.floor(z0/2)*2+1;z<z1+2;z+=2){
+   scan.length=0
+   for(let i=0;i<points.length;i++){
+    const [x,a]=points[i],[u,b]=points[(i+1)%points.length]
+    if((a>z)===(b>z))continue
+    scan.push(x+(u-x)*(z-a)/(b-a))
+   }
+   scan.sort((a,b)=>a-b)
+   for(let i=0;i+1<scan.length;i+=2)rectangle(scan[i]-1.6,z-1.6,scan[i+1]+1.6,z+1.6,1)
+  }
  }
  function trace(pts:number[][],r:number,value:number){
   for(let j=1;j<pts.length;j++){
@@ -34,6 +48,7 @@ export function exclusion(){
  for(const row of data.roads)trace(row[1] as number[][],(row[0] as number)*.52+.25,2)
  for(const tr of transit.tracks)trace(tr,3.8,3)
  return (x:number,z:number)=>{
+  if(inAvenue(x,z))return 2
   const i=Math.floor((x+2400)/2),j=Math.floor((z+2000)/2)
   return i<0||i>=W||j<0||j>=H?0:grid[i+W*j]
  }
@@ -113,33 +128,51 @@ export function escarpments(height:Terrain,blocked:ReturnType<typeof exclusion>,
  const rand=()=>((state=Math.imul(state,1664525)+1013904223|0)>>>0)/4294967296
  const matrices:T.Matrix4[]=[],colors:T.Color[]=[]
  const axis=new T.Vector3(0,1,0)
- for(let i=0;i<1880;i++){
+ for(let i=0;i<2120;i++){
   const x=-212-rand()*962,z=-1200+rand()*1784,y=height(x,z)
-  if(y<18||y>163||blocked(x,z))continue
+  if(y<12||y>174||blocked(x,z))continue
   const a=height(x+12,z)-height(x-12,z),b=height(x,z+12)-height(x,z-12)
-  if(Math.hypot(a,b)<6.6+rand()*4.7)continue
+  const grade=Math.hypot(a,b)
+  if(grade<3.93+rand()*4.35||rand()>.73+.24*Math.sin(y*.68+z*.027))continue
   const angle=Math.atan2(a,-b)
   const c=Math.cos(angle),s=Math.sin(angle)
-  const length=9+rand()*27
+  const length=14+rand()*26
   for(let j=0;j<7;j++){
-   const u=(rand()-.5)*length,v=(rand()-.5)*9
+   const u=(rand()-.5)*length,v=(rand()-.5)*4.1
    const X=x+c*u-s*v,Z=z+s*u+c*v
    if(blocked(X,Z))continue
-   const h=.62+rand()*1.16,wide=2.1+rand()*4.6
+   const h=.78+rand()*1.26,wide=2.1+rand()*4.6
    const orientation=new T.Quaternion().setFromAxisAngle(axis,-angle+(rand()-.5)*.35)
-   matrices.push(new T.Matrix4().compose(new T.Vector3(X,height(X,Z)-h*.51,Z),orientation,new T.Vector3(wide,h,1.46+rand()*1.62)))
+   matrices.push(new T.Matrix4().compose(new T.Vector3(X,height(X,Z)-h*.24,Z),orientation,new T.Vector3(wide,h,1.46+rand()*1.62)))
    colors.push(new T.Color(0xd5c7ab).lerp(new T.Color(0x8e816c),rand()))
    shade.plant(X,Z,wide,wide*.8,.34)
   }
  }
- const granite=new T.DodecahedronGeometry(1,0)
+ // Low continuous ledges breaking into irregular patches of calcarenite.
+ const granite=new T.BufferGeometry(),points:number[]=[],index:number[]=[]
+ for(let ring=0;ring<4;ring++){
+  for(let i=0;i<9;i++){
+   const a=2*Math.PI*i/9,r=[1.03,.96,.86,.66][ring]*(.87+.24*rand())
+   const h=[-1.32,.03,.41,.66][ring]
+   const k=9*ring+i,next=9*ring+(i+1)%9
+   points.push(r*Math.cos(a)+.037*ring,h+.14*rand()+.074*Math.cos(a),r*Math.sin(a))
+   if(ring>0)index.push(k-9,k,next,next,next-9,k-9)
+   if(ring===3)index.push(k,36,next)
+  }
+ }
+ points.push(.15,.79,-.21)
+ granite.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ granite.setIndex(index)
+ granite.computeVertexNormals()
  const mat=new T.MeshStandardMaterial({map,roughness:.92,envMapIntensity:.39})
  mat.onBeforeCompile=s=>{
   s.vertexShader='varying vec3 strataP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n strataP=(instanceMatrix*vec4(position,1.)).xyz;')
   s.fragmentShader='varying vec3 strataP;\n'+s.fragmentShader.replace('#include <map_fragment>',`
    vec3 deposit=texture2D(map,vec2(strataP.x*.22+strataP.z*.19,strataP.y*.68)).rgb;
    float stone=dot(deposit,vec3(.29,.60,.11));
-   diffuseColor.rgb*=vec3(.148+.78*stone)*vec3(1.,1.01,1.05);`)
+   float seam=abs(fract(.95*strataP.y+.23*deposit.r+.012*strataP.x)-.5);
+   float fissure=(1.-smoothstep(.018,.146,seam))*(1.-smoothstep(.31,1.,fwidth(strataP.y)));
+   diffuseColor.rgb*=vec3(.196+.93*stone)*vec3(1.,1.01,1.05)*(1.-.31*fissure);`)
  }
  const mesh=new T.InstancedMesh(granite,mat,matrices.length)
  mesh.name='Carmel limestone benches'

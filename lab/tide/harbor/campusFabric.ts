@@ -1,9 +1,9 @@
 import * as T from 'three'
 import castUrl from './campus-cast.jpg'
 import mineralUrl from './campus-mineral.jpg'
-import courtUrl from './court-probe.jpg'
+import {glazingState,probeShader,steelLobe} from './glazing'
 
-type FabricMaps={cast:T.Texture;mineral:T.Texture;court:T.Texture}
+type FabricMaps={cast:T.Texture;mineral:T.Texture}
 let loading:Promise<FabricMaps>|undefined
 
 // GLB surfaces and the surveyed additions start loading together. Share the
@@ -11,14 +11,14 @@ let loading:Promise<FabricMaps>|undefined
 export function fabricMaps(){
  if(!loading){
   const loader=new T.TextureLoader()
-  loading=Promise.all([castUrl,mineralUrl,courtUrl].map(url=>loader.loadAsync(url))).then(([cast,mineral,court])=>{
-   for(const map of [cast,mineral,court]){
+  loading=Promise.all([castUrl,mineralUrl].map(url=>loader.loadAsync(url))).then(([cast,mineral])=>{
+   for(const map of [cast,mineral]){
     map.colorSpace=T.SRGBColorSpace
     map.wrapS=T.RepeatWrapping
-    map.wrapT=map===court?T.ClampToEdgeWrapping:T.RepeatWrapping
+    map.wrapT=T.RepeatWrapping
     map.anisotropy=4
    }
-   return {cast,mineral,court}
+   return {cast,mineral}
   }).finally(()=>{loading=undefined})
  }
  return loading
@@ -48,19 +48,19 @@ type Layer='precast'|'original'|'canopy'|'pane'|'screen'|'aluminium'
  * photographic panels still contribute their registered colours and features.
  * Scans are sampled in metric coordinates after the seaward transformation. */
 export function marineFinish(material:T.MeshStandardMaterial,maps:FabricMaps,layer:Layer){
- const {cast,mineral,court}=maps
+ const {cast,mineral}=maps
  const old=material.onBeforeCompile,oldKey=material.customProgramCacheKey()
  const glass=layer==='pane'||layer==='screen'
  material.userData.castSample=cast
  material.userData.mineralSample=mineral
- if(glass)material.userData.archCourt=court
+ const windows=glass||layer==='aluminium'?glazingState(material):undefined
  material.customProgramCacheKey=()=>oldKey+'/marine/'+layer
  material.onBeforeCompile=function(shader,renderer){
   old.call(this,shader,renderer)
   shader.uniforms.castSample={value:cast}
   shader.uniforms.mineralSample={value:mineral}
-  if(glass)shader.uniforms.archCourt={value:court}
-  shader.fragmentShader=resources+(glass?'uniform sampler2D archCourt;\n':'')+shader.fragmentShader
+  if(windows)Object.assign(shader.uniforms,windows)
+  shader.fragmentShader=resources+(glass?probeShader:layer==='aluminium'?probeShader+steelLobe:'')+shader.fragmentShader
   const wall=`
    // Slightly different offsets at construction breaks keep the texture
    // anchored even where two faces of a deep return are simultaneously visible.
@@ -152,22 +152,32 @@ export function marineFinish(material:T.MeshStandardMaterial,maps:FabricMaps,lay
   `
   shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',
    '#include <normal_fragment_maps>\n'+projection+(glass?glazing:'{'+(layer==='canopy'?enamel:layer==='aluminium'?aluminium:wall)+'}'))
+  if(layer==='aluminium')shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    float inspectRim=(1.-smoothstep(4.,11.,length(cameraPosition-archP)))*step(archP.x,-22.);
+    if(inspectRim>.01){
+     vec3 dust=texture2D(windowSkin,archUV*vec2(.59,2.86)).rgb;
+     vec3 ray=reflect(normalize(archP-cameraPosition),normalize(normal*mat3(viewMatrix)));
+     vec3 local=reflectedSteel(archP,ray,roughnessFactor);
+     float bright=1.-smoothstep(.17,.39,dust.b);
+     outgoingLight*=.826+.14*dust.b;
+     outgoingLight+=inspectRim*(.212+.093*windowRain+.18*bright)*local;
+    }
+    #include <opaque_fragment>`)
   if(glass)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-   // Only the western court is represented by this local probe. On the
-   // marine elevations the active sky and the registered glazing remain.
-   vec3 target=archP+reflected*max(11.,min(34.,(archP.y-1.7)/max(.09,-reflected.y)));
-   vec3 probeRay=normalize(target-vec3(-28.54,4.18,-8.46));
-   vec2 archProbeUV=vec2(.5+atan(-probeRay.z,-probeRay.x)*.15915494,.5+asin(clamp(probeRay.y,-1.,1.))*.31830989);
-   vec3 localReflection=texture2D(archCourt,archProbeUV+.0025*(archStreak-.5)).rgb;
    float graz=pow(1.-clamp(abs(dot(archN,normalize(cameraPosition-archP))),0.,1.),3.);
-   float west=smoothstep(.60,.96,-archN.x)*(1.-smoothstep(-19.,-13.,archP.x));
-   // The probe sits under the entrance cover. Above its horizon the
-   // environment already supplies the exposed sky of the upper windows.
-   west*=1.-smoothstep(.33,.69,probeRay.y);
+   float west=smoothstep(.69,.965,-archN.x)*(1.-smoothstep(-20.,-17.,archP.x));
+   float south=smoothstep(.77,.97,-archN.z)*smoothstep(-16.6,-16.18,archP.x)*(1.-smoothstep(-6.51,-6.33,archP.x));
+   south*=1.-smoothstep(.039,.34,abs(archP.z+11.53));
+   float localWeight=max(west,south);
    float hoodShadow=1.-smoothstep(.03,.68,min(abs(archP.y-7.66),abs(archP.y-8.47)));
    float headerShade=1.-smoothstep(.0,1.94,min(abs(archP.y-15.43),abs(archP.y-10.69)));
    outgoingLight*=mix(.75,.99,archSeed)*(1.-.38*hoodShadow-.19*headerShade);
-   outgoingLight=mix(outgoingLight,localReflection*vec3(.63,.70,.75),west*(.17+.18*graz-.076*archDust)*(.83+.24*archSeed));
+   if(localWeight>.01){
+    float gloss=1.08+.61*archDust+1.21*smoothstep(10.,93.,length(cameraPosition-archP));
+    vec3 localReflection=reflectedCourt(archP,reflected,south>.5?5:probeRegion(archP),gloss);
+    outgoingLight=mix(outgoingLight,localReflection*vec3(.68,.78,.82),
+     localWeight*(.183+.26*graz-.05*archDust)*(.80+.28*archSeed));
+   }
    outgoingLight+=vec3(.008,.008,.006)*archDust;
    ${layer==='screen'?`
     outgoingLight*=vec3(.37,.48,.51)*(.81+.31*archSeed);

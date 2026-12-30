@@ -73,18 +73,35 @@ export function finishPaving(material:T.MeshStandardMaterial,label:string,maps:G
     roughnessFactor=.88-.27*wetLayer;
     hh=loam.r*.026;
     `:asphalt?`
-    float roadGrain=mix(a.g,b.g,blendAggregate);
-    float fracture=1.-smoothstep(.15,.39,b.b);
-    float wear=mix(roadGrain,b.r,.23);
-    float polish=mix(.93,1.19,field.g);
-    vec3 road=vec3(${kind==='parking'?'.205,.185,.155':'.148,.143,.134'})*
-       max(.16,1.+(wear-.5)*2.11+(heights.b-.5)*.54);
-    float scars=fracture*smoothstep(.27,.78,field.g*.45+field.b*.32+.41*blendAggregate);
-    road*=blemish*(1.-.72*scars)*(.83+.24*polish);
-    road=mix(road,loam*1.42,clamp(soilCarry*(.71+.37*b.r),0.,.89));
-    diffuseColor.rgb=road*mix(1.,.71,wetLayer);
-    roughnessFactor=clamp(.86+.18*(heights.b-.5)-rainFilm*.23-wetLayer*.42,.13,.99);
-    hh=.008*(heights.g-.46)+.003*(b.b-.42)-.006*scars;
+    // The blue channel is the fractured aggregate, formerly used only
+    // as a binary crack stencil. Two offsets separate the chip from the
+    // wider pattern of compressed wheel tracks.
+    vec3 materialA=texture2D(aggregateScan,mat2(.91,.414,-.414,.91)*U*.642+field.rg*.018).rgb;
+    vec3 materialB=texture2D(aggregateScan,mat2(.645,.764,-.764,.645)*U*1.18+vec2(.31,.64)).rgb;
+    float grit=mix(materialA.b,materialB.b,.23+.39*blendAggregate);
+    float fissure=1.-smoothstep(.026,.284,b.b+.06*(grit-.5));
+    float filled=smoothstep(.23,.65,.55*field.g+.36*field.b+.33*blendAggregate);
+    float scars=fissure*filled;
+    float coarse=mix(a.g,b.g,blendAggregate);
+    float surface=mix(.5,grit,fineGrain);
+    float stone=smoothstep(.55,.77,surface+.19*(heights.b-.50));
+    float scuff=smoothstep(.64,.91,a.r+.14*materialB.g);
+    float binder=.64+coarse*.73+.35*(heights.b-.5);
+    ${kind==='parking'?`
+     vec2 lip=vec2(min(abs(U.x+54.20),abs(U.x+71.50)),abs(U.y+11.18))-vec2(.376,.254);
+     float dx=max(lip.x,lip.y);
+     if(nGround.y>.89&&dx<.0)discard;
+     float seat=1.-smoothstep(.0,.022,dx+.034*(heights.r-.51));
+     binder*=1.-.67*seat;
+    `:''}
+    vec3 road=vec3(${kind==='parking'?'.169,.153,.134':'.121,.114,.109'})*binder;
+    road*=max(.27,1.+(surface-.5)*2.12-.68*scars);
+    road+=stone*vec3(.075,.066,.056)+scuff*vec3(.035,.034,.03);
+    road*=blemish*(.89+.22*field.g);
+    road=mix(road,loam*1.48,clamp(soilCarry*(.66+.48*materialA.g),0.,.81));
+    diffuseColor.rgb=road*mix(1.,.60,wetLayer);
+    roughnessFactor=clamp(.82+.21*(heights.b-.5)+.13*(coarse-.5)-rainFilm*.24-wetLayer*.36-.095*stone,.126,.99);
+    hh=.0056*(heights.g-.46)+.0037*(surface-.50)-.0038*scars;
     `:deck?`
     vec2 deckEdge=abs(fract(U/vec2(3.5,3.1)+.17)-.5);
     float jointDistance=.5-max(deckEdge.x,deckEdge.y);

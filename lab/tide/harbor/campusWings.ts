@@ -7,7 +7,7 @@ type Structure={
  box:(m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,tilt?:number)=>void
  tube:(m:T.Material,a:T.Vector3,b:T.Vector3,r:number,sides?:number)=>void
 }
-type Surfaces={concrete:T.Material;roof:T.Material;principal:T.Material;dark:T.Material;metal:T.Material;light:T.Material;glass:T.Material;cover:T.Material;back:T.Material}
+type Surfaces={concrete:T.Material;roof:T.Material;principal:T.Material;dark:T.Material;metal:T.Material;light:T.Material;glass:T.Material;screen:T.Material;lamp:T.Material;cover:T.Material;back:T.Material}
 const p=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 const lerp=(a:PlanPoint,b:PlanPoint,v:number):PlanPoint=>[a[0]+(b[0]-a[0])*v,a[1]+(b[1]-a[1])*v]
 function at(q:Quad,u:number,v:number){return lerp(lerp(q[0],q[1],u),lerp(q[3],q[2],u),v)}
@@ -57,12 +57,54 @@ export function surveyWings(f:Structure,m:Surfaces){
    band(a,b,y+h-.045,.09,.167,m.metal)
    band(a,b,y+.063,.044,.22,m.light)
    band(a,b,y+.016,.032,.232,m.dark)
-   band(aa,bb,y+h/2,h,.16,m.dark)
+   // Keep the ramp-side returns behind the old office wing. Its lower
+   // belt is visible at eye level along the slipway, between 7 and 14 m.
+   const west=i===2&&y===6.04
+   const slip=i===2&&(y===3.78||y===6.91)
+   if(west||slip){
+    band(a,b,y+h*.5,h,.076,m.dark,-.811)
+    band(a,b,y+h-.06,.085,.83,m.cover,-.414)
+    band(a,b,y+.04,.069,.83,m.cover,-.414)
+   }else band(aa,bb,y+h/2,h,.16,m.dark)
    for(let k=0;k<count;k++){
     const u=k/count,v=(k+1)/count,s=lerp(a,b,u),e=lerp(a,b,v),mid=lerp(s,e,.5)
     const mat=blindCore&&i===1?m.concrete:(i*5+k)%13===7?m.light:m.glass
     const pane=(5*k+i*3+Math.floor(y))%8+((i+k*5+Math.floor(y))%7===2?8:0)
-    band(lerp(s,e,.025),lerp(s,e,.975),y+h*.5,h-.055,.038,mat,0,mat===m.glass?pane:-1)
+    if(slip&&mid[1]>5.5){
+     const drop=(k*3+Math.floor(y))%5
+     const height=[.743,.338,.484,.25,.915][drop]
+     band(lerp(s,e,.027),lerp(s,e,.973),y+h*.5,h-.06,.025,m.screen)
+     band(lerp(s,e,.031),lerp(s,e,.969),y+h-.082-height*.5,height,.03,m.cover,-.218)
+     band(lerp(s,e,.033),lerp(s,e,.967),y+h-.083-height,.044,.059,m.metal,-.218)
+     if(k%3===1){
+      band(lerp(s,e,.117),lerp(s,e,.864),y+h-.217,.077,.141,m.dark,-.61)
+      band(lerp(s,e,.125),lerp(s,e,.855),y+h-.254,.025,.122,m.lamp,-.61)
+     }
+     if(y===3.78&&k<3){
+      band(lerp(s,e,.018),lerp(s,e,.979),y+.19,.214,.374,m.dark,-.44)
+      band(lerp(s,e,.011),lerp(s,e,.983),y+.287,.043,.44,m.cover,-.44)
+      for(let j=0;j<3;j++){
+       const w=.097+j*.036,t=.13+j*.227,hj=.201+.068*((j+k)%3)
+       band(lerp(s,e,t),lerp(s,e,t+w),y+.302+hj*.5,hj,.194,j===1?m.cover:m.metal,-.406)
+      }
+     }
+    }else if(west){
+     // Clear court windows instead of a baked palm reflection. The actual
+     // canopy remains outside and roller shades have independent lengths.
+     const depth=-.34,drop=[.44,.15,.92,.35,1.20][k%5]
+     band(lerp(s,e,.025),lerp(s,e,.975),y+h*.5,h-.055,.027,m.screen)
+     band(lerp(s,e,.038),lerp(s,e,.962),y+h-drop*.5-.087,drop,.026,k%3?m.cover:m.light,-.174)
+     band(lerp(s,e,.034),lerp(s,e,.966),y+h-drop-.085,.033,.049,m.metal,-.174)
+     band(lerp(s,e,.09),lerp(s,e,.95),y+h-.175,.04,.113,m.dark,-.54)
+     band(lerp(s,e,.1),lerp(s,e,.94),y+h-.203,.021,.105,m.lamp,-.54)
+     if(k===1||k===3){
+      for(let j=0;j<4;j++){
+       const l=.12+j*.116,hh=.213+.045*((j+k)%3)
+       band(lerp(s,e,l),lerp(s,e,l+.093),y+.15+hh*.5,hh,.163,j%2?m.cover:m.dark,depth)
+      }
+      band(lerp(s,e,.078),lerp(s,e,.836),y+.123,.076,.346,m.metal,depth)
+     }
+    }else band(lerp(s,e,.025),lerp(s,e,.975),y+h*.5,h-.055,.038,mat,0,mat===m.glass?pane:-1)
     band(lerp(s,e,.03),lerp(s,e,.97),y+h*.41,.040,.095,m.metal)
     if(mat===m.glass){
      band(lerp(s,e,.023),lerp(s,e,.034),y+h*.50,h-.071,.049,m.dark)
@@ -75,6 +117,14 @@ export function surveyWings(f:Structure,m:Surfaces){
       band(side(start),side(end),y+h*.676,.049,.039,m.metal)
       band(start,end,y+h*.676,.036,.065,m.dark)
       for(const v of [start,end])f.tube(m.metal,p(v[0],y+h-.065,v[1]),p(side(v)[0],y+h*.67,side(v)[1]),.019,4)
+     }
+    }
+    if(west||slip){
+     const nx=(e[1]-s[1])*count/width,nz=(s[0]-e[0])*count/width
+     f.box(m.dark,s[0]-nx*.39,y+h/2,s[1]-nz*.39,.056,h,.056)
+     if(k===0||k===count-1){
+      const q=k===0?s:e
+      band(q,[q[0]-nx*.826,q[1]-nz*.826],y+h/2,h,.065,m.metal)
      }
     }
     f.box(m.metal,s[0],y+h/2,s[1],.074,h,.074)
@@ -147,7 +197,12 @@ export function surveyWings(f:Structure,m:Surfaces){
    sheet.setAttribute('position',new T.Float32BufferAttribute([A,B,C,A,C,D,C,B,A,D,C,A].flat(),3))
    sheet.computeVertexNormals();f.place(m.light,sheet)
    band(s,e,8.36,.065,.055,m.metal,.97)
-   f.tube(m.metal,p(s[0]-.04*nx,7.64,s[1]-.04*nz),p(s[0]+nx*.96,8.37,s[1]+nz*.96),.031)
+   const toe=p(s[0]-.04*nx,7.64,s[1]-.04*nz)
+   f.tube(m.metal,toe,p(s[0]+nx*.96,8.37,s[1]+nz*.96),.031,6)
+   f.tube(m.metal,toe,p(s[0]-.03*nx,8.68,s[1]-.03*nz),.029,6)
+   f.tube(m.metal,toe,p(s[0]-.47*nx,7.64,s[1]-.47*nz),.029,6)
+   f.box(m.metal,s[0]-.033*nx,7.69,s[1]-.033*nz,.074,.161,.074)
+   if(k%2===0)f.tube(m.metal,p(s[0]-.023*nx,8.704,s[1]-.023*nz),p(s[0]+nx*.15,8.836,s[1]+nz*.15),.024,5)
   }
  }
  const step:Quad=[[-17.5,-12.35],[-17.85,-4.35],[-28.0,-7.92],[-27.20,-15.85]]

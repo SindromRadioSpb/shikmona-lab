@@ -141,6 +141,35 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
  const shells=new T.Mesh(debris,new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.82,vertexColors:true}))
  shells.name='Broken shell and dry wrack';shells.receiveShadow=true
  group.add(shells)
+ const rock=coastalRock(capping,pores)
+ // Contact uses the same matrices as the render. Keep larger stones
+ // rounded and irregular at eye level, reduce triangle count on small chips.
+ const small=matchMedia('(pointer: coarse)').matches||innerWidth<650
+ const bins=[models.flake,models.notch,models.bed]
+ const selections=bins.map(()=>[] as number[])
+ capMatrices.forEach((m,i)=>selections[m.getMaxScaleOnAxis()<(small?.32:.19)?0:1+i%2].push(i))
+ bins.forEach((geometry,j)=>{
+  const ids=selections[j]
+  const blocks=new T.InstancedMesh(geometry,rock,ids.length)
+  ids.forEach((i,k)=>{blocks.setMatrixAt(k,capMatrices[i]);blocks.setColorAt(k,capTints[i])})
+  blocks.name='Shoreline limestone fragments'
+  blocks.receiveShadow=blocks.castShadow=true
+  group.add(blocks)
+ })
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(bases,3))
+ g.setAttribute('weight',new T.Float32BufferAttribute(alpha,1))
+ g.setIndex(shadows)
+ const m=new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,
+  polygonOffsetFactor:-1,side:T.DoubleSide,
+  vertexShader:'attribute float weight;varying float opacity;void main(){opacity=weight;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying float opacity;void main(){gl_FragColor=vec4(.047,.041,.035,opacity*.80);}'})
+ const shade=new T.Mesh(g,m);shade.name='Pebble grounding'
+ group.add(shade)
+ return group
+}
+
+export function coastalRock(capping:T.Texture,pores:T.Texture){
  const rock=new T.MeshStandardMaterial({map:capping,vertexColors:true,roughness:.81,normalMap:pores})
  rock.onBeforeCompile=s=>{
   s.vertexShader='varying vec3 tideRock;varying float crownLight;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -173,29 +202,5 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
    mat3 faceFrame=getTangentFrame(-vViewPosition,normal,veins);
    normal=normalize(faceFrame*vec3(bubble.xy*1.51+exposed*.77,1.));`)
  }
- // Contact uses the same matrices as the render. Keep larger stones
- // rounded and irregular at eye level, reduce triangle count on small chips.
- const small=matchMedia('(pointer: coarse)').matches||innerWidth<650
- const bins=[models.flake,models.notch,models.bed]
- const selections=bins.map(()=>[] as number[])
- capMatrices.forEach((m,i)=>selections[m.getMaxScaleOnAxis()<(small?.32:.19)?0:1+i%2].push(i))
- bins.forEach((geometry,j)=>{
-  const ids=selections[j]
-  const blocks=new T.InstancedMesh(geometry,rock,ids.length)
-  ids.forEach((i,k)=>{blocks.setMatrixAt(k,capMatrices[i]);blocks.setColorAt(k,capTints[i])})
-  blocks.name='Shoreline limestone fragments'
-  blocks.receiveShadow=blocks.castShadow=true
-  group.add(blocks)
- })
- const g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(bases,3))
- g.setAttribute('weight',new T.Float32BufferAttribute(alpha,1))
- g.setIndex(shadows)
- const m=new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,
-  polygonOffsetFactor:-1,side:T.DoubleSide,
-  vertexShader:'attribute float weight;varying float opacity;void main(){opacity=weight;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'varying float opacity;void main(){gl_FragColor=vec4(.047,.041,.035,opacity*.80);}'})
- const shade=new T.Mesh(g,m);shade.name='Pebble grounding'
- group.add(shade)
- return group
+ return rock
 }

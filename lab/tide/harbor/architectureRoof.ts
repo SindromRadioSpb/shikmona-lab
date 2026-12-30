@@ -83,6 +83,28 @@ export function architectureRoof(f:Fabric,m:Finish){
   duct([p(x,17.62,1.73),p(x,17.63,2.73),p(x,17.82,3.08),
    p(x+.75,17.82,3.08),p(x+.89,17.82,2.69)],.084,sill)
  }
+ // Low weatherproof inspection boxes beside the raised service aisle.
+ // Locations of individual duct ends and tray clips are estimated.
+ for(const [x,z,pad] of [[4.04,5.26,1.26],[6.16,5.26,1.51]]){
+  box(seal,x,17.13,z,pad+.16,.126,1.08)
+  box(vent,x,17.36,z,pad,.409,.95)
+  box(coping,x,17.593,z,pad+.054,.073,1.026)
+  for(const side of [-1,1]){
+   box(seal,x,17.39,z+.487*side,pad-.13,.259,.028)
+   for(const dy of [-.058,.012,.082])box(sill,x,17.39+dy,z+.506*side,pad-.18,.031,.056)
+  }
+  const edge=z-1.18-(x-4)*.071
+  duct([p(x,17.25,z-.42),p(x,17.275,z-.77),p(x,17.31,edge+.1),p(x-.27,17.29,edge),p(2.68,17.29,edge)],.055)
+ }
+ for(const x of [2.38,4.04,6.16])box(seal,x,17.172,4.084,.24,.177,.30)
+ box(vent,2.47,17.31,4.07,.48,.37,.47)
+ for(const z of [6.24,6.47]){
+  f.tube(coping,p(2.36,17.214,z),p(9.42,17.214,z),.04,8)
+  for(const x of [2.44,3.81,5.47,6.98,8.48,9.36]){
+   box(seal,x,17.155,z,.108,.124,.222)
+   box(vent,x,17.238,z,.087,.058,.116)
+  }
+ }
  // Footing, splash kerb and inspection covers along the mast.
  box(precast,16,17.159,-2,.93,.16,1.06)
  drum(16,17.282,-2,.26,.123,seal)

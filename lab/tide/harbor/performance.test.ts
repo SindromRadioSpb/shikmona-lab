@@ -46,6 +46,21 @@ describe('harbor rendering',()=>{
   draw(camera.clone());draw()
   expect(reflections).toBe(6)
  })
+ it('reprojects a small step on the strand and refreshes under the piers and on rotation',()=>{
+  const water=new T.Mesh(new T.PlaneGeometry(),new T.MeshBasicMaterial()),scene=new T.Scene(),camera=new T.PerspectiveCamera()
+  let renders=0
+  water.onBeforeRender=()=>{renders++}
+  cacheMirror(water)
+  const move=(x:number,z:number)=>{
+   camera.position.set(x,2.6,z);camera.updateMatrixWorld()
+   water.onBeforeRender({} as T.WebGLRenderer,scene,camera,water.geometry,water.material,new T.Group())
+  }
+  move(24,-63);move(24,-62.97);move(24,-62.94)
+  expect(renders).toBe(1)
+  move(24,-62.89);expect(renders).toBe(2)
+  camera.rotation.y=.002;move(24,-62.88);expect(renders).toBe(3)
+  move(12,-6);move(12,-6.01);expect(renders).toBe(5)
+ })
  it('keeps every shrub in one visible batch with matching pigment and tip positions',()=>{
   const gardens=new T.Group(),tree=shrub(345)
   const plant=new T.InstancedMesh(tree,new T.MeshBasicMaterial(),2)

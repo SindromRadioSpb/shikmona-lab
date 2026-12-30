@@ -35,6 +35,8 @@ export function carmelHeight(x:number,z:number,ground:number){
  const ledge=field.noise(x*.037,z*.026+elbow*.17)
  const gulley=1-fade(Math.abs(channel),.018,.357)
  const rock=.39*field.noise(x*.056,z*.068)+.79*ledge
- const incision=(.22+.78*slope)*(1.12*elbow-3.6*gulley+rock+.81)
+ const bed=h*.82+.18*elbow+.33*channel
+ const bench=.43*Math.sin(bed)+.16*Math.sin(2.1*bed+ledge)
+ const incision=(.22+.78*slope)*(1.32*elbow-3.83*gulley+rock+.84)+slope*bench
  return ground+weight*(MathUtils.clamp(h-ground,-1.9,1.9)+incision)
 }

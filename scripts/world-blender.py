@@ -22,7 +22,7 @@ def bake():
  for r in rows:
   if r['group'] not in ['campus','passage','yard','palms','terrain'] or 'transforms' in r or r['alpha']<.8: continue
   if r['group']=='terrain' and r['texture']!='landscapeGround.jpg':continue
-  if 'glass' in r['material'].lower() or r['name']=='Wave-worn_kurkar_apron':continue
+  if 'glass' in r['material'].lower() or r['name'] in ['Wave-worn_kurkar_apron','Yard · wire']:continue
   if r['group']=='palms' and 'colorData' in r:continue
   v=read(r,'positionData')@world(r)[:3,:3].T+world(r)[:3,3]
   fi=faces(r)
@@ -31,15 +31,17 @@ def bake():
   if mask.any():verts.append(v);tris.append(fi[mask]+idx);idx+=len(v)
  bvh=BVHTree.FromPolygons(np.vstack(verts).tolist(),np.vstack(tris).tolist(),all_triangles=True)
  say('BVH',idx)
- w,h=800,480
+ density=14
+ w,h=100*density,60*density
  dirs=[]
- for i in range(18):
-  y=(i+.5)/18
+ rays=24
+ for i in range(rays):
+  y=(i+.5)/rays
   dirs.append(Vector((math.cos(i*2.4)*math.sqrt(1-y*y),y,math.sin(i*2.4)*math.sqrt(1-y*y))))
  xyz=np.zeros((h,w,3),dtype='uint8')
  for j in range(h):
   for i in range(w):
-   x,z=i*.125-78+.0625,j*.125-36+.0625
+   x,z=(i+.5)/density-78,(j+.5)/density-36
    hit,normal,_,dist=bvh.ray_cast((x,3.18,z),(0,-1,0),3.5)
    if not hit or abs(normal.y)<.48:continue
    hit.y+=.045
@@ -48,7 +50,7 @@ def bake():
     d=bvh.ray_cast(hit,direction,5.5)[3]
     if d is not None:occ+=1/(1+.9*d)
    roof=bvh.ray_cast(hit,(0,1,0),23)[3]
-   xyz[j,i]=(int(255*min(1,occ/12)),224 if roof is not None else 0,max(1,min(255,round((hit.y+.25)*72))))
+   xyz[j,i]=(int(255*min(1,occ/(rays*.67))),224 if roof is not None else 0,max(1,min(255,round((hit.y+.25)*72))))
   if j%100==0:say('baked row',j)
  # A porous canopy cuts only a fraction of the sky. Bin the leaf
  # anchors in the same grid as the BVH for a soft basal shadow.
@@ -57,15 +59,22 @@ def bake():
   if 'transforms' not in row or not row.get('cutout') or row['group'] not in ['palms','yard','campus']:continue
   sites=world(row)@read(row,'transforms',16).reshape(-1,4,4).transpose(0,2,1)
   for mat in sites:
-   x0,z0=(mat[0,3]+78)*8,(mat[2,3]+36)*8
+   x0,z0=(mat[0,3]+78)*density,(mat[2,3]+36)*density
    if not (0<=x0<w and 0<=z0<h):continue
    grid_z,grid_x=np.ogrid[:h,:w]
    a,b=int(z0),int(x0)
-   i,j=slice(max(0,a-10),a+11),slice(max(0,b-10),b+11)
-   kernel=np.exp(-.065*((grid_z[i]-z0)**2+(grid_x[:,j]-x0)**2))
+   r=round(1.3*density)
+   i,j=slice(max(0,a-r),a+r+1),slice(max(0,b-r),b+r+1)
+   kernel=np.exp(-.065*(8/density)**2*((grid_z[i]-z0)**2+(grid_x[:,j]-x0)**2))
    plants[i,j]+=kernel
  strength=1-np.exp(-.43*plants)
  xyz[:,:,0]=255-(255-xyz[:,:,0].astype('f'))*(1-.44*strength)
+ # A light cone, not a point shadow. Soften occlusion and rain shelter
+ # only. Preserve the metric height code in B for discontinuity tests.
+ field=xyz[:,:,:2].astype('f')
+ for axis in [0,1]:
+  field=(np.roll(field,1,axis)+2*field+np.roll(field,-1,axis))*.25
+ xyz[:,:,:2]=np.rint(field).astype('uint8')
  def chunk(t,data):return struct.pack('>I',len(data))+t+data+struct.pack('>I',zlib.crc32(t+data))
  data=b''.join(bytes(1)+row.tobytes() for row in xyz)
  png=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(data,9))+chunk(b'IEND',b'')
@@ -318,11 +327,32 @@ def build():
  s.render.resolution_x=1920;s.render.resolution_y=1080;s.cycles.samples=32
  s.view_settings.exposure=.17;s.view_settings.view_transform='AgX'
  s.view_settings.look='AgX - Medium High Contrast'
- s.world=bpy.data.worlds.new('Haifa · winter sky');s.world.use_nodes=True
- sky=s.world.node_tree.nodes.new('ShaderNodeTexEnvironment')
- sky.image=bpy.data.images.load(str(lib/'harbor-cloud.hdr'));sky.location=(-570,0)
- bg=s.world.node_tree.nodes.get('Background')
- bg.inputs[1].default_value=.76;s.world.node_tree.links.new(sky.outputs[0],bg.inputs[0])
+ # Two packed sky sources. An ordinary scene property drives both the
+ # radiance mix and the sun. No embedded executable code is needed.
+ s['Daylight']=1.0
+ s.id_properties_ui('Daylight').update(min=0.,max=1.,soft_min=0.,soft_max=1.,
+     description='0 = overcast sky, 1 = sunlit Mediterranean coast')
+ def bind_daylight(target,channel,expression):
+  driver=target.driver_add(channel).driver
+  value=driver.variables.new();value.name='clear';value.type='SINGLE_PROP'
+  value.targets[0].id_type='SCENE';value.targets[0].id=s
+  value.targets[0].data_path='["Daylight"]'
+  driver.expression=expression
+ s.world=bpy.data.worlds.new('Haifa · changing light');s.world.use_nodes=True
+ nodes=s.world.node_tree.nodes
+ connect=s.world.node_tree.links.new
+ direction=nodes.new('ShaderNodeTexCoord');direction.location=(-1130,0)
+ blend=nodes.new('ShaderNodeMixRGB');blend.location=(-430,100);blend.label='Overcast ↔ sun'
+ bind_daylight(blend.inputs[0],'default_value','clear')
+ for i,(filename,yaw) in enumerate([('harbor-cloud.hdr',1.74),('harbor-day.hdr',1.58)]):
+  rot=nodes.new('ShaderNodeVectorRotate');rot.rotation_type='Z_AXIS'
+  rot.inputs['Angle'].default_value=-yaw;rot.location=(-870,210-380*i)
+  connect(direction.outputs['Generated'],rot.inputs['Vector'])
+  sky=nodes.new('ShaderNodeTexEnvironment')
+  sky.image=bpy.data.images.load(str(lib/filename));sky.location=(-660,200-380*i)
+  connect(rot.outputs[0],sky.inputs[0]);connect(sky.outputs[0],blend.inputs[i+1])
+ bg=nodes.get('Background')
+ bg.inputs[1].default_value=.68;connect(blend.outputs[0],bg.inputs[0])
  groups={}
  for k in ['campus','yard','passage','terrain','palms','shore','sea','cameras']:
   groups[k]=bpy.data.collections.new(k.title());s.collection.children.link(groups[k])
@@ -434,9 +464,11 @@ def build():
  remap('Transmission Weight',.12,.48,2,-1280)
  bs.location=(450,120);nt.nodes.get('Material Output').location=(780,120)
  mesh.materials.append(m)
- sun=bpy.data.lights.new('Cloud break','SUN');sun.energy=1.31;sun.angle=.25;sun.color=(1,.963,.92)
+ sun=bpy.data.lights.new('Cloud break','SUN');sun.color=(1,.938,.845)
+ bind_daylight(sun,'energy','.59+3.42*clear')
+ bind_daylight(sun,'angle','.24-.219*clear')
  ob=bpy.data.objects.new('Cloud break',sun);groups['sea'].objects.link(ob)
- ob.rotation_euler=Vector((.78,-.58,-1.25)).to_track_quat('-Z','Y').to_euler()
+ ob.rotation_euler=Vector((-35.,-53.,-78.)).to_track_quat('-Z','Y').to_euler()
  def camera(name,eye,target,fov):
   c=bpy.data.cameras.new(name);c.clip_start=.035;c.clip_end=6500
   c.lens=36/(2*math.tan(math.radians(fov)/2)*16/9)
@@ -462,11 +494,24 @@ def build():
  camera('14 Bulkhead',(12.13,2,-4.44),(11.02,2.815,-5.26),55)
  camera('15 Entrance',(-37,4.336,-8.42),(-25,3.5,-8.49),55)
  camera('16 Hose',(-54.5,3.36,7.6),(-53.19,2.687,6.39),55)
+ camera('17 Vestibule',(-29.9,4.34,-8.46),(-28,4,-8.46),55)
+ camera('18 Laboratory',(-28.73,3.34,-12.22),(-26.71,3.28,-11.76),55)
+ camera('19 Spalling',(11.84,2,-3.22),(11.1,1.36,-4.46),55)
+ camera('20 Service doors',(3,2.67,-21),(2.41,2.18,-18.6),55)
+ camera('21 Shore exit',(13.05,1.96,-12.8),(14.1,.46,-17.5),55)
+ camera('22 Palms',(-63,3.32,8.1),(-48,9.14,3),55)
  camera('06 Court return',(-38,3.34,-13),(-22,5,-8),55)
+ camera('23 Service lane',(-60,3.335,8.55),(-39,0,10.35),55)
+ camera('24 Slip fence',(-47.7,3.38,10.74),(-46.1,2.92,14.16),52)
+ camera('25 Bicycle',(-35.96,3.47,12.71),(-35.15,2.35,14.22),50)
+ camera('26 Lock',(-28.60,4.35,-8.69),(-28.2,3.74,-8.465),49)
+ camera('27 Optical bench',(-27.21,3.34,-13.175),(-26.28,3.157,-13.44),50)
+ camera('28 Toward Carmel',(22,29,22),(-86,8,-26),52)
+ camera('29 Pedestrian bridge',(-309,62,169),(-246,11,225),20)
  marine_air()
  bpy.context.view_layer.update()
  credits=bpy.data.texts.new('Sources and licences')
- for path in [lib/'CREDITS.md',root/'docs/WORLD-VEHICLES-RU.md',root/'docs/WORLD-FABRIC-RU.md',root/'docs/WORLD-BEACH-RU.md',root/'docs/WORLD-GARDEN-RU.md',root/'docs/WORLD-RIDGE-RU.md',root/'docs/WORLD-NATURE-RU.md',root/'docs/ARCH-098.md',root/'docs/COAST-098.md',root/'docs/LIGHT-098.md',lib/'shore-credits.md',lib/'landscapeSources.md']:
+ for path in [lib/'CREDITS.md',root/'docs/WORLD-VEHICLES-RU.md',root/'docs/WORLD-FABRIC-RU.md',root/'docs/WORLD-BEACH-RU.md',root/'docs/WORLD-GARDEN-RU.md',root/'docs/WORLD-RIDGE-RU.md',root/'docs/WORLD-NATURE-RU.md',root/'docs/ARCH-099.md',root/'docs/COAST-099.md',root/'docs/LIGHT-099.md',root/'docs/SEA-0100.md',root/'docs/GLAZING-0100.md',root/'docs/DISTANCE-0100.md',lib/'shore-credits.md',lib/'landscapeSources.md']:
   credits.write(path.read_text(encoding='utf8')+'\n\n')
  bpy.ops.file.pack_all()
  say('objects',len(bpy.data.objects),'faces',sum(len(m.polygons) for m in bpy.data.meshes))

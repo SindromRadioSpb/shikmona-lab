@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+import {glazingState,probeShader,steelLobe,filmShader,type GlazingMaps} from './glazing'
 import portalUrl from './architecture-portal.glb?url'
 
 // The Blender source is already in site coordinates. Three static batches
@@ -17,81 +18,92 @@ export async function architecturePortal(){
 }
 
 export function brushedFinish(m:T.MeshStandardMaterial){
+ const windows=glazingState(m)
+ m.customProgramCacheKey=()=> 'architecture-satin-316'
  m.onBeforeCompile=s=>{
-  s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-   vec3 pBrush=cameraPosition-vViewPosition*mat3(viewMatrix);
-   vec3 brushN=normalize(cross(dFdx(pBrush),dFdy(pBrush)));
-   float axis=abs(brushN.y)>.62?pBrush.z:pBrush.y+pBrush.x*.04;
-   float grain=sin(2700.*axis+4.*sin(67.*axis))*(1.-smoothstep(.0004,.0025,fwidth(axis)));
-   float oxide=.5+.5*sin(dot(pBrush,vec3(8.1,21.2,37.5))+.72*sin(pBrush.x*57.));
-   roughnessFactor=clamp(roughnessFactor+.077*grain+.085*oxide,.19,.6);
-   diffuseColor.rgb*=vec3(.93,.94,.95)+.05*grain+.046*oxide;`)
+  Object.assign(s.uniforms,windows)
+  s.fragmentShader=probeShader+steelLobe+s.fragmentShader
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    vec3 pBrush=cameraPosition-vViewPosition*mat3(viewMatrix);
+    bool rail=pBrush.x<-29.4;
+    vec2 brushUv=rail?vec2(pBrush.x,pBrush.y+.17*pBrush.z):vec2(pBrush.z+.14*pBrush.x,pBrush.y);
+    vec3 patina=texture2D(windowSkin,brushUv*(rail?vec2(.46,3.9):vec2(4.2,.69))).rgb;
+    float axis=rail?brushUv.y:brushUv.x;
+    float hairline=sin(3339.*axis+5.*sin(83.*axis))*(1.-smoothstep(.00035,.0023,fwidth(axis)));
+    float oxide=smoothstep(.58,.92,patina.b);
+    float oil=(1.-smoothstep(.081,.19,abs(pBrush.y-3.813)))*(1.-smoothstep(.071,.135,abs(abs(pBrush.z+8.46)-.115)))*.044;
+    float wetMetal=windowRain*mix(.19,.87,float(rail));
+    float bead=length(patina.rg-.502);
+    roughnessFactor=clamp(roughnessFactor-.046+.052*hairline+.13*oxide+oil-.085*wetMetal+.16*bead,.155,.62);
+    diffuseColor.rgb*=vec3(.91,.93,.94)+.038*hairline+.26*(patina.b-.50)-.081*wetMetal;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.146,.111,.072),.39*oxide);`)
+   .replace('#include <opaque_fragment>',`
+    vec3 inBrush=normalize(pBrush-cameraPosition);
+    vec3 satinNormal=normalize(normal*mat3(viewMatrix));
+    vec3 polished=normalize(satinNormal+vec3(patina.r-.502,patina.g-.502,.0)*wetMetal*.22);
+    vec3 outBrush=reflect(inBrush,polished);
+    float weight=1.-smoothstep(5.4,18.,length(pBrush-cameraPosition));
+    if(weight>.01){
+     vec3 localSky=reflectedSteel(pBrush,outBrush,roughnessFactor);
+     float angular=pow(1.-clamp(abs(dot(satinNormal,inBrush)),0.,1.),3.);
+     float gloss=smoothstep(.32,.80,metalnessFactor);
+     outgoingLight+=weight*gloss*(localSky*(.345+.29*angular)-outgoingLight*.33);
+    }
+    #include <opaque_fragment>`)
  }
 }
 
-/** A shallow virtual vestibule. A ray through the outer glass hits one of
- * five interior planes. No access through the door, no extra render target.
- * The measured envelope and court probe remain independent of this study. */
-export function entranceGlass(m:T.MeshStandardMaterial,view:T.Texture,weather:T.Texture){
- m.userData.courtView=view;m.userData.dust=weather
+/** Real rooms remain behind the glass. A reflection coefficient applies
+ * to scene-linear radiance, then a separate extinction factor to the view
+ * through the pane. Do not apply the Fresnel coefficient twice via alpha. */
+export function entranceGlass(m:T.MeshStandardMaterial,weather:T.Texture,owner?:GlazingMaps){
+ const entry=!!owner,windows=glazingState(m,owner)
+ m.transparent=true;m.opacity=.30;m.depthWrite=false
+ m.userData.dust=weather
+ m.customProgramCacheKey=()=>entry?'porch-reflection-v2':'sample-reflection-v2'
  m.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,{courtView:{value:view},dustMap:{value:weather}})
-  s.fragmentShader='uniform sampler2D courtView,dustMap;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-   vec3 Pdoor=cameraPosition-vViewPosition*mat3(viewMatrix);
-   vec3 Idoor=normalize(Pdoor-cameraPosition);
-   vec3 Rdoor=reflect(Idoor,vec3(-1.,0.,0.));
-   vec3 origin=Pdoor+vec3(28.195,-2.66,8.46);
-   vec3 plane=vec3(4.6,Idoor.y>0.?2.64:0.,Idoor.z>0.?1.6:-1.6);
-   vec3 span=abs(plane-origin)/max(abs(Idoor),vec3(.0001));
-   float distanceIn=min(span.x,min(span.y,span.z));
-   vec3 hit=origin+Idoor*distanceIn;
-   vec3 walls=vec3(.069,.073,.069);
-   vec2 pane=vec2(Pdoor.z,Pdoor.y);
-   float grit=texture2D(dustMap,pane*vec2(1.82,.37)).b;
-   float dust=texture2D(dustMap,pane*vec2(.37,.23)).g;
-   if(distanceIn==span.x){
-    // Recessed inner opening, lit from the enclosed light court.
-    float reveal=1.-smoothstep(.80,.89,abs(hit.z));
-    float transom=1.-smoothstep(2.19,2.235,hit.y);
-    float slot=smoothstep(.12,.23,hit.y)*(1.-smoothstep(2.06,2.23,hit.y));
-    float bar=smoothstep(.024,.047,abs(hit.z));
-    walls=mix(vec3(.091,.087,.074),vec3(.018,.023,.024),reveal*transom);
-    walls+=vec3(.20,.28,.29)*bar*slot*(1.-smoothstep(.704,.743,abs(hit.z)))*smoothstep(.59,1.26,hit.y);
-   }else if(distanceIn==span.z){
-    // Vertical oak battens and a dark skirting return, filtered at distance.
-    vec2 woodUV=hit.xy*vec2(1.94,.139);
-    float wood=texture2D(dustMap,woodUV).g;
-    float battens=.5-.5*cos(75.398224*hit.x);
-    float aa=smoothstep(.013,.081,fwidth(hit.x));
-    float recess=mix(.26+.74*smoothstep(.01,.34,battens),.80,aa);
-    float pool=smoothstep(.033,.97,hit.y)*(.54+.46*cos(hit.x*4.2));
-    walls=vec3(.19,.099,.041)*(.63+wood)*(.17+.83*recess)*(.35+pool)*smoothstep(.045,.088,hit.y);
-   }else if(hit.y>1.){
-    vec2 lights=abs(vec2(fract(hit.x/1.50)-.5,abs(hit.z)-.72));
-    walls=vec3(.045,.045,.04)+vec3(1.27,1.06,.73)*(1.-smoothstep(.035,.068,lights.x))*(1.-smoothstep(.30,.37,lights.y));
-   }else{
-    vec2 grid=abs(fract(hit.xz/.68)-.5);
-    float line=smoothstep(.002,.011,min(grid.x,grid.y));
-    walls=vec3(.10,.09,.077)*(.71+.29*line)*(.67+.48*texture2D(dustMap,hit.xz*.50).r);
-    walls+=vec3(.025,.041,.043)*(1.-smoothstep(.4,.83,abs(hit.z)));
-   }
-   // The probe was rendered just outside the threshold. Front glazing is
-   // clear, with higher reflectance toward the outer fixed sidelights.
-   float depthDoor=Rdoor.y<-.1?min(14.,origin.y/(-Rdoor.y)):10.;
-   vec3 lookupDoor=normalize(Pdoor+Rdoor*max(2.,depthDoor)-vec3(-28.54,4.18,-8.46));
-   vec2 probeUV=vec2(.5+atan(-lookupDoor.z,-lookupDoor.x)/6.2831853,.5+asin(lookupDoor.y)/3.14159265);
-   vec3 reflected=texture2D(courtView,probeUV+.00074*(grit-.5)).rgb;
-   float fresnel=.109+.61*pow(1.-abs(Rdoor.x),4.);
-   float side=smoothstep(.89,.93,abs(origin.z));
-   float border=min(abs(abs(origin.z)-.93),min(abs(origin.z),1.6-abs(origin.z)));
-   float edge=1.-smoothstep(.026,.096,border);
-   float grime=clamp(.25*dust+.23*grit+.38*edge,0.,1.);
-   outgoingLight=outgoingLight*.18+walls*vec3(.48,.56,.59)*(1.-fresnel)*(.83-.63*side)
-     +reflected*vec3(.53,.68,.73)*(fresnel+.047*side+.053*grime);
-   outgoingLight+=vec3(.047,.048,.044)*grime;
-   outgoingLight*=1.-.37*edge;
-   float etched=1.-smoothstep(.015,.019,abs(Pdoor.y-4.06));
-   outgoingLight=mix(outgoingLight,vec3(.32,.355,.35),etched*.52);
-   #include <opaque_fragment>`)
+  Object.assign(s.uniforms,windows,{dustMap:{value:weather}})
+  s.fragmentShader=probeShader+filmShader+'uniform sampler2D dustMap;\n'+s.fragmentShader
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    vec3 panePoint=cameraPosition-vViewPosition*mat3(viewMatrix);
+    vec2 paneMetres=panePoint.zy;
+    float lateral=abs(panePoint.z+8.46);
+    float side=${entry?'smoothstep(.893,.937,lateral)':'0.'};
+    float border=${entry?'min(abs(lateral-.93),min(lateral,1.6-lateral))':'min(vMapUv.x,1.-vMapUv.x)'};
+    float beadLine=${entry?'abs(panePoint.y-3.56)':'min(abs(panePoint.y-3.777),abs(panePoint.y-2.178))'};
+    border=min(border,beadLine);
+    float edge=1.-smoothstep(.021,.094,border);
+    vec3 grime=texture2D(dustMap,paneMetres*vec2(.89,.26)).rgb;
+    float dust=texture2D(dustMap,paneMetres*vec2(.416,.138)).g;
+    float openSky=${entry?'.16+.37*side+.18*edge':'.79-.45*smoothstep(3.71,4.26,panePoint.y)'};
+    vec3 film=paneFilm(paneMetres,openSky);
+    float wetDrop=smoothstep(.034,.43,length(film.xy));
+    float grimeStrength=clamp(.13*dust+.18*grime.g+.32*edge+.19*film.b,0.,1.);
+    roughnessFactor=.066+.087*grimeStrength+.071*edge-.029*wetDrop;`)
+   .replace('#include <opaque_fragment>',`
+    vec3 incident=normalize(panePoint-cameraPosition);
+    vec2 slope=film.xy*.32+.0027*(grime.rg-.32);
+    vec3 planeNormal=normalize(vec3(-1.,slope.y,slope.x));
+    vec3 ray=reflect(incident,planeNormal);
+    float cosTheta=clamp(abs(dot(incident,planeNormal)),0.,1.);
+    float rim=pow(1.-cosTheta,5.);
+    float fresnel=mix(.079,.93,rim)+.059*wetDrop;
+    float head=1.-smoothstep(.02,.23,abs(panePoint.y-4.37));
+    float distanceToEye=length(cameraPosition-panePoint);
+    int zone=${entry?'0':'(panePoint.x<-31.?2:1)'};
+    float blur=.16+.76*grimeStrength+.50*edge+.69*smoothstep(3.,15.,distanceToEye);
+    vec3 paneRadiance=reflectedCourt(panePoint,ray,zone,blur);
+    float absorption=${entry?'.132+.124*side':'.23+.037*head'}+.14*grimeStrength+.16*edge;
+    float paneTransmission=clamp((1.-fresnel)*(1.-absorption),.028,.91);
+    float paneOpacity=1.-paneTransmission;
+    vec3 boundary=vec3(.011,.014,.014)*grimeStrength+vec3(.013,.013,.012)*wetDrop;
+    vec3 coating=min(paneRadiance,vec3(3.81))*vec3(.87,.958,.994)*fresnel;
+    outgoingLight=(coating+outgoingLight*.038+boundary)*(1.-.41*edge)/paneOpacity;
+    diffuseColor.a=paneOpacity;
+    ${entry?`
+     float etched=1.-smoothstep(.014,.019,abs(panePoint.y-4.06));
+     outgoingLight=mix(outgoingLight,vec3(.32,.355,.35),etched*.65);
+     diffuseColor.a+=etched*(.84-diffuseColor.a);`:''}
+    #include <opaque_fragment>`)
  }
 }

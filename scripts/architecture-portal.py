@@ -75,6 +75,46 @@ def box(material, p, dims):
 def rod(m,a,b,r,n=10):
     tube(m,[a,b],r,n)
 
+def collar(material, y, z, section, sides=24):
+    """Turn a sequence of (depth from the door, radius) along -X.
+    Chamfers share the ring positions. Keep the flat ends separate."""
+    vv, ff, smooth = batch[material]
+    start = len(vv)
+    for j, (depth, radius) in enumerate(section):
+        for k in range(sides):
+            a = 2*pi*k/sides
+            vv.append(pos((-28.15-depth,y+radius*cos(a),z-radius*sin(a))))
+        if j:
+            for k in range(sides):
+                a = start + (j-1)*sides+k
+                b = start + (j-1)*sides+(k+1)%sides
+                smooth.append(len(ff))
+                ff.append([a,b,b+sides,a+sides])
+    ff.append(list(range(start,start+sides))[::-1])
+    ff.append(list(range(len(vv)-sides,len(vv))))
+
+def pull(z):
+    low, high = 3.661, 4.018
+    bend = .047
+    x0 = -28.358+bend
+    line = [(-28.20,low,z)]
+    for i in range(10):
+        a = pi*i/18
+        line.append((x0-bend*sin(a),low+bend*(1-cos(a)),z))
+    for i in range(10):
+        a = pi*i/18
+        line.append((x0-bend*cos(a),high-bend*(1-sin(a)),z))
+    line.append((-28.20,high,z))
+    tube(steel,line,.017,22)
+    for y in [low,high]:
+        collar(seal,y,z,[(.042,.041),(.050,.043),(.055,.041)])
+        collar(steel,y,z,[(.054,.039),(.068,.039),(.071,.036),(.072,.022),(.077,.020)])
+        collar(bronze,y,z,[(.077,.019),(.079,.019)])
+        for sign in [-1,1]:
+            z0=z+sign*.029
+            collar(bronze,y,z0,[(.070,.0038),(.073,.0032)],10)
+            box(seal,(-28.2232,y,z0),(.0008,.0039,.0008))
+
 def rail_y(x):
     return 2.741 + .93*max(0,min(1,(x+41.5)/2.16))
 
@@ -85,16 +125,16 @@ for side in [-1,1]:
     start = -41.93
     r = .098
     pts = [(start,rail_y(start)-.31,z)]
-    for i in range(6):
-        a = pi*i/10
+    for i in range(9):
+        a = pi*i/16
         pts.append((start+r-r*cos(a),rail_y(start)-r+r*sin(a),z))
     for x in [-41.56,-41.5,-41.44,-39.40,-39.34,-39.28]:
         pts.append((x,rail_y(x)+(.006 if x==-41.5 else -.006 if x==-39.34 else 0),z))
-    for i in range(6):
-        a = pi*i/10
+    for i in range(9):
+        a = pi*i/16
         pts.append((end-r+r*sin(a),rail_y(end)-r+r*cos(a),z))
     pts.append((end,rail_y(end)-.31,z))
-    tube(steel,pts,.024,14)
+    tube(steel,pts,.024,18)
     for x,base in [(-41.78,1.73),(-41.31,1.885),(-40.23,2.35),(-39.14,2.66),(-38.87,2.66)]:
         y = rail_y(x)
         rod(steel,(x,base,z),(x,y-.022,z),.021)
@@ -127,13 +167,7 @@ for sign in [-1,1]:
         x=-28.34-j*.146
         box(seal,(x,5.221,z),(.015,.016,.080))
     # Paired pull handles with through bolts, escutcheons and recessed lock.
-    h = -8.46+sign*.115
-    tube(steel,[(-28.20,3.661,h),(-28.31,3.661,h),(-28.336,3.667,h),
-                (-28.35,3.680,h),(-28.358,3.703,h),(-28.358,3.976,h),
-                (-28.350,4.0,h),(-28.33,4.015,h),(-28.307,4.018,h),(-28.20,4.018,h)],.017,14)
-    for y in [3.661,4.018]:
-        rod(seal,(-28.19,y,h),(-28.215,y,h),.043,16)
-        rod(steel,(-28.213,y,h),(-28.231,y,h),.037,16)
+    pull(-8.46+sign*.115)
     for y in [2.97,3.78,4.62]:
         h=-8.46+sign*.93
         box(bronze,(-28.248,y,h),(.070,.074,.043))
@@ -149,9 +183,15 @@ for sign in [-1,1]:
     box(steel,(-28.82,5.361,z+sign*.225),(1.477,.159,.038))
     box(seal,(-28.822,5.396,z+sign*.245),(1.48,.028,.016))
 
-rod(bronze,(-28.21,3.70,-8.46),(-28.275,3.70,-8.46),.029,16)
-rod(steel,(-28.275,3.70,-8.46),(-28.28,3.70,-8.46),.021,16)
-box(seal,(-28.282,3.696,-8.46),(.006,.022,.004))
+# Recessed barrel and two-piece escutcheon over the meeting stile.
+collar(seal,3.70,-8.46,[(.109,.031),(.116,.031)])
+collar(steel,3.70,-8.46,[(.116,.030),(.123,.030),(.127,.027),(.128,.023)])
+collar(seal,3.70,-8.46,[(.127,.022),(.1289,.022)])
+collar(bronze,3.70,-8.46,[(.1286,.0205),(.130,.020),(.132,.019)])
+collar(seal,3.70,-8.46,[(.131,.012),(.1327,.012)])
+collar(steel,3.70,-8.46,[(.132,.0112),(.1334,.0109)])
+for y,z in [(3.705,-8.46),(3.701,-8.4614),(3.697,-8.4603),(3.693,-8.4612)]:
+    box(seal,(-28.2835,y,z),(.0014,.0049,.0036))
 
 for m,(vv,ff,smooth) in batch.items():
     mesh = bpy.data.meshes.new(m.name)

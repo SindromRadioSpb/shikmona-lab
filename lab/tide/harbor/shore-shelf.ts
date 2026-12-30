@@ -1,5 +1,8 @@
 import * as T from 'three'
 import {encrustation} from './littoral'
+import {poolLedges,sillDepth,sillGLSL} from './marineSeaPool'
+import {outerLedges} from './marineSeaOuter'
+import {tileFaces} from './beachMesh'
 import {groundHeight} from './landscape'
 import {apronRelief,registerLedge} from './shore-apron'
 import cappingUrl from './rock_face_03-diff.jpg'
@@ -9,13 +12,21 @@ import reliefUrl from './shore-relief.png'
 import poolShapeUrl from './shore-pool-shape.png'
 import poolUrl from './shore-pool.jpg'
 import kurkarUrl from './shore-kurkar.jpg'
-import foamUrl from './shore-foam.png'
+import foamUrl from './marineSea-foam.webp'
 import observationUrl from './shore-observation.png'
 import outcropUrl from './shore-outcrop.png'
 import grassUrl from './foliage.png'
 
 export const tidalRegion = {x:-80,z:-150,width:300,depth:300}
 export const poolRegion = {x:67,z:-129,width:24,depth:24}
+// Approximate envelope of the roof edge projected into the 2021 survey.
+// It contaminates both the photographic whitewater and the inferred reef.
+function wingOcclusion(x:number,z:number){
+ if(x<=-22||x>=34||z<2||z>41)return 0
+ const margin=z-(21.2+.42*x-.0041*x*x)
+ return (1-T.MathUtils.smoothstep(Math.abs(margin),3.4,8))*T.MathUtils.smoothstep(x,-22,-15)
+  *(1-T.MathUtils.smoothstep(x,24,34))
+}
 // Camera match to Or Bialik's 4:3 frame, with a 496:1140 crop of the 1200px image.
 export const projectPool=`
  vec2 poolPhotoUV(vec3 point){
@@ -43,6 +54,12 @@ type ShelfMaps=Awaited<ReturnType<typeof shelfMaps>>
 // The water and terrain use the same metre-to-texel registration. This keeps the
 // optical depth and foam edge fixed to the actual ledge when either camera moves.
 export const shelfCoordinates=`
+ ${sillGLSL}
+ float wingOcclusion(vec2 p){
+  float margin=p.y-(21.2+.42*p.x-.0041*p.x*p.x);
+  return (1.-smoothstep(3.4,8.,abs(margin)))*smoothstep(-22.,-15.,p.x)
+   *(1.-smoothstep(24.,34.,p.x));
+ }
  vec2 reliefUV(vec2 p){return (p-vec2(-80.,-150.))/300.;}
  vec2 poolUV(vec2 p){return (p-vec2(67.,-129.))/24.;}
  float validUV(vec2 uv){vec2 m=min(uv,1.-uv);return step(0.,min(m.x,m.y));}
@@ -56,6 +73,7 @@ export const shelfCoordinates=`
   vec3 basin=texture2D(poolShape,local).rgb;
   float blend=basin.b*validUV(local);
   vec3 shelf=mix(world,vec3(basin.r,1.,max(.94,basin.g)),blend);
+  if(blend>.01)shelf.r-=sillDepth(p)/2.4;
   vec2 activeBank=(p-vec2(25.,-79.))/vec2(30.,29.);
   vec3 boulder=texture2D(selectedBank,activeBank).rgb;
   float coverage=boulder.g*validUV(activeBank);
@@ -67,11 +85,11 @@ export const shelfCoordinates=`
  }`
 
 function sampler(texture:T.Texture,rect:typeof tidalRegion){
- const image=texture.source.data as HTMLImageElement
- const canvas=document.createElement('canvas')
- canvas.width=image.naturalWidth;canvas.height=image.naturalHeight
+ const image=texture.source.data as HTMLImageElement|HTMLCanvasElement
+ const canvas=image instanceof HTMLCanvasElement?image:document.createElement('canvas')
+ if(image instanceof HTMLImageElement){canvas.width=image.naturalWidth;canvas.height=image.naturalHeight}
  const ctx=canvas.getContext('2d',{willReadFrequently:true})!
- ctx.drawImage(image,0,0)
+ if(image!==canvas)ctx.drawImage(image,0,0)
  const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data
  const w=canvas.width,h=canvas.height
  return (x:number,z:number,channel:number)=>{
@@ -85,12 +103,13 @@ function sampler(texture:T.Texture,rect:typeof tidalRegion){
 export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
  const regional=sampler(maps.relief,tidalRegion),local=sampler(maps.poolShape,poolRegion)
  const mid=sampler(maps.outcrop,{x:51,z:-114,width:37,depth:27})
- const getHeight=(x:number,z:number)=>{
+ const rawHeight=(x:number,z:number)=>{
   const blend=local(x,z,2)
   const broad=regional(x,z,0)*2.4-1.6
   const detail=T.MathUtils.lerp(broad,mid(x,z,0)*.69-.36,mid(x,z,2))
-  return T.MathUtils.lerp(detail,local(x,z,0)*2.4-1.6,blend)
+  return T.MathUtils.lerp(detail,local(x,z,0)*2.4-1.6,blend)-sillDepth(x,z)
  }
+ const getHeight=(x:number,z:number)=>T.MathUtils.lerp(rawHeight(x,z),-1.528,wingOcclusion(x,z))
  const chosen=sampler(maps.rockBank,boulderRegion)
  const mat=new T.MeshStandardMaterial({map:maps.kurkar,normalMap:normal,roughness:.76,metalness:.025,side:T.DoubleSide})
  mat.normalScale.set(.46,.46)
@@ -201,6 +220,21 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
    vec2 gz=texture2D(selectedPores,micro.xy).rg*2.-1.;
    vec3 rough=vec3(.0,gx)*weights.x+vec3(gy.x,0.,gy.y)*weights.y+vec3(gz,.0)*weights.z;
    vec3 gritNormal=mat3(viewMatrix)*rough*(.57+.91*channelFace);
+   // Salt honeycombing and a dark intertidal band on the pool rim.
+   // Keep the large changes to colour from the registered photograph.
+   vec2 poolRange=(p-vec2(78.7,-113.45))/vec2(5.4,5.);
+   float rim=1.-smoothstep(.64,1.04,length(poolRange));
+   float waterMark=.062+.039*mineral+.018*sin(shoreTime*1.47+dot(p,vec2(.78,.41)));
+   float dampRim=1.-smoothstep(waterMark-.038,waterMark+.079,ledge.y+.078*(grit.g-.26));
+   float bite=1.-smoothstep(.071,.22,grit.r+.015*fleck.g);
+   vec3 toast=mix(vec3(1.13,1.04,.89),vec3(.34,.46,.36),dampRim);
+   float pitted=clamp(.72+1.78*grit.g+.31*granules.r-.4*bite-.16*breaks,.33,1.61);
+   vec3 crossCut=mix(fleck*.49,grit*.31,.57)*vec3(.58,.64,.48);
+   diffuseColor.rgb=mix(diffuseColor.rgb,crossCut,cut*max(visibleRock*.92,rim*.76));
+   diffuseColor.rgb*=1.-visibleRock*(.15+.37*dampRim);
+   diffuseColor.rgb*=mix(vec3(1.),toast*pitted,rim);
+   roughnessFactor=mix(roughnessFactor,.82-.42*dampRim+.08*bite,rim);
+   gritNormal+=mat3(viewMatrix)*rough*rim*1.46;
    normal=normalize(normal+gritNormal-normal*dot(gritNormal,normal));`)
  }
  const root=new T.Group()
@@ -211,10 +245,11 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
   const pos:number[]=[],uv:number[]=[],tri:number[]=[]
   // Omit vertices under opaque water unless a neighbouring triangle rises into view.
   // The near bank can therefore carry centimetre-scale detail without transferring an empty grid.
-  const vertex=(k:number)=>{
-   if(indices[k]>=0)return indices[k]
-   const x=x0+(k%row)*dx,z=z0+Math.floor(k/row)*dz,y=heights[k]
-   indices[k]=pos.length/3
+  const pool=x0===poolRegion.x&&z0===poolRegion.z
+  const refine=pool&&!matchMedia('(pointer: coarse)').matches&&innerWidth>=650
+  const extra=new Map<number,number>()
+  const append=(x:number,z:number,y:number)=>{
+   const index=pos.length/3
    // The height map saturates at +0.8 m. Round off the clipped crowns and
    // weather the exposed edges in 3D. Keep the surveyed water contact fixed.
    let rise=0,drift=0
@@ -231,10 +266,21 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
      rise+=crown*(.67+.35*Math.sin(u*2+v*2)-1.02*(1-T.MathUtils.smoothstep(rim,.40,.96)))
     }
     drift=dry*(.017*Math.sin(22*y+5*u)+.012*Math.sin(v*27+y*17))
+    if(pool){
+     drift*=.42
+     const seam=Math.sin(x*6.8-z*1.46+.43*Math.sin(z*6.92+x*.84))
+     const pits=Math.max(0,Math.sin(x*45.22+z*21.7)*Math.cos(x*11.37-z*38.8))
+     rise-=dry*(.045*Math.max(0,1-Math.abs(seam)*4.7)+.025*pits)
+    }
    }
    pos.push(x+drift,y+rise,z-drift*.67);uv.push((x+.24*y)*1.28,(z+.41*y)*1.28)
+   return index
+  }
+  const vertex=(k:number)=>{
+   if(indices[k]<0)indices[k]=append(x0+(k%row)*dx,z0+Math.floor(k/row)*dz,heights[k])
    return indices[k]
   }
+  const level=(x:number,z:number)=>Math.abs(x-78.57)<4.03&&Math.abs(z+113.63)<4.13?2:1
   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
    const k=j*row+i,x=x0+i*dx,z=z0+j*dz
    const channel=selected&&x>35&&x<42&&z> -68.6&&z< -64.7
@@ -242,6 +288,21 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
    if(i===0||j===0)continue
    const a=k-row-1,b=k-row,c=k-1
    if(Math.max(heights[k],heights[a],heights[b],heights[c])<-.53)continue
+   if(refine&&Math.abs(x-78.57)<4.22&&Math.abs(z+113.63)<4.32){
+    // Stitch the 37.5 mm lip into the original 75 mm reef without a
+    // crack at the transition or an extra draw for the close camera.
+    tileFaces(tri,level(x,z),[level(x-dx,z),level(x,z+dz),level(x+dx,z),level(x,z-dz)],(u,v)=>{
+     if(Number.isInteger(u)&&Number.isInteger(v))return vertex(a+u+v*row)
+     const key=((j+v)*row*2+i+u)*2
+     const known=extra.get(key)
+     if(known!==undefined)return known
+     const xx=x+(u-1)*dx,zz=z+(v-1)*dz
+     const index=append(xx,zz,getHeight(xx,zz))
+     extra.set(key,index)
+     return index
+    })
+    continue
+   }
    const ia=vertex(a),ib=vertex(b),ic=vertex(c),id=vertex(k)
    tri.push(ia,ic,ib,ib,ic,id)
   }
@@ -268,6 +329,7 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
  patch(34,-148,110,-129,.27)
  patch(34,-129,67,-114,.27);patch(34,-114,51,-105,.27);patch(51,-114,67,-105,.075);patch(91,-129,110,-105,.27)
  patch(67,-129,91,-105,.075)
+ root.add(poolLedges(maps,getHeight),outerLedges(maps))
  patch(34,-105,51,-87,.27);patch(51,-105,88,-87,.075);patch(88,-105,110,-87,.27)
  patch(34,-87,110,-59,.27)
  // Storm-deposited stones collect in fissures and on the lip of the drying bench.
@@ -278,12 +340,15 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
  for(let i=0;i<7100;i++){
   const south=rand()<.27,z=south?-139+rand()*66:-126+rand()*249
   const edge=south?76-(z+117)*.47+3*Math.sin((z+117)*.09):-6.4+.022*z+4.9*Math.sin((111-z)*.105+.38)+2.5*Math.sin((111-z)*.34+.15)
-  const x=edge+(rand()-.49)*20,y=getHeight(x,z)
+  const x=edge+(rand()-.49)*20,y=rawHeight(x,z)
   if(y<-.22||y>.33||(!south&&Math.abs(z)<19)||local(x,z,2)>.05)continue
   const length=.035+.26*rand()**3,width=length*(.42+.48*rand()),height=length*(.23+.32*rand())
   const orientation=new T.Quaternion().setFromEuler(new T.Euler((rand()-.5)*.23,rand()*Math.PI,(rand()-.5)*.31))
-  stones.push(new T.Matrix4().compose(new T.Vector3(x,y+height*.26,z),orientation,new T.Vector3(length,height,width)))
   const pale=rand()**1.5
+  // Consume the same random draws before removing spurious chips. This
+  // keeps the unrelated stone ridge and its collision field registered.
+  if(wingOcclusion(x,z)>.01)continue
+  stones.push(new T.Matrix4().compose(new T.Vector3(x,y+height*.26,z),orientation,new T.Vector3(length,height,width)))
   tones.push(new T.Color().setRGB(.079+.27*pale,.074+.21*pale,.057+.13*pale).multiplyScalar(y<.08?.68:1.))
  }
  // Low, broken ledge by the seaward piles (144 and 152). No walk surface.

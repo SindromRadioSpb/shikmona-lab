@@ -8,6 +8,8 @@ import {RidgePlants} from './ridgePlants'
 import {carmelGroves,exclusion,escarpments,ledgeRock} from './landscapeCarmel'
 import {beachRelief,habitat,coastalBelt,wheelLine} from './landscapeHabitat'
 import {tileFaces,triangleSurface} from './beachMesh'
+import {groveStudies,districtGroves} from './distantGroves'
+import {districtMaterial,districtRaster,roadGrade} from './distantTerrain'
 import {fieldProjection} from './landscapeProjection'
 import {neighborhoods} from './landscapeHomes'
 import gritImage from './coast_sand_rocks_02-diff.jpg'
@@ -30,7 +32,13 @@ function strand(x:number,z:number){
  const index=T.MathUtils.clamp((pz+132)*2,0,shoreTrace.length-1.001),i=Math.floor(index)
  const measured=mix(shoreTrace[i],shoreTrace[i+1],index-i)
  const confidence=T.MathUtils.smoothstep(pz,-148,-125)*(1-T.MathUtils.smoothstep(pz,83,103))
- const prior=mix(-11,13-.49*pz,T.MathUtils.smoothstep(-pz,19,53))
+ // The trace stops at -132 m. Continuing the old linear fallback
+ // behind it formed a 33 m spur opposite the aerial observation point.
+ // Join the final sample tangentially to the lower-resolution map.
+ const along=-pz-132
+ const reach=58.35+.89*Math.sin(along*.54)+1.93*Math.sin(along*.155)
+   +2.25*Math.sin(along*.089)-21*T.MathUtils.smoothstep(along,18,138)
+ const prior=mix(mix(-11,13-.49*pz,T.MathUtils.smoothstep(-pz,19,53)),reach,T.MathUtils.smoothstep(-pz,124,132))
  const shore=mix(prior,measured,confidence)
  // In 065/085 a narrow crescent of gravel supports the wall in front of the slip.
  // Give that apron its own shoreline, so the outer wall meets beach rather than open water.
@@ -70,11 +78,36 @@ function elevation(x:number,z:number){
  const terrace=(setback<0?Math.max(-4.6,setback*.24):1.52*(1-Math.exp(-setback/10.6)))+gravel
  const transition=Math.max(-133-px,px-108,-158-pz,pz-97)
  ground=mix(ground,terrace,Math.max(1-T.MathUtils.smoothstep(transition,0,39),north*(1-T.MathUtils.smoothstep(setback,45,95))))
+ // Maintain a low, broken lip before easing back into the DEM.
+ // This is outside the calibrated rock pool and the walking envelope.
+ if(pz< -132&&pz> -276&&px>1){
+  const join=T.MathUtils.smoothstep(-pz,132,162)*(1-T.MathUtils.smoothstep(-pz,229,276))
+  const weight=join*T.MathUtils.smoothstep(px,1,38)
+  const beach=setback<0?Math.max(-4.6,.28*setback):1.86*(1-Math.exp(-setback/11.7))
+  const ribs=.083*Math.cos(.67*pz+.21*px)+.068*Math.sin(px*.31+.42*pz)
+  ground=mix(ground,beach+ribs,weight)
+ }
  ground+=beachRelief(edge,x,z)
  const pool=Math.max(67-px,px-88,-130-pz,pz+103)
  const piles=Math.max(-5-px,px-29,-15-pz,pz-16)
  ground=excavation(pool,ground,-2.6)
- return carmelHeight(x,z,excavation(piles,ground,-2.8))
+ ground=excavation(piles,ground,-2.8)
+ // The blanket footing cut left a channel through the sand visible in
+ // 125 and 152. Rebuild only the sheltered south return. The taper passes
+ // below the existing sill and joins the surveyed beach outside the piles.
+ if(px> -14&&px<24&&pz< -5&&pz> -31){
+  const width=T.MathUtils.smoothstep(px,8,12)
+  const cut=T.MathUtils.smoothstep(-pz,5.15+4.55*width,7.84+4.31*width)
+  const inland=T.MathUtils.smoothstep(px,-14,-5)
+  const shoreX=14.8+T.MathUtils.smoothstep(-pz,16,26)*8.2+.28*Math.sin(1.72*pz)+.18*Math.sin(px*1.9+pz*.74)
+  const shelf=Math.min(1.23,.22+.117*Math.max(0,-pz-16)+.036*Math.max(0,8-px))
+  const wear=.018*Math.sin(px*2.62+pz*1.97)+.014*Math.sin(px*6.1-pz*2.6)+.036*Math.sin(px*.73+pz*1.2)
+  const apron=shelf+wear*(.25+.75*T.MathUtils.smoothstep(-pz,16,21))
+  const depth=Math.min(apron,(shoreX-px)*.39)
+  const merge=inland*cut*(1-T.MathUtils.smoothstep(-pz,24,30))*(1-T.MathUtils.smoothstep(px,21,24))
+  ground=mix(ground,Math.max(ground,depth),merge)
+ }
+ return roadGrade(x,z,carmelHeight(x,z,ground))
 }
 let sampleTriangles:ReturnType<typeof triangleSurface>|undefined
 // The water can load before the geometry is built, so keep the calibrated
@@ -93,9 +126,9 @@ function axis(start:number,end:number){
 const courtUv='vec2((196.-land.x)/368.,(land.y+205.)/308.)'
 async function topography(signal:AbortSignal){
  const loader=new T.TextureLoader()
- const [landCover,court,groundGrain,understory,strandPhoto,northPhoto]=await Promise.all([terrainImage,courtImage,gritImage,understoryImage,strandImage,northCoastImage].map(url=>loader.loadAsync(url)))
+ const [landCover,court,groundGrain,understory,strandPhoto,northPhoto,district]=await Promise.all([terrainImage,courtImage,gritImage,understoryImage,strandImage,northCoastImage,districtRaster()].map(url=>loader.loadAsync(url)))
  if(signal.aborted){
-  for(const texture of [landCover,court,groundGrain,understory,strandPhoto,northPhoto])texture.dispose()
+  for(const texture of [landCover,court,groundGrain,understory,strandPhoto,northPhoto,district])texture.dispose()
   throw new DOMException('Site closed','AbortError')
  }
  for(const tex of [landCover,court,strandPhoto,northPhoto]){tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=12}
@@ -126,7 +159,10 @@ async function topography(signal:AbortSignal){
   const x=(xs[i]+xs[i+1])*.5,z=(zs[j]+zs[j+1])*.5,edge=strand(x,z)
   const south=edge.pz< -24&&edge.pz> -134&&edge.px> -53
   const track=south&&edge.pz> -89&&Math.abs(edge.px-wheelLine(edge.pz))<4.2
-  if(track||south&&edge.setback> -4&&edge.setback<10)refined[j*cols+i]=16
+  const southReturn=edge.px> -11&&edge.px<24&&edge.pz< -9&&edge.pz> -28
+  const outerLip=edge.pz< -132&&edge.pz> -267&&edge.setback> -13&&edge.setback<16
+  if(southReturn||track||south&&edge.setback> -4&&edge.setback<10)refined[j*cols+i]=16
+  else if(outerLip)refined[j*cols+i]=4
   else if(edge.confidence>.02&&Math.abs(edge.setback)<16&&Math.abs(x)<230&&Math.abs(z)<230)refined[j*cols+i]=8
   else if(south&&edge.pz> -107&&edge.setback>0&&edge.setback<41)refined[j*cols+i]=8
   else if(south&&edge.setback>0&&edge.setback<45)refined[j*cols+i]=4
@@ -244,6 +280,7 @@ async function topography(signal:AbortSignal){
     scrub*=.42+3.6*leaves.g+1.3*patches.r+.48*grit;
     diffuseColor.rgb=mix(diffuseColor.rgb,scrub,.91*hillside);`)
  }
+ districtMaterial(earth,district)
  earth.name='Shikmona coastal terraces'
  const ground=new T.Mesh(geometry,earth);ground.receiveShadow=true
  return {ground,court}
@@ -289,6 +326,9 @@ function streets(court:T.Texture){
     if(width<3.&&foot.y< -32.&&foot.y> -179.&&foot.x> -123.)discard;
     // Suppress subpixel bleached footway fragments on steep talus.
     if(width<3.&&length(land)>199.)discard;
+    // Hide segments that would otherwise climb a near-vertical rock cut.
+    float slope=abs((normalize(vNormal)*mat3(viewMatrix)).y);
+    if(slope<.89&&length(land)>180.)discard;
     float grain=fract(sin(dot(floor(land*4.),vec2(39.3,79.2)))*18729.);
     if(abs(road.y)>.965+.04*grain)discard;
     float shoulder=smoothstep(.62,.98,abs(road.y));
@@ -302,11 +342,12 @@ function streets(court:T.Texture){
  return new T.Mesh(geo,mat)
 }
 async function vegetation(gust:{value:number},leaf:T.MeshStandardMaterial){
- const [atlas,tree,coastalTree,rock]=await Promise.all([new T.TextureLoader().loadAsync(plantImage),new GLTFLoader().loadAsync(specimenUrl),new GLTFLoader().loadAsync(coastalTreeUrl),ledgeRock()])
+ const [atlas,tree,coastalTree,rock,groves]=await Promise.all([new T.TextureLoader().loadAsync(plantImage),new GLTFLoader().loadAsync(specimenUrl),new GLTFLoader().loadAsync(coastalTreeUrl),ledgeRock(),groveStudies()])
  atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4
  // Wait for the final terrain triangles before planting.
- return (shade:RidgeContact)=>{
+ return (shade:RidgeContact,leafTexture:T.Texture)=>{
  const group=new T.Group(),blocked=exclusion()
+ group.add(districtGroves(groves,meshFloor,blocked,shade,leafTexture,atlas))
  group.add(coastalBelt(meshFloor,strand,atlas,shade,blocked,gust,leaf),escarpments(meshFloor,blocked,rock,shade))
  const crowns=new RidgePlants(shade),fringe=new RidgePlants(shade)
  const yard:T.Matrix4[]=[]
@@ -446,7 +487,7 @@ export async function inland(gust:{value:number},gardens:T.Group,signal:AbortSig
  const {ground,court}=await terrain
  if(signal.aborted){ground.geometry.dispose();throw new DOMException('Site closed','AbortError')}
  const shade=new RidgeContact()
- const growth=trees(shade),homes=neighborhoods(meshFloor,shade)
+ const growth=trees(shade,ground.material.userData.understory),homes=neighborhoods(meshFloor,shade)
  shade.attach(ground)
  group.add(ground,streets(court),homes)
  applyReference(group)

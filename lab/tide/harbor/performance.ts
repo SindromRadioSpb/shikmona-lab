@@ -46,7 +46,7 @@ export class FramePacer{
 
 /** Water normally renders the entire scene a second time on every frame.
  * Cache only the planar mirror, never the animated water surface itself.
- * The planar projection reuses the last reflected image for small inland
+ * The planar projection reuses the last reflected image for small inland and beach
  * translations. Always refresh when turning, zooming or changing sky. */
 export function cacheMirror(water:T.Mesh){
  const render=water.onBeforeRender
@@ -59,8 +59,15 @@ export function cacheMirror(water:T.Mesh){
    if(view.equals(camera.matrixWorld))return
    const a=view.elements,b=camera.matrixWorld.elements
    const inland=b[12]<-10||b[12]<9&&b[14]<-26
-   if(inland&&a[8]===b[8]&&a[9]===b[9]&&a[10]===b[10]&&
-    Math.abs(a[13]-b[13])<.02&&Math.hypot(a[12]-b[12],a[14]-b[14])<.16)return
+   // The reflection matrix still projects from the last *rendered*
+   // eye. Over the open strand there is no nearby vertical reflector.
+   // Limit the baseline and age independently. Keep the moving surface,
+   // footings, near pool and every pan/zoom live at full frequency.
+   const strand=b[14]<-34&&b[12]>9&&b[12]<34&&b[13]>1.8&&b[13]<4.3
+   const translation=Math.hypot(a[12]-b[12],a[14]-b[14])
+   const fixed=Math.abs(a[8]-b[8])+Math.abs(a[9]-b[9])+Math.abs(a[10]-b[10])<1e-7
+   if(fixed&&Math.abs(a[13]-b[13])<.02&&
+    ((inland&&translation<.16)||(strand&&now-updated<68&&translation<.099)))return
   }
   render.call(this,renderer,scene,camera,...rest)
   view.copy(camera.matrixWorld);projection.copy(camera.projectionMatrix)

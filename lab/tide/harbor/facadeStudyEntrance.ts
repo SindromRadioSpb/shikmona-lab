@@ -7,7 +7,7 @@ type Fabric={
  box:(m:T.Material,x:number,y:number,z:number,w:number,h:number,d:number,tilt?:number)=>void
  tube:(m:T.Material,a:T.Vector3,b:T.Vector3,r:number,sides?:number)=>void
 }
-type Finish={wall:T.Material;cover:T.Material;shade:T.Material;frame:T.Material;light:T.Material;seal:T.Material;roof:T.Material;inland:T.Material;inner:T.Material;reflect:T.Material}
+type Finish={wall:T.Material;cover:T.Material;shade:T.Material;frame:T.Material;light:T.Material;seal:T.Material;roof:T.Material;inland:T.Material;inner:T.Material;reflect:T.Material;sampleGlass:T.Material;lamp:T.Material}
 const P=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 
 /** The landward court seen across the palms in files 026 and 031.
@@ -25,7 +25,7 @@ export function landwardGallery(f:Fabric,m:Finish){
  function glazing(x:number,z0:number,z1:number,y0:number,y1:number,n:number,mat:T.Material){
   skin(mat,x,z0,z1,y0,y1)
   for(let j=0;j<=n;j++)f.box(m.frame,x-.027,(y0+y1)/2,z0+(z1-z0)*j/n,.091,y1-y0,.055)
-  for(const t of [0,.55,1])f.box(m.frame,x-.028,y0+(y1-y0)*t,(z0+z1)/2,.089,.058,z1-z0)
+  for(const t of [0,(mat===m.sampleGlass&&y0<3) ? .741 : .55,1])f.box(m.frame,x-.028,y0+(y1-y0)*t,(z0+z1)/2,.089,.058,z1-z0)
  }
  function parapet(x:number,z0:number,z1:number,y:number){
   f.box(m.frame,x-.02,y+.027,(z0+z1)/2,.22,.053,z1-z0+.14)
@@ -129,6 +129,22 @@ export function landwardGallery(f:Fabric,m:Finish){
   f.tube(m.frame,P(cx-1.014,half+.95,z1),P(cx-1.014,half+.95,z1+1.4),.03,6)
  }
 
+ // End each run of stair glazing beneath the slab, with recessed
+ // landing lights, upper sashes and a service duct inside the atrium.
+ for(const floor of [5.72,10.69,15.43]){
+  for(const z of [-7.26,-1.32]){
+   f.box(m.shade,screen+.871,floor-.193,z,.252,.118,1.13)
+   f.box(m.lamp,screen+.871,floor-.266,z,.206,.033,1.024)
+   f.box(m.frame,screen+.739,floor-.239,z,.011,.084,1.139)
+  }
+  f.box(m.frame,screen+.355,floor-.084,-4.42,.098,.159,8.215)
+ }
+ for(const z of [-7.982,-7.794]){
+  f.tube(m.frame,P(screen+.65,2.034,z),P(screen+.65,15.35,z),.05,8)
+  for(const y of [4.87,7.66,9.34,12.83,14.21]){
+   f.box(m.shade,screen+.72,y,z,.257,.059,.121)
+  }
+ }
  // South return: upper strip with pale opaque panes; its parapet is mottled salts and peeled coating.
  const fSouth=-24.05,zSouth=-18.05
  band(fSouth,zSouth,left-.31,10.28,11.90,2.05)
@@ -206,13 +222,8 @@ export function landwardGallery(f:Fabric,m:Finish){
  f.box(m.wall,end+.103,3.726,midZ,.425,.076,5.58)
  f.box(m.frame,end-.098,3.759,midZ,.085,.046,5.64)
  f.box(m.seal,end-.083,3.681,midZ,.026,.022,5.52)
- f.box(m.shade,end+.328,4.063,midZ,.04,.74,5.53)
- glazing(end+.172,nearZ,farZ,3.79,4.36,5,m.reflect)
- for(const i of [0,1,3,4]){
-  const z=nearZ+(i+.5)*(farZ-nearZ)/5
-  f.box(i===1?m.cover:m.shade,end+.283,4.042,z,.034,.516,1.06)
-  if(i===3)for(let j=0;j<6;j++)f.box(m.frame,end+.25,4.002+j*.037,z,.04,.012,1.03)
- }
+ glazing(end+.172,nearZ,farZ,3.79,4.36,5,m.sampleGlass)
+ for(const y of [3.823,4.322])f.box(m.seal,end+.17,y,midZ,.024,.022,farZ-nearZ)
  for(let i=0;i<5;i++){
   const z=nearZ+(i+.5)*(farZ-nearZ)/5
   f.box(m.seal,end+.144,4.273,z,.027,.022,1.05)
@@ -242,13 +253,75 @@ export function landwardGallery(f:Fabric,m:Finish){
  // A deep concrete jamb grounds the end of the stepped wing.
  f.box(m.wall,-26.64,3.05,-15.04,.52,3.11,.78)
  band(-26.45,-15.18,-14.96,1.65,4.50,2.41)
- glazing(-26.48,-14.81,-12.64,2.10,4.41,2,m.reflect)
- f.box(m.shade,-26.24,3.251,-13.76,.088,2.32,2.26)
- for(let i=0;i<8;i++)f.box(m.frame,-26.337,3.801+.07*i,-13.726,.054,.025,2.096)
- for(const z of [-14.7,-13.71,-12.73])f.box(m.seal,-26.411,3.27,z,.05,2.36,.054)
- f.box(m.wall,-26.39,3.26,-12.58,.411,2.47,.138)
- f.box(m.wall,-26.39,4.43,-13.69,.411,.174,2.184)
- band(-26.46,-14.85,-12.52,1.58,2.13,.26)
+ // Fixed glazed laboratory bays. Keep the original left jamb, plus
+ // the cast return against the entrance door and real interior clearance.
+ const x=-26.48
+ // Recess the frames behind the lower diaphragm and its returns. A
+ // folded drip rail closes the socket under the angled precast panels.
+ f.box(m.wall,-27.108,4.577,-12.379,1.603,.42,4.874)
+ f.box(m.wall,-27.284,3.336,-10.141,1.774,2.718,.151)
+ f.box(m.frame,-27.806,4.388,-12.379,.075,.063,4.874)
+ f.box(m.seal,-27.649,4.387,-12.379,.051,.047,4.874)
+ for(const z of [-14.059,-12.61,-11.074]){
+  f.box(m.frame,-27.05,4.362,z,.766,.071,.128)
+  f.box(m.lamp,-27.05,4.326,z,.723,.019,.086)
+ }
+ for(const [z0,z1] of [[-14.65,-12.58],[-12.58,-10.16]]){
+  glazing(x,z0,z1,2.106,4.36,2,m.sampleGlass)
+  const mid=(z0+z1)/2,width=z1-z0
+  f.box(m.wall,x+.154,4.405,mid,.58,.154,width+.027)
+  // Fall outwards at 1:12. Folded nose, end dams and recess leave
+  // daylight under the lip without exposing a coplanar metal strip.
+  const flashing=new T.BoxGeometry(.357,.023,width-.007).rotateZ(.083)
+  f.place(m.frame,flashing.translate(x-.127,2.138,mid))
+  f.box(m.frame,x-.299,2.098,mid,.018,.058,width-.007)
+  f.box(m.frame,x-.282,2.069,mid,.042,.013,width-.007)
+  f.box(m.seal,x-.251,2.079,mid,.031,.044,width-.017)
+  f.box(m.seal,x-.082,2.161,mid,.118,.023,width-.031)
+  f.box(m.frame,x-.113,2.177,mid,.034,.039,width-.031)
+  for(const end of [z0+.017,z1-.017]){
+   const dam=new T.BoxGeometry(.345,.055,.013).rotateZ(.083)
+   f.place(m.frame,dam.translate(x-.121,2.154,end))
+  }
+  for(const z of [z0,mid,z1]){
+   f.box(m.seal,x-.019,3.238,z,.045,2.23,.088)
+   f.box(m.frame,x-.092,3.233,z,.054,2.21,.042)
+   for(const side of [-1,1]){
+    f.box(m.seal,x-.053,3.236,z+side*.041,.033,2.155,.015)
+    f.box(m.frame,x-.057,3.236,z+side*.028,.051,2.192,.008)
+    f.box(m.frame,x-.105,3.235,z+side*.021,.023,2.182,.008)
+   }
+   for(const y of [2.312,3.052,4.15]){
+    f.tube(m.seal,P(x-.122,y,z),P(x-.114,y,z),.009,10)
+    f.tube(m.frame,P(x-.125,y,z),P(x-.121,y,z),.0066,8)
+    f.box(m.seal,x-.1258,y,z,.002,.0017,.008)
+   }
+  }
+  for(const y of [2.19,3.74,4.306])f.box(m.seal,x-.015,y,mid,.029,.022,width)
+  for(const dir of [-1,1]){
+   const z=mid+dir*width*.25
+   for(const sign of [-1,1]){
+    const zz=z+sign*width*.151
+    f.box(m.seal,x-.131,2.18,zz,.015,.012,.074)
+    f.box(m.frame,x-.143,2.188,zz,.027,.008,.088)
+    f.box(m.seal,x-.053,2.965,z+sign*(width*.25-.05),.036,1.535,.013)
+   }
+   f.box(m.frame,x-.088,3.813,z,.105,.033,width*.46)
+   f.box(m.seal,x-.126,3.793,z,.019,.021,width*.46)
+   f.box(m.frame,x-.081,4.29,z,.104,.054,width*.46)
+   for(const edge of [-1,1])f.box(m.frame,x-.085,4.055,z+edge*width*.222,.073,.478,.032)
+   for(const u of [-1,1]){
+    const post=z+u*width*.183
+    f.box(m.seal,x-.113,4.282,post,.037,.038,.066)
+    f.tube(m.frame,P(x-.121,4.281,post-.041),P(x-.121,4.281,post+.041),.013,6)
+   }
+   f.box(m.frame,x-.136,3.844,z,.052,.039,.153)
+   f.box(m.seal,x-.166,3.85,z,.029,.016,.12)
+  }
+ }
+ f.box(m.wall,x+.057,3.223,-12.58,.36,2.57,.118)
+ f.box(m.wall,x+.012,3.223,-10.106,.32,2.57,.166)
+ band(x,-14.83,-10.02,1.57,2.13,.33)
 
  // Low return above the delivery yard (031 and 106). The apron remains
  // open and the window ribbon is set back behind the steel stays.

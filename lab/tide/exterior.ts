@@ -6,23 +6,25 @@ import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import buildingUrl from './harbor/campus.glb?url'
 import workshopUrl from './world/room.glb?url'
 import stoneApronUrl from './harbor/worn-stones.glb?url'
-import {fieldPassage,passageEye,passageEntry,passageAim,windowAim,cutPassageDaylight,removeCircularFoundation} from './harbor/fieldPassage'
+import {fieldPassage,passageRubble,passageEye,passageEntry,passageAim,windowAim,cutPassageDaylight,removeCircularFoundation} from './harbor/fieldPassage'
 import {installStrandSurface} from './harbor/shore-selection'
 import {removeOldTowerStem} from './harbor/fieldTower'
 import {towerFinish} from './harbor/towerFinish'
 import shoreUrl from './harbor/shore.glb?url'
 import benchUrl from '../bench/bench.glb?url'
-import dayUrl from './harbor/harbor-day.hdr?url'
+import {coastalAir} from './harbor/air'
 import skyCompact from './harbor/harbor-cloud-small.hdr?url'
 import dayCompact from './harbor/harbor-day-small.hdr?url'
 import {shot,type Landmark} from './harbor/viewpoints'
 import {WalkSurface,EYE_HEIGHT,lookDirection,orientation,turn,validSavedPose,visitorFov,lookScale,type Pose} from './harbor/navigation'
+import {coastalTraffic} from './harbor/avenueTraffic'
+import {coastalFlight} from './harbor/coastalFlight'
 import {anchorage} from './harbor/anchorage'
-import skyUrl from './harbor/harbor-cloud.hdr?url'
 import lampUrl from './world/task-light.hdr?url'
 import {inspectMaterials,coastMaterials,surf} from './harbor/materials'
 import {macroLens} from './harbor/optics'
 import {cacheMirror,FramePacer,shoreDetail,sceneRatio} from './harbor/performance'
+import {bindGlazing} from './harbor/glazing'
 import {shelter} from './harbor/shelter'
 import {marineLight} from './harbor/marineLight'
 import {fieldCamera,warmHarbor} from './harbor/fieldCamera'
@@ -84,6 +86,9 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  const pane=wetPanes();cabin.add(pane.group)
  const reflection=new T.PMREMGenerator(gl)
  const gust={value:0}
+ let air:Awaited<ReturnType<typeof coastalAir>>|undefined
+ let moveTraffic:ReturnType<typeof coastalTraffic>|undefined
+ let flight:Awaited<ReturnType<typeof coastalFlight>>|undefined
  let disposed=false,raf=0,observer:ResizeObserver|undefined,visibility:IntersectionObserver|undefined,visible=true,mode:SiteView='room',weather=!reduced
  let spin=false,angle=0,clock=0,previous=0,latestPan=-3,latestDrops=-3,latestDistance=-3
  let sea:Awaited<ReturnType<typeof surf>>|undefined
@@ -162,6 +167,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   scene.environment=clear?(dayEnv??=reflection.fromEquirectangular(dayMap)).texture
     :(skyEnv??=reflection.fromEquirectangular(skyMap)).texture
   marineLight(scene,sun,hemisphere,gl,mode==='orbit',clear,far,compact)
+  air?.select(scene,mode==='orbit',clear,sun.position)
   if(sea)sea.water.material.uniforms.sunDirection.value.copy(sun.position).normalize()
   rain.lines.visible=mode==='orbit'&&!clear
   if(rainFilm)rainFilm.value=clear?0:1
@@ -419,7 +425,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
      if(gl.getPixelRatio()!==ratio){gl.setPixelRatio(ratio);draw()}
     }
    }else pacer.reset()
-   if(weather){clock+=dt;rain.update(clock,cam.position);gust.value=clock;sea!.water.material.uniforms.time.value=clock;pane.material.uniforms.t.value=clock}
+   if(weather){clock+=dt;flight?.update(clock);if(mode==='orbit')moveTraffic?.(clock);rain.update(clock,cam.position);gust.value=clock;sea!.water.material.uniforms.time.value=clock;pane.material.uniforms.t.value=clock}
    if(spin&&shaft&&needle&&small&&plunger){
     angle=(angle+dt*45)%360;const value=read(defaults,0,angle)
     shaft.rotation.x=angle*Math.PI/180;needle.rotation.z=-value*Math.PI/500;small.rotation.z=value*Math.PI/5000;plunger.position.y=value/1000
@@ -443,7 +449,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   const geo=new Set<T.BufferGeometry>(),mats=new Set<T.Material>(),textures=new Set<T.Texture>()
   if(!cabin.parent)scene.add(cabin)
   scene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.LineSegments||o instanceof T.Points){if(o instanceof T.InstancedMesh)o.dispose();geo.add(o.geometry);for(const m of ([] as T.Material[]).concat(o.material)){mats.add(m);for(const v of [...Object.values(m),...Object.values(m.userData)])if(v instanceof T.Texture)textures.add(v)}}})
-  cameraFinish?.dispose();wetSurface?.dispose();detailLevel?.dispose();sea?.water.dispose();sea?.nm.dispose();sea?.shallows.dispose();sea?.bed.dispose();outgoing?.remove()
+  air?.dispose();cameraFinish?.dispose();wetSurface?.dispose();detailLevel?.dispose();sea?.water.dispose();sea?.nm.dispose();sea?.shallows.dispose();sea?.bed.dispose();outgoing?.remove()
   geo.forEach(x=>x.dispose());mats.forEach(x=>x.dispose());textures.forEach(x=>x.dispose())
   dayEnv?.dispose();dayMap?.dispose();lampEnv?.dispose();skyEnv?.dispose();skyMap?.dispose();reflection.dispose();optics.dispose();sun.shadow.dispose();key.shadow.dispose();gl.dispose();gl.forceContextLoss();view.remove()
  }
@@ -464,12 +470,14 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   const gardenPromise=beds(gust).then(attach)
   const loads=[roomPromise,benchPromise,bodyPromise,shorePromise,
    new HDRLoader().loadAsync(lampUrl).then(t=>lampEnv=t),
-   new HDRLoader().loadAsync(compact?skyCompact:skyUrl).then(t=>skyMap=t),
+   new HDRLoader().loadAsync(skyCompact).then(t=>skyMap=t),
    surf().then(w=>{sea=w;scene.add(w.water);return w}),
-   new HDRLoader().loadAsync(compact?dayCompact:dayUrl).then(t=>dayMap=t),
+   new HDRLoader().loadAsync(dayCompact).then(t=>dayMap=t),
    load(stoneApronUrl,scene),fieldPassage().then(attach),approach().then(attach),gardenPromise,dockModels(),new T.TextureLoader().loadAsync(dockGrain),
    facadeDetails().then(attach),yardPalms(nearGround,gust).then(attach),towerFinish().then(attach),siteYard(groundHeight).then(attach),
-   gardenPromise.then(gardens=>inland(gust,gardens,signal)).then(attach)
+   gardenPromise.then(gardens=>inland(gust,gardens,signal)).then(attach),
+   coastalAir(compact||gl.capabilities.maxTextureSize<6144,gust).then(a=>{air=a;scene.add(a.mesh)}),
+   coastalFlight().then(f=>{flight=f;scene.add(f.group)})
   ] as const
   let completed=0
   // Budget the final quarter for shader compilation, navigation and the
@@ -518,7 +526,9 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   const campus=new T.Group();campus.add(body,detail);registerSeawardWing(campus);cutPassageDaylight(campus);campus.add(tower,passage,arrival,gardens);institute=campus;scene.add(campus)
   // Map X increases west and map Z north. Local coordinates keep the approved workshop camera.
   installStrandSurface(terrain,water.maps,water.water.material.uniforms.time)
+  passage.add(passageRubble(walkGround,water.maps))
   trimSlipPath(terrain)
+  moveTraffic=coastalTraffic(terrain,groundHeight)
   terrain.add(yard)
   terrain.rotation.y=T.MathUtils.degToRad(38)
   terrain.position.copy(V(-9,0,-6).applyAxisAngle(up,terrain.rotation.y))
@@ -528,6 +538,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   const dock=placeDock(fittings,grain,walkGround)
   scene.add(dock.group);dock.index(nav)
   rainFilm=shelter(campus,yard,terrain,palms)
+  bindGlazing(campus,rainFilm,gust)
   wetSurface=await wetCourt(scene,campus,yard,terrain,water.water,matchMedia('(pointer: coarse)').matches)
   campus.add(groundFall(campus,yard))
   cacheMirror(water.water)
