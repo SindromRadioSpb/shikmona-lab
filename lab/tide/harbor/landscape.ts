@@ -6,6 +6,7 @@ import {carmelHeight} from './carmelHeight'
 import {RidgeContact} from './ridgeContact'
 import {RidgePlants} from './ridgePlants'
 import {carmelGroves,exclusion,escarpments,ledgeRock} from './landscapeCarmel'
+import {inField} from './coastField'
 import {beachRelief,habitat,coastalBelt,wheelLine} from './landscapeHabitat'
 import {tileFaces,triangleSurface} from './beachMesh'
 import {groveStudies,districtGroves} from './distantGroves'
@@ -116,6 +117,16 @@ export function meshFloor(x:number,z:number){
  return sampleTriangles?.(x,z)??elevation(x,z)
 }
 export {meshFloor as groundHeight}
+// Everything inside the walkable coast is planted by coastField.ts.
+const managed=(x:number,z:number)=>inField((x-9)*cs-(z-6)*sn,(x-9)*sn+(z-6)*cs)
+/** Growth, wear and distance to the water at a point of the walking frame. */
+export function coastHabitat(){
+ const blocked=exclusion()
+ return (px:number,pz:number)=>{
+  const x=9+px*cs+pz*sn,z=6-px*sn+pz*cs,edge=strand(x,z),place=habitat(x,z,edge)
+  return {brush:place.brush,path:place.path,setback:edge.setback,blocked:!!blocked(x,z)}
+ }
+}
 /** What a footstep lands on, in map coordinates. */
 export function groundCover(x:number,z:number):'grass'|'wet'|'sand'|'gravel'{
  const edge=strand(x,z)
@@ -130,15 +141,26 @@ function axis(start:number,end:number){
  if(coords[coords.length-1]!==end)coords.push(end)
  return coords
 }
+/** Both shore photographs share one sampler: south in the lower half of the
+ * sheet, north in the upper half. Their borders are transparent. */
+function shoreSheet(south:T.Texture,north:T.Texture){
+ const a=south.image as HTMLImageElement,b=north.image as HTMLImageElement
+ const w=Math.max(a.width,b.width),h=Math.max(a.height,b.height),canvas=document.createElement('canvas')
+ canvas.width=w;canvas.height=2*h
+ const g=canvas.getContext('2d')!;g.drawImage(b,0,0,w,h);g.drawImage(a,0,h,w,h)
+ south.dispose();north.dispose()
+ return new T.CanvasTexture(canvas)
+}
 const courtUv='vec2((196.-land.x)/368.,(land.y+205.)/308.)'
 async function topography(signal:AbortSignal){
  const loader=new T.TextureLoader()
- const [landCover,court,groundGrain,understory,strandPhoto,northPhoto,district]=await Promise.all([terrainImage,courtImage,gritImage,understoryImage,strandImage,northCoastImage,districtRaster()].map(url=>loader.loadAsync(url)))
+ const [landCover,court,groundGrain,understory,southPhoto,northPhoto,district]=await Promise.all([terrainImage,courtImage,gritImage,understoryImage,strandImage,northCoastImage,districtRaster()].map(url=>loader.loadAsync(url)))
  if(signal.aborted){
-  for(const texture of [landCover,court,groundGrain,understory,strandPhoto,northPhoto,district])texture.dispose()
+  for(const texture of [landCover,court,groundGrain,understory,southPhoto,northPhoto,district])texture.dispose()
   throw new DOMException('Site closed','AbortError')
  }
- for(const tex of [landCover,court,strandPhoto,northPhoto]){tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=12}
+ const shorePhotos=shoreSheet(southPhoto,northPhoto)
+ for(const tex of [landCover,court,shorePhotos]){tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=12}
  for(const tex of [groundGrain,understory]){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=12}
  understory.colorSpace=T.SRGBColorSpace;groundGrain.colorSpace=T.SRGBColorSpace
  const xs=axis(data.x0,data.x0+(data.width-1)*data.step),zs=axis(data.z0,data.z0+(data.depth-1)*data.step)
@@ -215,11 +237,11 @@ async function topography(signal:AbortSignal){
  signal.addEventListener('abort',detach,{once:true})
  geometry.addEventListener('dispose',()=>{signal.removeEventListener('abort',detach);detach()})
  const earth=new T.MeshStandardMaterial({map:landCover,roughness:.97,color:0xd1d2c6,envMapIntensity:.30})
- earth.userData.grain=groundGrain;earth.userData.surveyPhoto=court;earth.userData.understory=understory;earth.userData.strandPhoto=strandPhoto;earth.userData.northPhoto=northPhoto
+ earth.userData.grain=groundGrain;earth.userData.surveyPhoto=court;earth.userData.understory=understory;earth.userData.shorePhotos=shorePhotos
  earth.onBeforeCompile=s=>{
-  s.uniforms.groundGrain={value:groundGrain};s.uniforms.localCourt={value:court};s.uniforms.understory={value:understory};s.uniforms.strandPhoto={value:strandPhoto};s.uniforms.northPhoto={value:northPhoto}
+  s.uniforms.groundGrain={value:groundGrain};s.uniforms.localCourt={value:court};s.uniforms.understory={value:understory};s.uniforms.shorePhotos={value:shorePhotos}
   s.vertexShader='attribute vec4 living;varying vec4 belt;attribute vec2 bank;varying vec2 beachEdge;varying vec2 land;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nland=position.xz;beachEdge=bank;belt=living;')
-  s.fragmentShader='varying vec4 belt;uniform sampler2D localCourt,groundGrain,understory,strandPhoto,northPhoto;varying vec2 beachEdge;varying vec2 land;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  s.fragmentShader='varying vec4 belt;uniform sampler2D localCourt,groundGrain,understory,shorePhotos;varying vec2 beachEdge;varying vec2 land;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     vec2 localUv=${courtUv};
     vec4 court=texture2D(localCourt,localUv);
     float inside=step(0.,min(localUv.x,localUv.y))*step(max(localUv.x,localUv.y),1.);
@@ -240,11 +262,12 @@ async function topography(signal:AbortSignal){
     vec3 sand=vec3(.145,.132,.105)+shingle*vec3(.83,.74,.57);
     beach=max(beach,beachEdge.y*(1.-smoothstep(8.,24.,beachEdge.x)));
     diffuseColor.rgb=mix(diffuseColor.rgb,sand,beach*(.86+.08*dark));
-    vec4 shorelinePhoto=texture2D(strandPhoto,vec2((72.-local.x)/197.,(local.y+139.)/237.));
+    vec2 southUv=clamp(vec2((72.-local.x)/197.,(local.y+139.)/237.),.001,.999);
+    vec4 shorelinePhoto=texture2D(shorePhotos,southUv*vec2(1.,.5));
     diffuseColor.rgb=mix(diffuseColor.rgb,shorelinePhoto.rgb,shorelinePhoto.a*.87);
     vec2 northUv=vec2((-64.-local.x)/145.,(local.y-45.)/265.);
     if(min(northUv.x,northUv.y)>0.&&max(northUv.x,northUv.y)<1.){
-     vec4 coastNorth=texture2D(northPhoto,northUv);
+     vec4 coastNorth=texture2D(shorePhotos,northUv*vec2(1.,.5)+vec2(0.,.5));
      diffuseColor.rgb=mix(diffuseColor.rgb,coastNorth.rgb,coastNorth.a*.91);
     }
     float wet=beachEdge.y*(1.-smoothstep(.35,4.8,beachEdge.x+groundPatch*.87));
@@ -289,7 +312,7 @@ async function topography(signal:AbortSignal){
  }
  districtMaterial(earth,district)
  earth.name='Shikmona coastal terraces'
- const ground=new T.Mesh(geometry,earth);ground.receiveShadow=true
+ const ground=new T.Mesh(geometry,earth);ground.name='Shikmona land';ground.receiveShadow=true
  return {ground,court}
 }
 function streets(court:T.Texture){
@@ -372,6 +395,7 @@ async function vegetation(gust:{value:number},leaf:T.MeshStandardMaterial){
  function grove(x:number,z:number,y:number,h:number,tile:number,light:number){
   if(y<.52||h<.36)return
   const narrow=tile===4,shrub=tile>=2&&!narrow
+  if(managed(x,z)&&(shrub||h<2.6))return
   // Low scrub on the exposed crest in 085/138.
   h*=1.-.78*T.MathUtils.smoothstep(y,82,117)
   const width=h*(narrow?.5:shrub?1.54+random()*.74:1.03+random()*.46)
@@ -395,7 +419,7 @@ async function vegetation(gust:{value:number},leaf:T.MeshStandardMaterial){
   shade.plant(x,z,h*.19,h*.19,.91)
   for(let j=0;j<6;j++){
    const a=random()*6.28,r=.11+h*.13*random(),xx=x+r*Math.cos(a),zz=z+r*Math.sin(a)
-   if(blocked(xx,zz))continue
+   if(blocked(xx,zz)||managed(xx,zz))continue
    const height=.32+random()*.67
    fringe.add(xx,zz,meshFloor(xx,zz),height,1.65*height,4+j%4,a,tone.setRGB(1.02,1.22,.91),.16)
   }
@@ -414,7 +438,7 @@ async function vegetation(gust:{value:number},leaf:T.MeshStandardMaterial){
   for(let i=0;i<len*6;i++){
    const u=random()*len,X=px+u*dx,Z=pz+u*dz-random()**2*1.3
    const x=9+X*cs+Z*sn,z=6-X*sn+Z*cs,y=meshFloor(x,z)
-   if(y<.75||blocked(x,z))continue
+   if(y<.75||managed(x,z)||blocked(x,z))continue
    const h=(.24+.79*random())*(px===-8?.45:1)
    fringe.add(x,z,y,h,h*1.47,4+Math.floor(random()*4),random()*6.28,tone.setRGB(1.4,1.28,.98))
   }
@@ -423,7 +447,7 @@ async function vegetation(gust:{value:number},leaf:T.MeshStandardMaterial){
  for(let j=0;j<1510;j++){
   const px=-297+random()*310,pz=-431+random()*509
   const x=9+px*cs+pz*sn,z=6-px*sn+pz*cs
-  if(px> -96&&pz> -75||Math.hypot(x,z)>457||blocked(x,z))continue
+  if(px> -96&&pz> -75||managed(x,z)||Math.hypot(x,z)>457||blocked(x,z))continue
   const y=meshFloor(x,z)
   if(y<1.)continue
   const canopyBand=.37+.61*Math.sin(x*.043+Math.cos(z*.071))*Math.cos(z*.067+x*.037)
@@ -496,6 +520,7 @@ export async function inland(gust:{value:number},gardens:T.Group,signal:AbortSig
  const shade=new RidgeContact()
  const growth=trees(shade,ground.material.userData.understory),homes=neighborhoods(meshFloor,shade)
  shade.attach(ground)
+ ground.userData.shade=shade
  group.add(ground,streets(court),homes)
  applyReference(group)
  group.add(growth)

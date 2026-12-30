@@ -25,8 +25,8 @@ const srv=await createServer({configFile:resolve(source,'lab/vite.config.mjs'),l
  server:{host:'127.0.0.1',port:0,strictPort:false,hmr:false},plugins:[{name:'ground-study',enforce:'pre',transform(code,id){
   if(!id.endsWith('/tide/exterior.ts'))return
   assert(code.includes('  cacheMirror(water.water)'))
-  return code.replace('  cacheMirror(water.water)',`  globalThis.survey={T,gl,scene,cam,nav,walkGround,terrain,campus,
-   look(x,z,y,p){const eye=nav.spawn(x,z,walkGround(x,z),3);if(eye)cam.position.copy(eye);else cam.position.set(x,walkGround(x,z)+EYE_HEIGHT,z);yaw=y*Math.PI/180;pitch=p*Math.PI/180;cam.fov=visitorFov(cam.aspect);cam.near=.045;lensShift=undefined;frame();visitorLook();paint();return [...cam.position.toArray(),!!eye]},
+  return code.replace('  cacheMirror(water.water)',`  globalThis.survey={T,gl,scene,cam,nav,walkGround,terrain,campus,sun,
+   look(x,z,y,p){const eye=nav.spawn(x,z,walkGround(x,z),3);walker.place(eye??V(x,walkGround(x,z)+EYE_HEIGHT,z));rig.reset();yaw=y*Math.PI/180;pitch=p*Math.PI/180;cam.fov=visitorFov(cam.aspect);cam.near=.045;lensShift=undefined;frame();visitorLook();aimSun();globalThis.plains?.update(cam);paint();return [...cam.position.toArray(),!!eye]},
    setTime(t){clock=t;gust.value=t;sea.water.material.uniforms.time.value=t}}
   cacheMirror(water.water)`)
  }}]})
@@ -38,7 +38,7 @@ try{
  const touch=flag('touch')
  const context=await browser.newContext({viewport:touch?{width:390,height:844}:{width:1280,height:720},deviceScaleFactor:1,hasTouch:touch,isMobile:touch,reducedMotion:'reduce'})
  const page=await context.newPage(),errors=[]
- page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error'||/THREE\.WebGLProgram|Shader Error/.test(m.text()))errors.push(m.text().slice(0,900))})
+ page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error'||/THREE\.WebGLProgram|Shader Error/.test(m.text()))errors.push(m.text().slice(0,2600))})
  await page.goto(url+'?lang=ru#/tide/orbit/strand/walk/'+(flag('rain')?'rain':'day'))
  await page.waitForSelector('#harbor-live[data-ready=true]',{timeout:90000})
  const loaded=Date.now()-started
@@ -63,6 +63,6 @@ try{
   await page.screenshot({path:resolve(dir,name+'.jpg'),type:'jpeg',quality:90})
   console.log(name,at.map(v=>typeof v==='number'?+v.toFixed(2):v).join(' '))
  }
- const info=await page.evaluate(()=>({calls:survey.gl.info.render.calls,tris:survey.gl.info.render.triangles,geometries:survey.gl.info.memory.geometries,textures:survey.gl.info.memory.textures}))
+ const info=await page.evaluate(()=>{const g=survey.gl;g.info.autoReset=false;g.info.reset();g.setRenderTarget(null);g.render(survey.scene,survey.cam);return ({calls:survey.gl.info.render.calls,tris:survey.gl.info.render.triangles,geometries:survey.gl.info.memory.geometries,textures:survey.gl.info.memory.textures})})
  console.log('loaded ms',loaded,'total ms',Date.now()-started,JSON.stringify(info),errors.length?'ERRORS '+errors.join('\n'):'no errors')
 }finally{await browser.close();await srv.close()}

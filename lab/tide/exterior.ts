@@ -18,6 +18,7 @@ import dayCompact from './harbor/harbor-day-small.hdr?url'
 import {shot,type Landmark} from './harbor/viewpoints'
 import {WalkSurface,EYE_HEIGHT,lookDirection,orientation,turn,validSavedPose,visitorFov,lookScale,type Pose} from './harbor/navigation'
 import {Body,EyeRig} from './harbor/locomotion'
+import {coastField,fieldAssets,installFieldGround} from './harbor/coastField'
 import {coastalTraffic} from './harbor/avenueTraffic'
 import {coastalFlight} from './harbor/coastalFlight'
 import {anchorage} from './harbor/anchorage'
@@ -38,7 +39,7 @@ import {approach} from './harbor/approach'
 import {rainfall} from './harbor/rain'
 import {yardPalms} from './harbor/datePalms'
 import {siteYard,removeOldSlipCover,trimSlipPath} from './harbor/siteYard'
-import {inland,jetty,groundHeight,groundCover} from './harbor/landscape'
+import {inland,jetty,groundHeight,groundCover,coastHabitat} from './harbor/landscape'
 import {facadeDetails,cutRegisteredAtrium,registerSeawardWing,wetPanes} from './harbor/details'
 import {workshopSound,footfall} from './roomSound'
 import {defaults,read} from '../runout/physics'
@@ -199,6 +200,17 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   cam.updateProjectionMatrix()
  }
  let shadowState=''
+ const fieldRain={value:0}
+ let plains:ReturnType<typeof coastField>|undefined
+ // The sun map covers 130 m. It follows a visitor who leaves the campus.
+ const sunRay=new T.Vector3(),sunSpot=new T.Vector3()
+ function aimSun(force=false){
+  const away=walking()&&walker&&Math.hypot(walker.position.x+8,walker.position.z)>40
+  const x=away?walker!.position.x:0,z=away?walker!.position.z:0
+  if(!force&&Math.hypot(x-sunSpot.x,z-sunSpot.z)<(away?17:.01))return
+  sunSpot.set(Math.round(x/4)*4,0,Math.round(z/4)*4);if(!away)sunSpot.set(0,0,0)
+  sun.target.position.copy(sunSpot);sun.position.copy(sunRay).add(sunSpot);sun.target.updateMatrixWorld();sun.updateMatrixWorld();gl.shadowMap.needsUpdate=true
+ }
  let rainFilm:{value:number}|undefined
  function lighting(){
   if(!skyMap||!dayMap)return
@@ -212,6 +224,8 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   if(sea)sea.water.material.uniforms.sunDirection.value.copy(sun.position).normalize()
   rain.lines.visible=mode==='orbit'&&!clear
   if(rainFilm)rainFilm.value=clear?0:1
+  fieldRain.value=clear?0:1
+  sunRay.copy(sun.position);aimSun(true)
   sea?.day(clear)
   const key=(mode==='orbit'?'outside':'inside')+(clear?'sun':'cloud')
   if(key!==shadowState){shadowState=key;gl.shadowMap.needsUpdate=true}
@@ -225,6 +239,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   if(disposed||!root.clientWidth)return
   dirty=false
   detailLevel?.update(cam,view.height)
+  if(mode==='orbit'){if(walking())aimSun();plains?.update(cam)}
   if(mode==='orbit')wetSurface?.update(gl,cam,!day)
   const focus=cam.position.distanceTo(control.target)
   if(mode==='bench'&&focus<.5)optics.render(scene,cam,focus)
@@ -240,7 +255,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   if(point.shift)photo.setViewOffset(width,height,point.shift[0]*width,point.shift[1]*height,width,height)
   const size=gl.getSize(new T.Vector2()),ratio=gl.getPixelRatio()
   try{
-   gl.setPixelRatio(1);gl.setSize(width,height,false);rain.update(clock,photo.position);detailLevel?.update(photo,height);wetSurface?.update(gl,photo,!day);if(cameraFinish)cameraFinish.paint(scene,photo,day);else gl.render(scene,photo)
+   gl.setPixelRatio(1);gl.setSize(width,height,false);rain.update(clock,photo.position);photo.updateMatrixWorld();detailLevel?.update(photo,height);plains?.update(photo);wetSurface?.update(gl,photo,!day);if(cameraFinish)cameraFinish.paint(scene,photo,day);else gl.render(scene,photo)
    return view.toDataURL('image/jpeg',.94)
   }finally{
    gl.setPixelRatio(ratio);gl.setSize(size.x,size.y);rain.update(clock,cam.position);paint()
@@ -483,7 +498,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   const geo=new Set<T.BufferGeometry>(),mats=new Set<T.Material>(),textures=new Set<T.Texture>()
   if(!cabin.parent)scene.add(cabin)
   scene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.LineSegments||o instanceof T.Points){if(o instanceof T.InstancedMesh)o.dispose();geo.add(o.geometry);for(const m of ([] as T.Material[]).concat(o.material)){mats.add(m);for(const v of [...Object.values(m),...Object.values(m.userData)])if(v instanceof T.Texture)textures.add(v)}}})
-  air?.dispose();cameraFinish?.dispose();wetSurface?.dispose();detailLevel?.dispose();sea?.water.dispose();sea?.nm.dispose();sea?.shallows.dispose();sea?.bed.dispose();outgoing?.remove()
+  plains?.dispose();air?.dispose();cameraFinish?.dispose();wetSurface?.dispose();detailLevel?.dispose();sea?.water.dispose();sea?.nm.dispose();sea?.shallows.dispose();sea?.bed.dispose();outgoing?.remove()
   geo.forEach(x=>x.dispose());mats.forEach(x=>x.dispose());textures.forEach(x=>x.dispose())
   dayEnv?.dispose();dayMap?.dispose();lampEnv?.dispose();skyEnv?.dispose();skyMap?.dispose();reflection.dispose();optics.dispose();sun.shadow.dispose();key.shadow.dispose();gl.dispose();gl.forceContextLoss();view.remove()
  }
@@ -511,7 +526,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    facadeDetails().then(attach),yardPalms(nearGround,gust).then(attach),towerFinish().then(attach),siteYard(groundHeight).then(attach),
    gardenPromise.then(gardens=>inland(gust,gardens,signal)).then(attach),
    coastalAir(compact||gl.capabilities.maxTextureSize<6144,gust).then(a=>{air=a;scene.add(a.mesh)}),
-   coastalFlight().then(f=>{flight=f;scene.add(f.group)})
+   coastalFlight().then(f=>{flight=f;scene.add(f.group)}),fieldAssets()
   ] as const
   let completed=0
   // Budget the final quarter for shader compilation, navigation and the
@@ -522,7 +537,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    return value
   }))
   for(const result of results)if(result.status==='rejected')throw result.reason
-  const [room,stand,body,shore,env,sky,water,clearSky,worn,passage,arrival,gardens,fittings,grain,detail,palms,tower,yard,terrain]=await Promise.all(loads)
+  const [room,stand,body,shore,env,sky,water,clearSky,worn,passage,arrival,gardens,fittings,grain,detail,palms,tower,yard,terrain,,,plainAssets]=await Promise.all(loads)
   bench=stand;institute=body;lampEnv=env;skyMap=sky;sea=water
   if(signal.aborted){dispose();return null}
   env.mapping=T.EquirectangularReflectionMapping;sky.mapping=T.EquirectangularReflectionMapping
@@ -560,6 +575,8 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   const campus=new T.Group();campus.add(body,detail);registerSeawardWing(campus);cutPassageDaylight(campus);campus.add(tower,passage,arrival,gardens);institute=campus;scene.add(campus)
   // Map X increases west and map Z north. Local coordinates keep the approved workshop camera.
   installStrandSurface(terrain,water.maps,water.water.material.uniforms.time)
+  const land=terrain.getObjectByName('Shikmona land') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+  installFieldGround(land.material,plainAssets,fieldRain)
   passage.add(passageRubble(walkGround,water.maps))
   trimSlipPath(terrain)
   moveTraffic=coastalTraffic(terrain,groundHeight)
@@ -579,6 +596,12 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   bindGlazing(campus,rainFilm,gust)
   wetSurface=await wetCourt(scene,campus,yard,terrain,water.water,matchMedia('(pointer: coarse)').matches)
   campus.add(groundFall(campus,yard))
+  scene.updateMatrixWorld(true)
+  const mapShade=land.userData.shade as {plant(x:number,z:number,w:number,v:number,weight:number):void}
+  const shadeAt={plant(x:number,z:number,w:number,v:number,weight:number){const p=V(x,0,z).applyAxisAngle(up,T.MathUtils.degToRad(-38));mapShade.plant(p.x+9,p.z+6,w,v,weight)}}
+  plains=coastField(gl,plainAssets,land,[campus,yard,dock.group],nav,walkGround,coastHabitat(),shadeAt,gust)
+  ;(land.material.userData.rootContact as T.Texture).needsUpdate=true
+  scene.add(plains.group)
   cacheMirror(water.water)
   detailLevel=shoreDetail(shore,terrain,gardens)
   gl.shadowMap.needsUpdate=true

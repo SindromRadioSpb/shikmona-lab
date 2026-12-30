@@ -47,6 +47,10 @@ export function fieldCamera(renderer:T.WebGLRenderer){
   float z=textureLod(tDepth,uv,0.).x;
   return clipRange.x/(1.-z*(1.-clipRange.x/clipRange.y));
  }
+ // The contact buffer is half size, so its pixel centres fall on the edge
+ // between two depth texels. Without snapping, whole rows read a neighbour's
+ // depth and draw thin horizontal bands across open ground.
+ vec2 texel(vec2 uv){return (floor(uv/pixel-.25)+.5)*pixel;}
  vec3 unprojectPoint(vec2 uv,float z){return vec3(((2.*uv-1.)+projection.zw)*projection.xy,-1.)*z;}
  `
  const occlusion=new T.ShaderMaterial({uniforms:globals,depthTest:false,depthWrite:false,vertexShader,
@@ -58,7 +62,7 @@ export function fieldCamera(renderer:T.WebGLRenderer){
     return abs(a.z)<abs(b.z)?a:b;
    }
    void main(){
-    vec2 uv=uvFrame;float z=distanceZ(uv);
+    vec2 uv=texel(uvFrame);float z=distanceZ(uv);
     if(z>85.){gl_FragColor=vec4(0.);return;}
     vec3 p=unprojectPoint(uv,z);
     vec3 n=normalize(cross(gradientAt(uv,p,vec2(pixel.x,0.)),gradientAt(uv,p,vec2(0.,pixel.y))));
@@ -69,7 +73,7 @@ export function fieldCamera(renderer:T.WebGLRenderer){
     float sum=0.;
     for(int i=0;i<18;i++){
      float f=(float(i)+.85)/18.;
-     vec2 v=uv+dir*(span*f*f+1.5*pixel);
+     vec2 v=texel(uv+dir*(span*f*f+1.5*pixel));
      vec3 delta=unprojectPoint(v,distanceZ(v))-p;
      float dist=max(.0005,length(delta));
      sum+=max(0.,dot(delta,n)/dist-.078-.0022/dist)*(1.-smoothstep(.18*radius,radius,dist));

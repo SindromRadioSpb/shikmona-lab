@@ -3,6 +3,7 @@ import {pathDeposits} from './landscapeDrift'
 import {scans} from './gardenSprigs'
 import data from './geography.json'
 import {RidgePlants} from './ridgePlants'
+import {inField} from './coastField'
 import {SimplexNoise} from 'three/addons/math/SimplexNoise.js'
 
 const fade=T.MathUtils.smoothstep
@@ -256,7 +257,7 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
  // the same habitat used for the terrain shading.
  for(let i=0;i<10900;i++){
   const px=-200+rand()*254,pz=-260+rand()*361
-  if(px> -107&&pz>-42&&pz<48||px>-.31*pz-13&&pz> -91)continue
+  if(inField(px,pz)||px> -107&&pz>-42&&pz<48||px>-.31*pz-13&&pz> -91)continue
   const [x,z]=xz(px,pz),edge=measure(x,z)
   if(edge.setback<10||blocked(x,z))continue
   const {brush,path,margin}=habitat(x,z,edge)
@@ -280,7 +281,7 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
  // grass interspersed with exposed sections of compacted sand.
  for(let i=0;i<3330;i++){
   const px=-162+rand()*186,pz=-145+rand()*197
-  if(px> -101&&pz>-41||px>-.31*pz-13&&pz> -96)continue
+  if(inField(px,pz)||px> -101&&pz>-41||px>-.31*pz-13&&pz> -96)continue
   const [x,z]=xz(px,pz),d=measure(x,z).setback
   if(d<13||blocked(x,z)||road(x,z)>.16)continue
   const belt=noise.noise(px*.052,pz*.041)
@@ -301,6 +302,7 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
  }
  for(let i=0;i<3600;i++){
   const px=-86+rand()*134,pz=-153+rand()*112
+  if(inField(px,pz))continue
   const [x,z]=xz(px,pz),edge=measure(x,z)
   if(edge.setback<10||edge.setback>48||noise.noise(px*.071,pz*.094)<.16||px>-.31*pz-12&&pz> -91)continue
   const h=.19+.38*rand()
@@ -310,6 +312,7 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
  // exclusion uses the same road raster as the older, taller brush.
  for(let i=0;i<2520;i++){
   const px=-58+rand()*76,pz=-106+rand()*67
+  if(inField(px,pz))continue
   const [x,z]=xz(px,pz),edge=measure(x,z)
   const cover=foredune(px,pz,edge.setback)
   if(cover<rand()*.95+.14||road(x,z)>.14||blocked(x,z))continue
@@ -326,6 +329,7 @@ export function coastalBelt(height:Terrain,measure:Measure,atlas:T.Texture,shade
  // Leave the centre of the worn paths bare and recess each stem.
  for(let i=0;i<1850;i++){
   const px=-52+rand()*81,pz=-97+rand()*59
+  if(inField(px,pz))continue
   const [x,z]=xz(px,pz)
   const edge=measure(x,z)
   if(edge.setback<9.4||px>wheelLine(pz)-2.25||blocked(x,z))continue
