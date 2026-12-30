@@ -25,7 +25,9 @@ function edgeNear(a:Vertex,b:Vertex,x:number,z:number,r:number){
 // Compact static index: query only triangles around the visitor, never raycast the whole world each frame.
 export class WalkSurface{
  private cells=new Map<string,Face[]>()
- constructor(private ground:Surface,private bounds={minX:-165,maxX:42,minZ:-100,maxZ:40}){}
+ /** Horizontal tangent of the last face that stopped the body, for sliding. */
+ private contact:{x:number,z:number}|undefined
+ constructor(private ground:Surface,private bounds={minX:-168,maxX:42,minZ:-150,maxZ:40}){}
  add(a:Vertex,b:Vertex,c:Vertex){
   const minY=Math.min(a.y,b.y,c.y),maxY=Math.max(a.y,b.y,c.y)
   if(maxY<-.5||minY>11)return
@@ -72,7 +74,14 @@ export class WalkSurface{
   }
   return Number.isFinite(floor)?floor:undefined
  }
- private clearance(x:number,z:number,y:number){
+ private touch(f:Face){
+  const ux=f.b.x-f.a.x,uy=f.b.y-f.a.y,uz=f.b.z-f.a.z,vx=f.c.x-f.a.x,vy=f.c.y-f.a.y,vz=f.c.z-f.a.z
+  const nx=uy*vz-uz*vy,nz=ux*vy-uy*vx,l=Math.hypot(nx,nz)
+  this.contact=l>1e-9?{x:-nz/l,z:nx/l}:undefined
+  return false
+ }
+ private clearance(x:number,z:number,y:number,knee=.34){
+  this.contact=undefined
   if(inLanePlanting(x,z))return false
   // Planter crowns overhang the kerb. Use the bed footprint, not individual
   // leaves, so the camera stays clear of the foliage on both sides.
@@ -80,13 +89,13 @@ export class WalkSurface{
   if(x> -41.84&&x< -24.94&&z> -11.31&&z< -9.79)return false
   if(x> -58.15&&x< -44.47&&z> -7.01&&z< -5.68)return false
   // Feet may occupy a step/ramp; protect torso and head, including low ceilings.
-  const lo=y+.34,hi=y+EYE_HEIGHT+.10
+  const lo=y+knee,hi=y+EYE_HEIGHT+.10
   for(const f of this.near(x,z,WALK_RADIUS)){
    if(f.maxY<lo||f.minY>hi)continue
    const h=heightAt(f,x,z)
    if(f.support){if(h!==undefined&&h>=lo&&h<=hi)return false;continue}
-   if(h!==undefined&&h>=lo&&h<=hi)return false
-   if(edgeNear(f.a,f.b,x,z,WALK_RADIUS)||edgeNear(f.b,f.c,x,z,WALK_RADIUS)||edgeNear(f.c,f.a,x,z,WALK_RADIUS))return false
+   if(h!==undefined&&h>=lo&&h<=hi)return this.touch(f)
+   if(edgeNear(f.a,f.b,x,z,WALK_RADIUS)||edgeNear(f.b,f.c,x,z,WALK_RADIUS)||edgeNear(f.c,f.a,x,z,WALK_RADIUS))return this.touch(f)
   }
   return true
  }
@@ -95,6 +104,34 @@ export class WalkSurface{
   if(floor===undefined||!this.clearance(x,z,floor))return undefined
   for(const [dx,dz] of [[.13,0],[-.13,0],[0,.13],[0,-.13]])if(this.support(x+dx,z+dz,floor)===undefined)return undefined
   return new T.Vector3(x,floor+EYE_HEIGHT,z)
+ }
+ /** Highest surface under the feet, however far below. Undefined over deep
+  * water and outside the park, so a jump can never end there. */
+ floorBelow(x:number,z:number,foot:number,reach=6){
+  return this.support(x,z,foot,.06,reach)
+ }
+ /** Body clearance for a visitor in the air, from the soles upwards. */
+ clear(x:number,z:number,foot:number,knee=.05){return this.inside(x,z)&&this.clearance(x,z,foot,knee)}
+ /** A top edge that can be climbed from here: its height, or undefined. */
+ ledge(x:number,z:number,foot:number,low=STEP_UP,high=1.25){
+  if(!this.inside(x,z))return undefined
+  let top:number|undefined
+  for(const f of this.near(x,z)){
+   if(!f.support||f.maxY<foot+low||f.minY>foot+high)continue
+   const h=heightAt(f,x,z)
+   if(h!==undefined&&h>foot+low&&h<=foot+high&&(top===undefined||h>top))top=h
+  }
+  const ground=this.ground(x,z)
+  if(ground>foot+low&&ground<=foot+high&&(top===undefined||ground>top))top=ground
+  return top!==undefined&&this.clearance(x,z,top)?top:undefined
+ }
+ /** True on a built surface, false on the open ground. */
+ paved(x:number,z:number,foot:number){return foot>this.ground(x,z)+.012}
+ slide(dx:number,dz:number){
+  const t=this.contact
+  if(!t)return undefined
+  const along=dx*t.x+dz*t.z
+  return {x:t.x*along,z:t.z*along}
  }
  spawn(x:number,z:number,foot:number,range=4){
   for(let r=0;r<=range;r+=.25){
@@ -110,7 +147,13 @@ export class WalkSurface{
   const result=from.clone(),steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.12))
   for(let i=0;i<steps;i++){
    const x=dx/steps,z=dz/steps,foot=result.y-EYE_HEIGHT
-   const next=this.position(result.x+x,result.z+z,foot)??this.position(result.x+x,result.z,foot)??this.position(result.x,result.z+z,foot)
+   let next=this.position(result.x+x,result.z+z,foot)
+   if(!next){
+    // Follow the wall that was touched. Axis steps remain for open edges.
+    const s=this.slide(x,z)
+    if(s&&Math.hypot(s.x,s.z)>.0004)next=this.position(result.x+s.x,result.z+s.z,foot)
+   }
+   next??=this.position(result.x+x,result.z,foot)??this.position(result.x,result.z+z,foot)
    if(next)result.copy(next);else break
   }
   return result

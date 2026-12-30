@@ -14,6 +14,13 @@ function seamless(context:AudioContext,input:AudioBuffer){
  }
  return out
 }
+export type Ground='hard'|'sand'|'wet'|'grass'|'gravel'
+// Body of the sole and scatter of the ground: [heel Hz, heel level,
+// grain Hz, grain Q, grain level, grain seconds, number of grains].
+const soles:Record<Ground,number[]>={
+ hard:[165,.50,2100,.8,.10,.045,1],sand:[95,.20,1150,.55,.20,.15,3],
+ wet:[120,.27,780,.6,.24,.13,3],grass:[88,.17,3100,.5,.12,.17,4],gravel:[120,.24,2500,.75,.21,.13,5]
+}
 export class RoomSound{
  private context?:AudioContext
  private volume?:GainNode
@@ -113,6 +120,30 @@ export class RoomSound{
   this.windowPan?.pan.setTargetAtTime(dropsPan,now,.25)
   const reach=Math.min(1.22,Math.max(.51,2.3/Math.max(1,distance)))
   this.windowGain?.gain.setTargetAtTime(level*(view==='seaward-passage'?.07:view==='sunshore'?0:view==='shore'?.03:nearWindow?.8:atBench?.32:.52)*reach,now,.32)
+ }
+ private grit?:AudioBuffer
+ private side=1
+ /** A footstep from filtered noise. Every one differs, no sample repeats. */
+ footfall(ground:Ground,kind:'step'|'jump'|'land'|'climb',strength:number){
+  const ctx=this.context
+  if(!ctx||!this.near||ctx.state!=='running')return
+  if(!this.grit){
+   this.grit=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
+   const d=this.grit.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1
+  }
+  const [heel,body,grain,q,spray,length,count]=soles[ground]
+  const force=(kind==='land'?.75+.75*strength:kind==='jump'?.45:kind==='climb'?.6:.32+.42*strength)*(.86+.28*Math.random())
+  const now=ctx.currentTime,pan=ctx.createStereoPanner()
+  pan.pan.value=kind==='step'?(this.side=-this.side)*.16:0;pan.connect(this.near)
+  const burst=(at:number,type:BiquadFilterType,hz:number,res:number,level:number,seconds:number)=>{
+   const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),env=ctx.createGain()
+   src.buffer=this.grit!;filter.type=type;filter.frequency.value=hz*(.88+.24*Math.random());filter.Q.value=res
+   env.gain.setValueAtTime(0,at);env.gain.linearRampToValueAtTime(level*force,at+.006);env.gain.exponentialRampToValueAtTime(.0004,at+seconds)
+   src.connect(filter);filter.connect(env);env.connect(pan);src.start(at,Math.random()*.7,seconds+.02);return src
+  }
+  let last=burst(now,'lowpass',heel*(kind==='land'?.8:1),1.1,body*1.5,.085+.05*force)
+  for(let i=0;i<count;i++)last=burst(now+.012+i*.026*(.6+Math.random()),'bandpass',grain,q,spray/Math.sqrt(count),length*(.6+.6*Math.random()))
+  last.onended=()=>pan.disconnect()
  }
  async adjust(url:string){
   const ctx=this.context,token=this.version

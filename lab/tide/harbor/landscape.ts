@@ -116,6 +116,13 @@ export function meshFloor(x:number,z:number){
  return sampleTriangles?.(x,z)??elevation(x,z)
 }
 export {meshFloor as groundHeight}
+/** What a footstep lands on, in map coordinates. */
+export function groundCover(x:number,z:number):'grass'|'wet'|'sand'|'gravel'{
+ const edge=strand(x,z)
+ if(edge.setback<3.2)return 'wet'
+ const place=habitat(x,z,edge)
+ return place.brush>.34?'grass':place.path>.4||edge.setback>24?'gravel':'sand'
+}
 // Include extra samples at the coast; the source elevation raster has a 20 m spacing.
 function axis(start:number,end:number){
  const coords:number[]=[]

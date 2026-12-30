@@ -2966,5 +2966,12 @@
  "U — расширенная неопределённость. От точки измерения отложите U в обе стороны.": "U is expanded uncertainty. Extend the interval by U on each side of the measured value.",
  "Двигайте ползунок. Точка остаётся на месте, а ширина интервала меняется.": "Move the slider. The point stays fixed while the interval changes width.",
  "Вклад барабана": "Thimble contribution",
- "Пределы диаметра": "Diameter limits"
+ "Пределы диаметра": "Diameter limits",
+ "Прыжок": "Jump",
+ "Щёлкните по сцене, чтобы управлять мышью": "Click the scene to look with the mouse",
+ "идти": "walk",
+ "бежать": "run",
+ "прыгнуть или взобраться": "jump or climb",
+ "освободить мышь": "release the mouse",
+ "Щёлкните по сцене, чтобы управлять взглядом мышью, или перетаскивайте изображение. WASD перемещают, Shift включает бег, пробел — прыжок. Перед камнем или низкой стенкой прыжок поднимает вас наверх. На телефоне ведите джойстик, за его краем начинается бег. Стрелки клавиатуры поворачивают голову.": "Click the scene to look around with the mouse, or drag the image. WASD moves you, Shift runs and Space jumps. In front of a rock or a low wall, a jump takes you up onto it. On a phone, push the joystick; beyond its edge you start running. Keyboard arrow keys turn your view."
 }

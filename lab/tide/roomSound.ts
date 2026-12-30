@@ -1,4 +1,4 @@
-import {RoomSound} from './sound'
+import {RoomSound,type Ground} from './sound'
 import {worldEnabled,setWorldEnabled,watchWorld} from './worldPreference'
 import {lessonText} from '../language'
 import surf from './assets/sea.mp3?url'
@@ -55,6 +55,10 @@ export function setRoomVolume(v:number){
  }else void sync()
 }
 export const roomVolume=()=>level
+/** Synthesised steps follow the sound switch and level of the ambience. */
+export function footfall(surface:Ground,kind:'step'|'jump'|'land'|'climb',strength:number){
+ if(running&&visitingWorld())mix.footfall(surface,kind,strength)
+}
 export function unlockSound(){
  unlocked=true
  if(enabled&&level>0)mix.resume()

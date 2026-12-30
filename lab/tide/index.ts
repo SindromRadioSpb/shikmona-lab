@@ -56,9 +56,11 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  <nav class="tide-view" aria-label="Расположение камеры">${Object.entries(shots).map(([key,s])=>'<button data-view="'+key+'">'+s.name+'</button>').join('')}</nav>
  <span id="harbor-load" role="status">Готовим трёхмерную сцену…</span>
  <div id="visitor-pad" hidden aria-label="Управление движением"><button data-move="w" aria-label="Вперёд">↑</button><button data-move="a" aria-label="Влево">←</button><button data-move="s" aria-label="Назад">↓</button><button data-move="d" aria-label="Вправо">→</button></div>
+ <div id="visitor-actions" hidden><button id="visitor-jump" aria-label="Прыжок">⤒</button></div>
+ <p id="visitor-hint" hidden><span>Щёлкните по сцене, чтобы управлять мышью</span><span><kbd>W A S D</kbd> идти</span><span><kbd>Shift</kbd> бежать</span><span><kbd>Space</kbd> прыгнуть или взобраться</span><span><kbd>Esc</kbd> освободить мышь</span></p>
  <div class="harbor-zoom"><button id="harbor-plus" aria-label="Приблизить">+</button><button id="harbor-minus" aria-label="Отдалить">−</button><button id="harbor-home" aria-label="Вернуть исходный ракурс">↺</button></div></section>
  <nav id="harbor-bench-spots" aria-label="Детали стенда" hidden><button data-close="stand">Весь стенд</button><button data-close="dial">Циферблат</button><button data-close="tip">Точка касания</button></nav>
- <section id="harbor-spots" hidden><div class="visitor-location"><small id="visitor-kind"></small><strong id="visitor-place"></strong></div><label class="visitor-picker">Места <select id="visitor-places" aria-label="Выбрать место"><optgroup label="Прогулка"><option value="walk:passage">Под корпусом</option><option value="walk:yard">У служебного двора</option><option value="walk:gallery">Подход с суши</option><option value="walk:facade">Входная лестница</option><option value="walk:lane">Служебный проезд</option><option value="walk:strand">Береговая тропа</option></optgroup><optgroup label="Наблюдение">${Object.entries(viewpoints).map(([k,p])=>'<option value="observe:'+k+'">'+p.title+'</option>').join('')}</optgroup></select></label><button id="visitor-return" hidden>Вернуться к прогулке</button><details id="visitor-help"><summary>Управление</summary><p>Мышь или свайп поворачивают взгляд. WASD или стрелки движения перемещают вас. Нажмите на доступную землю, чтобы пройти к ней. Стрелки клавиатуры поворачивают голову.</p><p>Наблюдение не меняет положение прогулки. Переход между местами может перенести вас в другую доступную часть модели.</p></details></section>
+ <section id="harbor-spots" hidden><div class="visitor-location"><small id="visitor-kind"></small><strong id="visitor-place"></strong></div><label class="visitor-picker">Места <select id="visitor-places" aria-label="Выбрать место"><optgroup label="Прогулка"><option value="walk:passage">Под корпусом</option><option value="walk:yard">У служебного двора</option><option value="walk:gallery">Подход с суши</option><option value="walk:facade">Входная лестница</option><option value="walk:lane">Служебный проезд</option><option value="walk:strand">Береговая тропа</option></optgroup><optgroup label="Наблюдение">${Object.entries(viewpoints).map(([k,p])=>'<option value="observe:'+k+'">'+p.title+'</option>').join('')}</optgroup></select></label><button id="visitor-return" hidden>Вернуться к прогулке</button><details id="visitor-help"><summary>Управление</summary><p>Щёлкните по сцене, чтобы управлять взглядом мышью, или перетаскивайте изображение. WASD перемещают, Shift включает бег, пробел — прыжок. Перед камнем или низкой стенкой прыжок поднимает вас наверх. На телефоне ведите джойстик, за его краем начинается бег. Стрелки клавиатуры поворачивают голову.</p><p>Наблюдение не меняет положение прогулки. Переход между местами может перенести вас в другую доступную часть модели.</p></details></section>
  <div id="visitor-notice" role="status" hidden>Здесь нет проверенного прохода. Открыт исходный обзорный ракурс.</div>
  <div class="tide-toolbar"><button id="harbor-day" aria-pressed="false" hidden>Дневной свет</button><button id="harbor-waves"></button><button id="harbor-lamp" aria-pressed="true">Погасить лампу</button><button id="harbor-turn" hidden></button><button id="tide-fullscreen">Во весь экран</button>
  <label>Громкость <input type="range" id="tide-level" aria-label="Громкость окружения" min="0" max="100"></label></div>
@@ -109,7 +111,7 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
   get('visitor-place').textContent=!observing&&selected==='gallery'?'Подход с суши':!observing&&selected==='facade'?'Входная лестница':point.title
   get<HTMLSelectElement>('visitor-places').value=(observing?'observe:':'walk:')+selected
   get('visitor-return').hidden=!observing
-  get('visitor-pad').hidden=mode!=='orbit'||observing||!app
+  get('visitor-pad').hidden=get('visitor-actions').hidden=get('visitor-hint').hidden=mode!=='orbit'||observing||!app
   get('harbor-plus').hidden=mode==='orbit'&&!observing
   get('harbor-minus').hidden=mode==='orbit'&&!observing
   get('harbor-compare').hidden=mode!=='orbit'||!app||!references[selected]
@@ -118,7 +120,7 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  function view(v:SiteView,keepCamera=false){
   mode=v;updateAddress();mark('[data-view]','view',v);if(!app){poster.src=preview();poster.alt=v==='orbit'?shot(selected).title:shots[v].name}
   get('tide-description').textContent=shots[v].notes
-  get('harbor-compare').hidden=true;get('visitor-pad').hidden=true;get('harbor-plus').hidden=false;get('harbor-minus').hidden=false;get('visitor-notice').hidden=true
+  get('harbor-compare').hidden=true;get('visitor-pad').hidden=get('visitor-actions').hidden=get('visitor-hint').hidden=true;get('harbor-plus').hidden=false;get('harbor-minus').hidden=false;get('visitor-notice').hidden=true
   get('harbor-day').hidden=v!=='orbit'||!app
   get('harbor-spots').hidden=v!=='orbit'||!app
   turn.hidden=v!=='bench'||!app
@@ -135,7 +137,21 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  live.addEventListener('visitor-unavailable',()=>{get('visitor-notice').hidden=false},{signal})
  get<HTMLSelectElement>('visitor-places').onchange=e=>{const [kind,place]=(e.target as HTMLSelectElement).value.split(':');get('visitor-notice').hidden=true;if(kind==='walk')app?.walkTo(place as Landmark);else app?.observeAt(place as Landmark)}
  get('visitor-return').onclick=()=>{get('visitor-notice').hidden=true;app?.resumeWalk()}
- host.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(b=>{const direction=b.dataset.move!;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);app?.holdMove(direction,true)};for(const name of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(name,()=>app?.holdMove(direction,false),{signal});b.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();app?.holdMove(direction,true)}};b.onkeyup=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();app?.holdMove(direction,false)}};b.onblur=()=>app?.holdMove(direction,false)})
+ host.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(b=>{const direction=b.dataset.move!;b.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();app?.holdMove(direction,true)}};b.onkeyup=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();app?.holdMove(direction,false)}};b.onblur=()=>app?.holdMove(direction,false)})
+ // The arrows sit inside one analogue stick. Pushing past its rim runs.
+ const pad=get('visitor-pad');let thumb=-1
+ const steer=(e:PointerEvent)=>{
+  const r=pad.getBoundingClientRect(),reach=r.width/2
+  const x=(e.clientX-r.left-reach)/reach,y=(e.clientY-r.top-r.height/2)/reach,d=Math.hypot(x,y),k=d<.16?0:Math.min(1,d/.62)/d
+  app?.holdStick(-y*k,x*k,d>1.05)
+  const shown=Math.min(1,1/Math.max(.001,d))
+  pad.style.setProperty('--stick-x',(x*shown*50).toFixed(1)+'%');pad.style.setProperty('--stick-y',(y*shown*50).toFixed(1)+'%');pad.dataset.pace=d>1.05?'run':'walk'
+ }
+ const letGo=(e:PointerEvent)=>{if(e.pointerId!==thumb)return;thumb=-1;delete pad.dataset.pace;pad.style.removeProperty('--stick-x');pad.style.removeProperty('--stick-y');app?.holdStick(0,0,false)}
+ pad.onpointerdown=e=>{if(thumb!==-1)return;e.preventDefault();thumb=e.pointerId;pad.setPointerCapture(thumb);steer(e)}
+ pad.onpointermove=e=>{if(e.pointerId===thumb)steer(e)}
+ pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=letGo
+ const leap=get<HTMLButtonElement>('visitor-jump');leap.onpointerdown=e=>{e.preventDefault();app?.jump()};leap.onkeydown=e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat){e.preventDefault();app?.jump()}}
  host.querySelectorAll<HTMLButtonElement>('[data-close]').forEach(b=>b.onclick=()=>{
   const k=b.dataset.close as 'stand'|'dial'|'tip';app?.benchFocus(k);mark('[data-close]','close',k)
  })
