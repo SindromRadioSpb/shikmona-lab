@@ -6,23 +6,24 @@ import shoreline from './landscapeShoreline.json'
 /** Fractured high points on the shell bank of photograph 162. The crest
  * uses the same offsets as beachSurface.ts. Each 6 m tile has a bounded
  * near-field draw. A worn flank remains darker than the sunlit edge. */
-function clastShape(){
+function clastShape(detail:boolean){
+ const sides=detail?7:5
  const g=new T.BufferGeometry()
  const pos:number[]=[],colour:number[]=[],index:number[]=[]
  const point=(x:number,y:number,z:number,lum:number)=>{
   pos.push(x,y,z);colour.push(lum,lum,lum)
  }
- for(let i=0;i<5;i++){
-  const a=i*2*Math.PI/5
+ for(let i=0;i<sides;i++){
+  const a=i*2*Math.PI/sides
   const radius=1+.11*Math.sin(i*3.9)
   point(radius*Math.cos(a),-.39,radius*Math.sin(a),.19)
  }
- for(let i=0;i<5;i++){
-  const a=i*2*Math.PI/5+.34
+ for(let i=0;i<sides;i++){
+  const a=i*2*Math.PI/sides+1.7/sides
   const radius=.71+.12*Math.sin(i*8.5)
   point(radius*Math.cos(a),.46+.27*Math.cos(a),radius*Math.sin(a),.69+.13*Math.cos(i*4.9))
-  const next=(i+1)%5
-  index.push(i,i+5,next,next,i+5,next+5,i+5,10,next+5)
+  const next=(i+1)%sides
+  index.push(i,i+sides,next,next,i+sides,next+sides,i+sides,2*sides,next+sides)
  }
  point(.29,.88,-.15,1.16)
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
@@ -78,13 +79,42 @@ export function seatGrain(map:T.DataTexture,x:number,z:number,r:number){
  }
 }
 
+// These three batches use the same existing rock scan. Project from all
+// sides, since even a small pebble can present a vertical fracture to the
+// observation lens. Derive the pore normal in view space from the same
+// pigment sample without another normal-map fetch.
+export function stoneGrain(shader:Parameters<T.Material['onBeforeCompile']>[0]){
+ shader.fragmentShader='varying vec3 grainPoint;\n'+shader.fragmentShader
+  .replace('#include <map_fragment>',`
+   vec3 weight=abs(normalize(vNormal*mat3(viewMatrix)));
+   weight*=weight;
+   vec3 p=grainPoint*5.76;
+   vec3 rock=weight.x*texture2D(map,p.zy).rgb+weight.y*texture2D(map,p.xz).rgb+
+      weight.z*texture2D(map,p.xy).rgb;
+   vec2 cut=grainPoint.xz*vec2(18.7,-18.7)+grainPoint.y*vec2(10.8,13.3);
+   vec3 pores=texture2D(map,cut).rgb;
+   float stoneLuma=dot(rock,vec3(.29,.57,.14));
+   float value=clamp(.98+4.18*(stoneLuma-.163)+3.12*(pores.g-.146),.38,1.81);
+   diffuseColor.rgb*=value*vec3(1.,.975,.913);
+   float nearStone=1.-smoothstep(1.4,5.2,length(vViewPosition));
+   float relief=.00146*stoneLuma+.00106*pores.g;
+   vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+   vec2 slope=vec2(dFdx(relief),dFdy(relief));
+  `)
+  .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+   vec3 U=cross(dy,normal),V=cross(normal,dx);
+   float det=dot(dx,U);
+   vec3 bump=sign(det)*(U*slope.x+V*slope.y)/max(abs(det),1e-10);
+   normal=normalize(normal-nearStone*clamp(bump,-.42,.42));`)
+}
+
 export function shellBank(height:Terrain,rock:T.Texture,contact:T.DataTexture,compact:boolean){
  const root=new T.Group()
  root.name='Broken shell and pebble strand'
  const cs=Math.cos(38*Math.PI/180),sn=Math.sin(38*Math.PI/180)
  const mobile=compact
  const stop=mobile?8:14
- const geom=clastShape(),ribs=valve()
+ const geom=clastShape(false),worn=mobile?geom:clastShape(true),ribs=valve()
  const mat=new T.MeshStandardMaterial({vertexColors:true,map:rock,roughness:.88})
  mat.name='Calcite pocket'
  mat.onBeforeCompile=s=>{
@@ -103,11 +133,8 @@ export function shellBank(height:Terrain,rock:T.Texture,contact:T.DataTexture,co
    vec3 anchor=(modelMatrix*instanceMatrix[3]).xyz;
    float dist=length(anchor-cameraPosition);
    transformed*=1.-smoothstep(.51*shellLimit,shellLimit,dist);`)
-  s.fragmentShader='varying vec3 grainPoint;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-   vec3 grit=texture2D(map,grainPoint.xz*6.2+grainPoint.y*vec2(2.43,1.37)).rgb;
-   float value=clamp(.44+3.65*dot(grit,vec3(.33,.49,.18)),.43,1.37);
-   diffuseColor.rgb*=value*vec3(1.,.975,.913);`)
-   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  stoneGrain(s)
+  s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
     roughnessFactor=mix(.31+.13*value,roughnessFactor,smoothstep(.11,.44,grainPoint.y));`)
  }
  const shell=mat.clone()
@@ -192,7 +219,7 @@ export function shellBank(height:Terrain,rock:T.Texture,contact:T.DataTexture,co
    }
   }
   if(!rows.length)continue
-  const bed=new T.InstancedMesh(geom,mat,rows.length/16)
+  const bed=new T.InstancedMesh(start>=-64&&start<=-52?worn:geom,mat,rows.length/16)
   bed.name='Mixed shell crown'
   bed.instanceMatrix.array.set(rows)
   bed.instanceColor=new T.InstancedBufferAttribute(new Float32Array(tints),3)

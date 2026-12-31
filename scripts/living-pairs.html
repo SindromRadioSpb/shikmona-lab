@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Как изменился берег · Шикмона</title>
+<style>
+*{box-sizing:border-box}
+:root{font:16px/1.5 "Segoe UI",Arial,sans-serif;color:#f0f4f3;background:#101d22;color-scheme:dark;--mint:#a1e6d1}
+body{margin:0}
+main{width:min(1460px,96vw);margin:0 auto;padding:clamp(12px,2.4vh,36px) 0 18px}
+header,.bar,.foot,.row,.modes{display:flex;align-items:center;gap:14px}
+header,.bar,.foot{justify-content:space-between}
+h1,h2,p{margin:0}
+h1{font-size:clamp(21px,2.4vw,34px);letter-spacing:-.031em;font-weight:610;line-height:1.24}
+h2{font-size:clamp(18px,2.1vw,25px);font-weight:600;line-height:1.2}
+.sub{font-size:11px;font-weight:650;letter-spacing:.21em;color:var(--mint);text-transform:uppercase;margin-bottom:5px}
+button,a{cursor:pointer;font:inherit;white-space:nowrap}
+button,a:visited,a{color:inherit}
+button{min-height:42px;background:#1b3037;border:1px solid #375058;border-radius:6px;padding:.45rem .9rem}
+a{display:flex;align-items:center;gap:7px;text-decoration:none;color:var(--mint);font-size:15px}
+a:hover{text-decoration:underline}
+svg{display:block}
+button:hover{background:#28464d}
+:focus-visible{outline:3px solid #ffcf79;outline-offset:2px}
+.modes{gap:0}
+.modes button{font-size:14px;border-radius:0;margin-left:-1px}
+.modes button:first-child{border-radius:7px 0 0 7px}
+.modes button:last-child{border-radius:0 7px 7px 0}
+.modes [aria-pressed=true]{background:var(--mint);color:#082e2d;font-weight:600}
+.viewport{margin:18px 0 14px;overflow:hidden;position:relative;width:100%;aspect-ratio:2;border-radius:9px;background:#27363a;isolation:isolate;--frac:30%}
+.viewport img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;user-select:none;pointer-events:none}
+#past{clip-path:inset(0 calc(100% - var(--frac)) 0 0)}
+.mark{position:absolute;top:13px;border-radius:5px;background:#0b1b22ce;font-size:13px;line-height:1;padding:9px 12px;backdrop-filter:blur(6px)}
+#start{left:13px}#end{right:13px}
+.handle{position:absolute;inset-block:0;left:var(--frac);width:2px;transform:translateX(-50%);background:white;box-shadow:0 0 14px #08171b88;pointer-events:none}
+.handle svg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fbfff9;border-radius:50%;padding:9px;box-shadow:0 3px 18px #08171b55;color:#14373a}
+#reveal{appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+#reveal::-webkit-slider-thumb{appearance:none;width:1px;height:100%}
+#reveal::-moz-range-thumb{width:1px;height:100%;border:0}
+.viewport:focus-within{outline:3px solid #ffcf79;outline-offset:3px}
+#where{font:14px ui-monospace,monospace;color:var(--mint)}
+#back,#forward{padding:10px}
+#note{color:#c3d3d5;line-height:1.48;font-size:15px;max-width:94ch;margin-top:5px;min-height:3em}
+#film{display:flex;gap:10px;overflow:auto;padding:6px 3px 12px;margin-top:10px;scrollbar-color:#47626b transparent}
+#film button{display:flex;align-items:flex-start;flex-direction:column;gap:5px;width:156px;flex-shrink:0;font-size:13px;text-align:left;padding:4px 4px 5px;color:#d4dfde;background:none;border:2px solid transparent}
+#film button:hover{background:#28464d}
+#film button[aria-pressed=true]{border-color:var(--mint);color:var(--mint);background:#1b363a}
+#film button img{display:block;width:100%;aspect-ratio:2;object-fit:cover;border-radius:3px}
+#film button span{max-width:100%;white-space:normal;line-height:1.22;min-height:2.46em;text-wrap:balance;padding:1px 3px}
+.foot{color:#90a8ad;font-size:13px;margin-top:10px}
+@media(min-width:800px) and (min-aspect-ratio:3/2){main{width:min(1460px,96vw,max(780px,calc(200svh - 560px)))}#film{margin-top:0}#film button{width:136px}.viewport{margin:13px 0}#note{font-size:14px}}
+@media(max-width:799px){main{width:94vw}header,.bar,.foot{flex-wrap:wrap;gap:12px}.sub{font-size:10px}.row{gap:9px}.bar .row:last-child{width:100%;justify-content:space-between}.modes{flex:1}.modes button{flex:1}#film button{width:125px}#note{margin-top:12px}.mark{font-size:11px;padding:7px;top:8px}#start{left:8px}#end{right:8px}.handle svg{width:37px;height:37px}.viewport{margin-top:13px}.foot{font-size:12px}.foot span:last-child{display:none}}
+</style>
+<main>
+<header>
+<div><div class="sub">Хайфа　/　Мир Шикмона</div><h1>Как изменился берег</h1></div>
+<a href="Shikmona.mp4"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="10"/><path d="M10 8l6 4-6 4z" fill="currentColor" stroke="none"/></svg>Смотреть прогулку · 1 мин</a>
+</header>
+<section class="viewport" aria-label="Сравнение снимков трёхмерной сцены">
+<img id="now" alt="Новая сборка"><img id="past" alt="Версия 0.11.0">
+<span class="mark" id="start">Было · 0.11.0</span><span class="mark" id="end">Стало</span>
+<div class="handle"><svg width="46" height="46" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 8l-6 6 6 6M19 8l6 6-6 6"/></svg></div>
+<input id="reveal" type="range" aria-label="Сколько исходного кадра показать" min="0" max="100" value="30">
+</section>
+<section aria-live="polite">
+<div class="bar">
+<div class="row"><span id="where"></span><h2 id="place"></h2></div>
+<div class="row">
+<div class="modes" role="group" aria-label="Свет в новой сборке"><button id="day" aria-pressed="true">День</button><button id="sun" aria-pressed="false">Закат</button></div>
+<button id="back" aria-label="Предыдущий вид"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M13 3l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<button id="forward" aria-label="Следующий вид"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M7 3l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+</div></div>
+<p id="note"></p>
+</section>
+<nav id="film" aria-label="Все ракурсы"></nav>
+<p class="foot"><span>Обе камеры стоят в одной точке. Передвигайте разделитель, чтобы сравнить детали.</span><span>Клавиши ← и → меняют ракурс</span></p>
+</main>
+<script>
+const views=/*FRAMES*/[]
+let chosen=0,golden=false
+const el=id=>document.getElementById(id)
+const thumbs=views.map((view,i)=>{
+ const button=document.createElement('button'),img=new Image(),text=document.createElement('span')
+ img.src=view.after;img.alt='';text.textContent=view.title;button.title=view.title
+ button.append(img,text);el('film').append(button);button.onclick=()=>select(i);return button
+})
+function reveal(){
+ const part=Number(el('reveal').value)
+ document.querySelector('.viewport').style.setProperty('--frac',part+'%')
+ el('start').hidden=part<19;el('end').hidden=part>81
+ el('reveal').setAttribute('aria-valuetext',part+'% исходного кадра')
+}
+function compare(){
+ const view=views[chosen]
+ el('now').src=golden?view.sunset:view.after
+ el('day').setAttribute('aria-pressed',String(!golden));el('sun').setAttribute('aria-pressed',String(golden))
+ el('end').textContent=golden?'Стало · закат':'Стало · день'
+ if(Number(el('reveal').value)>94)el('reveal').value=30
+ reveal()
+}
+function select(i,scroll=true){
+ chosen=(i+views.length)%views.length
+ const view=views[chosen]
+ el('past').src=view.before;el('place').textContent=view.title;el('note').textContent=view.note
+ el('where').textContent=String(chosen+1).padStart(2,'0')+' / '+views.length
+ thumbs.forEach((thumb,k)=>thumb.setAttribute('aria-pressed',String(k===chosen)))
+ if(scroll){
+  const active=thumbs[chosen],strip=el('film')
+  strip.scrollLeft=active.offsetLeft-strip.offsetLeft-(strip.clientWidth-active.clientWidth)/2
+ }
+ compare()
+}
+el('day').onclick=()=>{golden=false;compare()}
+el('sun').onclick=()=>{golden=true;compare()}
+el('forward').onclick=()=>select(chosen+1)
+el('back').onclick=()=>select(chosen-1)
+el('reveal').oninput=reveal
+document.addEventListener('keydown',event=>{
+ if(event.target===el('reveal')||event.metaKey||event.altKey||event.ctrlKey)return
+ if(event.key==='ArrowRight'||event.key==='ArrowLeft'){
+  event.preventDefault();select(chosen+(event.key==='ArrowRight'?1:-1))
+ }
+})
+select(0,false)
+</script>
+</html>

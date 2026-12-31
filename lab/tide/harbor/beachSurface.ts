@@ -46,10 +46,11 @@ const surface=`
  float easting=beachEdge.x;
  float shoreZ=surveyedStrand.y;
  float cameraRange=length(cameraPosition-surveyedStrand);
- float southern=smoothstep(16.,32.,-ss.y)*(1.-smoothstep(142.,177.,-ss.y))*smoothstep(-139.,-92.,ss.x);
+ float campSwash=southernWash(ss);
+ float southern=max(campSwash,smoothstep(16.,32.,-ss.y)*(1.-smoothstep(142.,177.,-ss.y))*smoothstep(-139.,-92.,ss.x));
  float northApron=(1.-smoothstep(26.,31.,ss.y))*smoothstep(12.,17.,ss.y)
    *smoothstep(-67.,-57.,ss.x)*(1.-smoothstep(-3.,2.,ss.x));
- float strandWidth=beachEdge.y*(1.-smoothstep(9.,20.,easting))*smoothstep(-3.,-.18,easting);
+ float strandWidth=max(beachEdge.y,campSwash)*(1.-smoothstep(9.,20.,easting))*smoothstep(-3.,-.18,easting);
  float leeBeach=smoothstep(10.,13.,-ss.y)*(1.-smoothstep(22.,30.,-ss.y))*smoothstep(-10.,-4.,ss.x);
  float shoreZone=max(max(southern,northApron),max(leeBeach,strandWidth));
  float detailAlpha=shoreZone*(1.-smoothstep(41.,123.,cameraRange));
@@ -65,6 +66,10 @@ const surface=`
   float swash=swashPhase(ss,strandTime,-easting);
   float washMemory=swashPack(ss,strandTime)*shorePulse(swash-1.12);
   float moistureCut=.217+.091*vein+.065*washMemory;
+  // The southern strand is lower and wider. Let the preceding swash
+  // leave wet scallops below the wrack line, then drain into the gravel.
+  float receding=campSwash*shorePulse(swash-.86)*swashPack(ss,strandTime);
+  moistureCut+=campSwash*(.056+.067*(mineral-.41))+.062*receding;
   float damp=1.-smoothstep(moistureCut-.069,moistureCut+.20,shoreZ+.23*(leaves.g-.14));
   float wetSand=(1.-smoothstep(.22,.78,shoreZ+.23*vein))*max(strandWidth,northApron);
   float coarseMask=smoothstep(.13,.74,shellRidge+.67*(vein-.45)+.51*(pebbles.r-.12));
@@ -79,6 +84,7 @@ const surface=`
   float ragged=.35*(vein-.49)+.84*(pebbles.r-.11)+.65*(shingle.g-.11);
   float reach=smoothstep(26.,45.,-ss.y)*(1.-smoothstep(97.,128.,-ss.y));
   float bank162=reach*(1.-smoothstep(.61,1.17,abs(transverse)+ragged));
+  reach=max(reach,campSwash);
   float track=belt.y*belt.w;
   float crust=smoothstep(.07,.88,shellBed+.37*vein-.52*track+.08);
   // Independent scans for limestone dust, mixed shell, coarse storm deposits
@@ -100,6 +106,9 @@ const surface=`
   float lower=reach*smoothstep(-.6,.30,drift)*(1.-smoothstep(1.85,3.67,drift));
   float scatter=smoothstep(.05,.78,.38*mineral+.54*vein+.73*ragged+.11*sin(drift*6.4));
   float shingle143=lower*(.29+.66*scatter);
+  float southernPockets=campSwash*smoothstep(.29,.69,scatter+.25*ragged)*
+   smoothstep(.13,.36,shoreZ)*(1.-smoothstep(.58,.94,shoreZ));
+  shingle143=max(shingle143,.76*southernPockets);
   float cover=max(bank162,shingle143);
   if(cover>.002){
    // Crossing two non-aligned scales of the same measured clasts avoids
@@ -131,6 +140,8 @@ const surface=`
   gravelTint*=mix(vec3(1.),vec3(.32,.36,.36),damp);
   gravelTint*=mix(vec3(1.),vec3(1.27,1.29,1.34)*(.97-.48*recess),shingle143);
   gravelTint*=1.-.37*film*recess;
+  float draining=receding*(1.-smoothstep(.14,.34,shoreZ+.056*ragged));
+  gravelTint*=1.-draining*(.24+.30*recess);
   if(cameraRange<shadeLimit&&easting<11.){
    vec2 grainUV=(ss-vec2(16.,-112.))/vec2(32.,80.);
    vec2 inside=min(grainUV,1.-grainUV);
@@ -173,11 +184,29 @@ const surface=`
   float pockets=smoothstep(.62,.92,seedDust+.18*groundLayer.height);
   gravelTint=mix(gravelTint,grit.tint*vec3(.73,.63,.49),sheltered*cobbleEdge*pockets*.44);
   gravelTint*=mix(1.,clamp(.63+1.71*pebbles.g+.66*grit.height,.53,1.49),sheltered*.81);
+  // At a bird's eye height a single texel of the 3.7 m swash scan
+  // covers several millimetres. Resolve individual grains with two
+  // finer cuts from the same atlas. Both have zero-mean modulation so
+  // the existing wet/dry colour and slope transition remain continuous.
+  float closeSand=reach*(1.-smoothstep(2.2,4.7,easting))*(1.-smoothstep(2.,5.4,cameraRange));
+  float pixelArea=abs(gradX.x*gradY.y-gradX.y*gradY.x);
+  closeSand*=1.-smoothstep(.000004,.000080,pixelArea);
+  if(closeSand>.002){
+   vec2 cut=ss+.014*vec2(mineral-.5,vein-.5);
+   Aggregate sand=sediment(cut,vec2(0.,1.),mat2(.6,.8,-.8,.6),.81,gradX,gradY);
+   Aggregate fines=sediment(ss,vec2(1.,0.),mat2(.96,-.28,.28,.96),.292,gradX,gradY);
+   float pits=.7*(sand.height-.495)+.3*(fines.height-.5);
+   vec3 flecks=2.05*(sand.tint-vec3(.385,.315,.241))+1.68*(fines.tint-vec3(.396,.315,.223));
+   gravelTint*=1.+closeSand*clamp(flecks+1.18*pits,vec3(-.58),vec3(1.16));
+   groundLayer.slope=mix(groundLayer.slope,.68*groundLayer.slope+.87*sand.slope+.56*fines.slope,closeSand);
+   groundLayer.height=clamp(groundLayer.height+.24*closeSand*pits,0.,1.);
+  }
   diffuseColor.rgb=mix(diffuseColor.rgb,gravelTint,detailAlpha*.97);
   float puddle=smoothstep(.3,.73,damp)*(.70+.30*(1.-groundLayer.height));
   float sheen=(1.-smoothstep(.17,.42,shoreZ))*(.32+.68*washMemory);
   float gloss=mix(.94,.44,puddle)-.14*pressure+.06*(groundLayer.height-.5)-.115*sheen;
   gloss=mix(gloss,.23+.17*(1.-recess),film);
+  gloss=mix(gloss,.22+.12*(1.-recess),draining);
   roughnessFactor=mix(roughnessFactor,min(roughnessFactor,gloss),detailAlpha);
   wetSlope=groundLayer.slope*detailAlpha*mix(1.37+.28*bank162,.68+.43*shingle143,damp)*(1.-.25*mulch-.31*pressure);
  }

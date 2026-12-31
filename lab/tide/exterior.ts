@@ -14,13 +14,28 @@ import shoreUrl from './harbor/shore.glb?url'
 import benchUrl from '../bench/bench.glb?url'
 import {coastalAir} from './harbor/air'
 import skyCompact from './harbor/harbor-cloud-small.hdr?url'
+import eveningUrl from './harbor/harbor-evening.hdr?url'
 import dayCompact from './harbor/harbor-day-small.hdr?url'
 import {shot,type Landmark} from './harbor/viewpoints'
 import {WalkSurface,EYE_HEIGHT,lookDirection,orientation,turn,validSavedPose,visitorFov,lookScale,type Pose} from './harbor/navigation'
 import {Body,EyeRig} from './harbor/locomotion'
 import {coastField,fieldAssets,installFieldGround} from './harbor/coastField'
 import {withinRails} from './harbor/railProfile'
+import {loadFieldObserver,fieldObserver} from './harbor/fieldObserver'
+import {seaDaffodils} from './harbor/seaDaffodil'
+import {loadShade,fieldShade} from './harbor/fieldShade'
+import {walkerShadows} from './harbor/walkerShadows'
+import {loadVisitors,visitors} from './harbor/promenadePeople'
+import {southLedge} from './harbor/southLedge'
+import {excavation} from './harbor/telStone'
+import {insideFence} from './harbor/telCut'
+import {excavationFence} from './harbor/telFence'
+import {walkMaterials,concreteWalk} from './harbor/telWalk'
+import {lookout} from './harbor/telLookout'
+import {shorebirds} from './harbor/shorebirds'
+import {transportSound} from './harbor/transportSound'
 import {coastalRail} from './harbor/coastalRail'
+import {loadPassengers,waitingPassengers} from './harbor/roadPassengers'
 import {coastalTraffic} from './harbor/avenueTraffic'
 import {coastalLaunch} from './harbor/coastalLaunch'
 import {coastalFlight} from './harbor/coastalFlight'
@@ -53,7 +68,7 @@ type Point=[number,number,number]
 const V=(...p:Point)=>new T.Vector3(...p)
 const up=V(0,1,0)
 
-export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:boolean,onProgress:(t:string,step:number)=>void,initial:()=>{mode:SiteView,spot:Landmark,day:boolean,resume?:boolean,observe?:boolean}){
+export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:boolean,onProgress:(t:string,step:number)=>void,initial:()=>{mode:SiteView,spot:Landmark,day:boolean,sunset?:boolean,resume?:boolean,observe?:boolean}){
  const canvas=document.createElement('canvas')
  const context=canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance',alpha:false})
  if(!context)throw new Error('WebGL 2 unavailable')
@@ -73,10 +88,16 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  root.replaceChildren(view)
  const control=new OrbitControls(cam,view);control.enablePan=false;control.enableDamping=false
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
- const cabin=new T.Group()
+ // A desk lamp must not generate extra light and shadow variants for
+ // every rock, window and tree. Render the room over the live window
+ // with its own lights while keeping both cameras in world metres.
+ const studio=new T.Scene(),cabin=new T.Group()
+ const indoorSun=new T.DirectionalLight(),indoorSky=new T.HemisphereLight()
+ studio.add(indoorSun,indoorSun.target,indoorSky)
+ let taskShadow=true
  cabin.rotation.y=.32
  cabin.position.copy(V(30,1.32,111)).add(V(-.06,1.1175,1.09).applyAxisAngle(up,.32))
- scene.add(cabin);cabin.updateMatrixWorld()
+ studio.add(cabin);cabin.updateMatrixWorld()
  const inside=(p:Point)=>cabin.localToWorld(V(...p))
  const sun=new T.DirectionalLight(0xffefd9,1.78)
  sun.position.set(-50,75,48);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
@@ -92,9 +113,19 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  const reflection=new T.PMREMGenerator(gl)
  const gust={value:0}
  let air:Awaited<ReturnType<typeof coastalAir>>|undefined
+ let dynamicShade:ReturnType<typeof walkerShadows>|undefined
+ let southern:ReturnType<typeof southLedge>|undefined
+ let dig:ReturnType<typeof excavation>|undefined
+ let lilies:ReturnType<typeof seaDaffodils>|undefined
+ let surveyor:ReturnType<typeof fieldObserver>|undefined
+ let fieldCamp:ReturnType<typeof fieldShade>|undefined
+ let people:ReturnType<typeof visitors>|undefined
+ let waders:ReturnType<typeof shorebirds>|undefined
+ let trafficAudio:ReturnType<typeof transportSound>|undefined
  let moveTrain:ReturnType<typeof coastalRail>|undefined
+ let waiting:ReturnType<typeof waitingPassengers>|undefined
  let moveTraffic:ReturnType<typeof coastalTraffic>|undefined
- let railStart=0,tracking=false
+ let railStart=0,roadStart=0,parkStart=0,tracking=false
  let launch:ReturnType<typeof coastalLaunch>|undefined
  let flight:Awaited<ReturnType<typeof coastalFlight>>|undefined
  let disposed=false,raf=0,observer:ResizeObserver|undefined,visibility:IntersectionObserver|undefined,visible=true,mode:SiteView='room',weather=!reduced
@@ -103,6 +134,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  const diffusers=new Set<T.MeshStandardMaterial>()
  let bench:T.Object3D|undefined,institute:T.Object3D|undefined
  let lampEnv:T.Texture|undefined,skyEnv:T.WebGLRenderTarget|undefined,skyMap:T.Texture|undefined
+ let sunset=false,eveningMap:T.DataTexture|undefined,eveningEnv:T.WebGLRenderTarget|undefined
  let dayMap:T.DataTexture|undefined,dayEnv:T.WebGLRenderTarget|undefined,day=false
  let visitorMode:'walk'|'observe'='observe',nav:WalkSurface|undefined,yaw=0,pitch=0,walkPose:Pose|undefined,walkSpot:Landmark='passage',lastSave=0
  const walking=()=>mode==='orbit'&&visitorMode==='walk'
@@ -119,7 +151,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   return groundCover(map.x+9,map.z+6)
  }
  const keyPose='shikmona.visitor.pose.v1'
- try{const saved=JSON.parse(localStorage.getItem(keyPose)||'null');if(validSavedPose(saved?.pose)&&['passage','yard','gallery','facade','lane','strand'].includes(saved?.spot)){walkPose=saved.pose;walkSpot=saved.spot}}catch{}
+ try{const saved=JSON.parse(localStorage.getItem(keyPose)||'null');if(validSavedPose(saved?.pose)&&['passage','yard','gallery','facade','lane','strand','promenade','survey'].includes(saved?.spot)){walkPose=saved.pose;walkSpot=saved.spot}}catch{}
  function savePose(force=false){
   if(!walking())return
   if(!walker||walker.mode!=='ground')return
@@ -136,7 +168,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  function visitorState(){view.setAttribute('aria-label',walking()?'Прогулка: WASD, стрелки и перетаскивание':'Наблюдение: поворачивайте взгляд перетаскиванием или стрелками');root.dataset.visitorMode=visitorMode;root.dataset.currentSpot=spot;root.dispatchEvent(new CustomEvent('visitor-mode',{detail:{mode:visitorMode,spot}}))}
  function arrive(which:Landmark,resume=false){
   if(!nav)return false
-  const key=which==='strand'||which==='lane'||which==='facade'||which==='gallery'||which==='yard'?which:'passage'
+  const key=which==='survey'||which==='promenade'||which==='strand'||which==='lane'||which==='facade'||which==='gallery'||which==='yard'?which:'passage'
   let eye:T.Vector3|undefined,dir:{yaw:number,pitch:number}|undefined
   if(resume&&walkPose){
    const map=V(walkPose.x,0,walkPose.z).applyAxisAngle(up,T.MathUtils.degToRad(-38))
@@ -144,11 +176,12 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    if(eye)dir={yaw:walkPose.yaw,pitch:walkPose.pitch}
   }
   if(!eye){
-   const p=key==='strand'||key==='lane'?V(...shot(key).eye):key==='passage'?passageEye(passageEntry):key==='yard'?V(9,0,-44):key==='facade'?V(-52,0,-8.46):V(-40,0,-13)
+   const p=key==='survey'||key==='promenade'||key==='strand'||key==='lane'?V(...shot(key).eye):key==='passage'?passageEye(passageEntry):key==='yard'?V(9,0,-44):key==='facade'?V(-52,0,-8.46):V(-40,0,-13)
    eye=nav.spawn(p.x,p.z,key==='lane'?p.y-EYE_HEIGHT:key==='passage'?.32:walkGround(p.x,p.z),key==='lane'?.5:key==='passage'?2:6)
-   if(eye)dir=orientation(eye,key==='strand'?V(...shot('strand').target):key==='lane'?V(-22,8.3,10.8):key==='passage'?passageAim:key==='yard'?V(-20,3.5,-22):key==='facade'?V(-24,6,-8.46):V(-8,5,0))
+   if(eye)dir=orientation(eye,key==='survey'||key==='strand'||key==='promenade'?V(...shot(key).target):key==='lane'?V(-22,8.3,10.8):key==='passage'?passageAim:key==='yard'?V(-20,3.5,-22):key==='facade'?V(-24,6,-8.46):V(-8,5,0))
   }
   if(!eye||!dir)return false
+  if(!resume&&key==='promenade')parkStart=clock
   if(walking()&&!resume)savePose(true)
   stopMotion();visit=undefined;visitorMode='walk';spot=walkSpot=resume&&walkPose?walkSpot:key;control.enabled=false
   walker!.place(eye);rig.reset();cam.position.copy(eye);yaw=Math.atan2(Math.sin(dir.yaw),Math.cos(dir.yaw));pitch=T.MathUtils.clamp(dir.pitch,-1.48,1.48);cam.fov=visitorFov(cam.aspect);cam.near=.045;lensShift=undefined;frame();lighting();visitorLook();savePose(true);visitorState();workshopSound(shoreSound());return true
@@ -163,12 +196,14 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  }
  // Raise depth precision at remote lookouts.
  // Shore and walk cameras must keep nearby stones and faces in view.
- const nearClip=(key:Landmark)=>key==='hillside'?12:key==='aerial'?8:key==='headland'||key==='vessel'?4:key==='railway'?1:.14
+ const nearClip=(key:Landmark)=>key==='lily'?.012:key==='anchorage'?40:key==='hillside'?12:key==='aerial'?8:key==='headland'||key==='vessel'?4:key==='railway'||key==='district'?1:key==='avenue'?.31:.14
  function observeAt(which:Landmark,animated=true){
   if(walking())savePose(true);stopMotion();releaseLook();visit=undefined
   if(animated&&!reduced)dissolve();visitorMode='observe';spot=which;control.enabled=false
   const p=shot(which);cam.position.copy(V(...p.eye));({yaw,pitch}=orientation(cam.position,V(...p.target)))
   if(which==='railway'){railStart=clock;moveTrain?.(0)}
+  if(which==='avenue')roadStart=clock
+  if(which==='promenade')parkStart=clock
   tracking=which==='vessel'
   if(tracking)followVessel()
   cam.fov=visitorFov(cam.aspect,p.fov);cam.near=nearClip(which);lensShift=p.shift;frame();lighting();visitorLook();visitorState();workshopSound(shoreSound())
@@ -229,7 +264,9 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  function aimSun(force=false){
   const away=walking()&&walker&&Math.hypot(walker.position.x+8,walker.position.z)>40
   const trackside=mode==='orbit'&&spot==='railway'
-  const x=trackside?-164:away?walker!.position.x:0,z=trackside?24:away?walker!.position.z:0
+  const park=mode==='orbit'&&!walking()&&(spot==='promenade'||spot==='tell')
+  const camp=mode==='orbit'&&!walking()&&(spot==='survey'||spot==='lily')
+  const x=trackside?-164:park?16:camp?cam.position.x:away?walker!.position.x:0,z=trackside?24:park?-128:camp?cam.position.z:away?walker!.position.z:0
   if(!force&&Math.hypot(x-sunSpot.x,z-sunSpot.z)<(away?17:.01))return
   sunSpot.set(Math.round(x/4)*4,0,Math.round(z/4)*4)
   sun.target.position.copy(sunSpot);sun.position.copy(sunRay).add(sunSpot);sun.target.updateMatrixWorld();sun.updateMatrixWorld();gl.shadowMap.needsUpdate=true
@@ -237,13 +274,22 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  let rainFilm:{value:number}|undefined
  function lighting(){
   if(!skyMap||!dayMap)return
-  const clear=day&&mode==='orbit',far=mode==='orbit'&&(spot==='aerial'||spot==='hillside')
-  scene.background=clear?dayMap:skyMap
+  const clear=day&&mode==='orbit',far=mode==='orbit'&&(spot==='aerial'||spot==='hillside'||spot==='anchorage')
+  const warm=clear&&sunset&&!!eveningMap
+  scene.background=warm?eveningMap!:clear?dayMap:skyMap
   // Build the specular environment for the active sky only. Cache it on first use.
-  scene.environment=clear?(dayEnv??=reflection.fromEquirectangular(dayMap)).texture
+  scene.environment=warm?(eveningEnv??=reflection.fromEquirectangular(eveningMap!)).texture:clear?(dayEnv??=reflection.fromEquirectangular(dayMap)).texture
     :(skyEnv??=reflection.fromEquirectangular(skyMap)).texture
-  marineLight(scene,sun,hemisphere,gl,mode==='orbit',clear,far,compact)
-  air?.select(scene,mode==='orbit',clear,sun.position)
+  marineLight(scene,sun,hemisphere,gl,mode==='orbit',clear,far,compact,warm)
+  if(mode!=='orbit'||!studio.environment){
+   studio.environment=scene.environment
+   studio.environmentRotation.y=1.74;studio.environmentIntensity=.75
+   indoorSun.position.set(-18,70,-78)
+   indoorSun.color.set(0xffefd9);indoorSun.intensity=1.78
+   indoorSky.color.set(0xf8fcff);indoorSky.groundColor.set(0x8f806d);indoorSky.intensity=.78
+  }
+  air?.select(scene,mode==='orbit',clear,sun.position,warm)
+  if(sea)sea.water.material.uniforms.warmLight.value=+warm
   if(sea)sea.water.material.uniforms.sunDirection.value.copy(sun.position).normalize()
   rain.lines.visible=mode==='orbit'&&!clear
   if(rainFilm)rainFilm.value=clear?0:1
@@ -251,7 +297,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   sunRay.copy(sun.position);aimSun(true)
   sea?.day(clear)
   launch?.update(clock,clear)
-  const key=(mode==='orbit'?'outside':'inside')+(clear?'sun':'cloud')
+  const key=(mode==='orbit'?'outside':'inside')+(warm?'sunset':clear?'sun':'cloud')
   if(key!==shadowState){shadowState=key;gl.shadowMap.needsUpdate=true}
  }
  let visit:ReturnType<typeof travel>|undefined
@@ -259,16 +305,45 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
 
  let dirty=true
  function draw(){dirty=true}
+ // A single update path is shared by normal rendering and reference
+ // captures. Actors never run on a separate wall clock.
+ function outdoorPass(camera:T.PerspectiveCamera,which:Landmark,visitor:boolean){
+  plains?.update(camera)
+  dig?.update(camera)
+  southern?.update(camera)
+  lilies?.update(camera)
+  fieldCamp?.update(clock,camera)
+  surveyor?.update(clock+5.5,day)
+  moveTraffic?.(clock-roadStart,camera)
+  waiting?.update(clock-roadStart,day,camera)
+  waders?.update(clock,day,camera,visitor)
+  people?.update(clock-parkStart,day,camera,visitor)
+  dynamicShade?.update(camera,clock,day,sunRay)
+  wetSurface?.update(gl,camera,!day)
+  if(which==='lily'){
+   const lens=shot('lily')
+   const centre=V(...lens.target).project(camera)
+   const offAxis=Math.max(Math.abs(centre.x),Math.abs(centre.y))
+   const iris=(1-T.MathUtils.smoothstep(offAxis,.53,1.13))*T.MathUtils.clamp(33/camera.fov,.56,1.25)
+   if(iris>.01){optics.render(scene,camera,.212,iris);return}
+  }
+  if(cameraFinish)cameraFinish.paint(scene,camera,day,sunset)
+  else gl.render(scene,camera)
+ }
  function paint(){
   if(disposed||!root.clientWidth)return
   dirty=false
   detailLevel?.update(cam,view.height)
-  if(mode==='orbit'){if(walking())aimSun();plains?.update(cam)}
-  if(mode==='orbit')wetSurface?.update(gl,cam,!day)
+  if(mode==='orbit'){
+   if(walking())aimSun()
+   outdoorPass(cam,spot,walking())
+   trafficAudio?.update(clock,cam,weather,!day)
+   return
+  }
+  trafficAudio?.stop()
   const focus=cam.position.distanceTo(control.target)
-  if(mode==='bench'&&focus<.5)optics.render(scene,cam,focus)
-  else if(mode==='orbit'&&cameraFinish)cameraFinish.paint(scene,cam,day)
-  else gl.render(scene,cam)
+  optics.room(scene,studio,cam,mode==='bench'&&focus<.5?focus:0,taskShadow)
+  taskShadow=false
  }
  function captureView(key:Landmark){
   // Pause ongoing movement before capturing; the photo never repositions the visitor.
@@ -279,7 +354,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   if(point.shift)photo.setViewOffset(width,height,point.shift[0]*width,point.shift[1]*height,width,height)
   const size=gl.getSize(new T.Vector2()),ratio=gl.getPixelRatio()
   try{
-   gl.setPixelRatio(1);gl.setSize(width,height,false);rain.update(clock,photo.position);photo.updateMatrixWorld();detailLevel?.update(photo,height);plains?.update(photo);wetSurface?.update(gl,photo,!day);if(cameraFinish)cameraFinish.paint(scene,photo,day);else gl.render(scene,photo)
+   gl.setPixelRatio(1);gl.setSize(width,height,false);rain.update(clock,photo.position);photo.updateMatrixWorld();detailLevel?.update(photo,height);outdoorPass(photo,key,false)
    return view.toDataURL('image/jpeg',.94)
   }finally{
    gl.setPixelRatio(ratio);gl.setSize(size.x,size.y);rain.update(clock,cam.position);paint()
@@ -310,7 +385,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   else{visit=undefined;cam.position.copy(eye);control.target.copy(target);cam.fov=lens;cam.updateProjectionMatrix();control.update();draw()}
  }
  function focusAt(which:Landmark,animated=true){
-  if(['passage','yard','gallery','facade','lane','strand'].includes(which))walkTo(which,animated);else observeAt(which,animated)
+  if(['passage','yard','gallery','facade','lane','strand','promenade','survey'].includes(which))walkTo(which,animated);else observeAt(which,animated)
  }
  function walkPassage(percent:number){
   if(!walking()||walkSpot!=='passage'||!nav)return
@@ -340,14 +415,13 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  function lightBench(on:boolean){
   taskLamp.intensity=on?10:0;key.intensity=on?15:0
   diffusers.forEach(m=>{m.emissiveIntensity=on?2.8:.02})
-  gl.shadowMap.needsUpdate=true;draw()
+  taskShadow=true;draw()
  }
  function switchTo(next:SiteView,animated=true,initialSpot:Landmark='passage',initialResume=false,initialObserve=false){
   const previousMode=mode
   if(previousMode!==next&&animated&&!reduced&&(previousMode==='orbit'||next==='orbit'))dissolve()
   if(walking())savePose(true);stopMotion();releaseLook();if(next!=='orbit')view.setAttribute('aria-label','Объёмная станция. Поворот мышью или стрелками, масштаб колесом, жестом или клавишами плюс и минус.');mode=next;control.enabled=next!=='orbit';lensShift=undefined;frame()
-  if(next==='orbit')cabin.removeFromParent()
-  else if(!cabin.parent)scene.add(cabin)
+  if(next!=='orbit')taskShadow=true
   const outside=next==='orbit'
   rain.lines.visible=outside
   cam.near=outside?.14:.013;cam.updateProjectionMatrix()
@@ -369,9 +443,10 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   else pose(inside([.14,.40,1.50]),inside([-.10,.28,-.24]),36,animated&&previousMode!=='orbit')
   root.dataset.mode=next;sound();draw()
  }
+ const minimumFov=()=>spot==='anchorage'?.84:6
  function zoom(factor:number){
   visit=undefined
-  if(mode==='orbit'){cam.fov=T.MathUtils.clamp(cam.fov*factor,6,100);cam.updateProjectionMatrix();draw();return}
+  if(mode==='orbit'){cam.fov=T.MathUtils.clamp(cam.fov*factor,minimumFov(),100);cam.updateProjectionMatrix();draw();return}
   else if(mode==='detail')cam.fov=T.MathUtils.clamp(cam.fov*factor,12,46)
   else{
    const delta=cam.position.clone().sub(control.target)
@@ -438,7 +513,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   if(mode==='orbit'&&cam.aspect!==w/h){
    const source=walking()?undefined:shot(spot).fov
    const magnification=cam.fov/visitorFov(cam.aspect,source)
-   cam.fov=T.MathUtils.clamp(visitorFov(w/h,source)*magnification,6,100)
+   cam.fov=T.MathUtils.clamp(visitorFov(w/h,source)*magnification,minimumFov(),100)
   }
   frame();gl.setPixelRatio(sceneRatio(w,h,pacer.quality,compact));gl.setSize(w,h);draw()
  }
@@ -505,7 +580,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    if(weather){
     clock+=dt;flight?.update(clock);launch?.update(clock,mode==='orbit'&&day)
     if(mode==='orbit'){
-     moveTraffic?.(clock);moveTrain?.(clock-railStart)
+     moveTrain?.(clock-railStart)
      if(tracking&&spot==='vessel'&&!walking()){followVessel();visitorLook()}
     }
     rain.update(clock,cam.position);gust.value=clock;sea!.water.material.uniforms.time.value=clock;pane.material.uniforms.t.value=clock
@@ -518,7 +593,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    if(visit){if(!visit(now))visit=undefined;draw()}
    if(dirty||weather||spin)paint()
   }
-  else if(!visible||document.hidden){previous=now;pacer.reset()}
+  else if(!visible||document.hidden){previous=now;pacer.reset();trafficAudio?.stop()}
   raf=requestAnimationFrame(animate)
  }
  function dispose(){
@@ -527,11 +602,10 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   disposed=true;cancelAnimationFrame(raf);observer?.disconnect();visibility?.disconnect()
   view.removeEventListener('wheel',onWheel);view.removeEventListener('dblclick',picks);control.dispose()
   const geo=new Set<T.BufferGeometry>(),mats=new Set<T.Material>(),textures=new Set<T.Texture>()
-  if(!cabin.parent)scene.add(cabin)
-  scene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.LineSegments||o instanceof T.Points){if(o instanceof T.InstancedMesh)o.dispose();geo.add(o.geometry);for(const m of ([] as T.Material[]).concat(o.material)){mats.add(m);for(const v of [...Object.values(m),...Object.values(m.userData)])if(v instanceof T.Texture)textures.add(v)}}})
-  plains?.dispose();air?.dispose();cameraFinish?.dispose();wetSurface?.dispose();detailLevel?.dispose();sea?.water.dispose();sea?.nm.dispose();sea?.shallows.dispose();sea?.bed.dispose();outgoing?.remove()
+  for(const rootScene of [studio,scene])rootScene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.LineSegments||o instanceof T.Points){if(o instanceof T.InstancedMesh)o.dispose();if(o instanceof T.SkinnedMesh)o.skeleton.dispose();geo.add(o.geometry);for(const m of ([] as T.Material[]).concat(o.material)){mats.add(m);for(const v of [...Object.values(m),...Object.values(m.userData)])if(v instanceof T.Texture)textures.add(v)}}})
+  trafficAudio?.dispose();dynamicShade?.dispose();people?.dispose();plains?.dispose();air?.dispose();cameraFinish?.dispose();wetSurface?.dispose();detailLevel?.dispose();sea?.water.dispose();sea?.nm.dispose();sea?.shallows.dispose();sea?.bed.dispose();outgoing?.remove()
   geo.forEach(x=>x.dispose());mats.forEach(x=>x.dispose());textures.forEach(x=>x.dispose())
-  dayEnv?.dispose();dayMap?.dispose();lampEnv?.dispose();skyEnv?.dispose();skyMap?.dispose();reflection.dispose();optics.dispose();sun.shadow.dispose();key.shadow.dispose();gl.dispose();gl.forceContextLoss();view.remove()
+  eveningEnv?.dispose();eveningMap?.dispose();dayEnv?.dispose();dayMap?.dispose();lampEnv?.dispose();skyEnv?.dispose();skyMap?.dispose();reflection.dispose();optics.dispose();sun.shadow.dispose();key.shadow.dispose();gl.dispose();gl.forceContextLoss();view.remove()
  }
  try{
   const loading='Загружаются мастерская, берег и институт…'
@@ -557,7 +631,8 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    facadeDetails().then(attach),yardPalms(nearGround,gust).then(attach),towerFinish().then(attach),siteYard(groundHeight).then(attach),
    gardenPromise.then(gardens=>inland(gust,gardens,signal)).then(attach),
    coastalAir(compact||gl.capabilities.maxTextureSize<6144,gust).then(a=>{air=a;scene.add(a.mesh)}),
-   coastalFlight().then(f=>{flight=f;scene.add(f.group)}),fieldAssets()
+   coastalFlight().then(f=>{flight=f;scene.add(f.group)}),fieldAssets(),walkMaterials(),loadVisitors(),loadPassengers(),loadShade(),loadFieldObserver(),
+   new HDRLoader().loadAsync(eveningUrl).then(t=>eveningMap=t)
   ] as const
   let completed=0
   // Budget the final quarter for shader compilation, navigation and the
@@ -568,11 +643,12 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    return value
   }))
   for(const result of results)if(result.status==='rejected')throw result.reason
-  const [room,stand,body,shore,env,sky,water,clearSky,worn,passage,arrival,gardens,fittings,grain,detail,palms,tower,yard,terrain,,,plainAssets]=await Promise.all(loads)
+  const [room,stand,body,shore,env,sky,water,clearSky,worn,passage,arrival,gardens,fittings,grain,detail,palms,tower,yard,terrain,,,plainAssets,paving,actors,passengers,sail,scientist]=await Promise.all(loads)
   bench=stand;institute=body;lampEnv=env;skyMap=sky;sea=water
   if(signal.aborted){dispose();return null}
   env.mapping=T.EquirectangularReflectionMapping;sky.mapping=T.EquirectangularReflectionMapping
   clearSky.mapping=T.EquirectangularReflectionMapping
+  if(eveningMap)eveningMap.mapping=T.EquirectangularReflectionMapping
   stand.scale.setScalar(.001);stand.position.y=.0895
   shaft=stand.getObjectByName('Shaft');needle=stand.getObjectByName('Needle');small=stand.getObjectByName('SmallHand');plunger=stand.getObjectByName('Plunger')
   stand.traverse(o=>{if(o instanceof T.Mesh){o.receiveShadow=true;o.castShadow=true
@@ -606,16 +682,30 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   const campus=new T.Group();campus.add(body,detail);registerSeawardWing(campus);cutPassageDaylight(campus);campus.add(tower,passage,arrival,gardens);institute=campus;scene.add(campus)
   // Map X increases west and map Z north. Local coordinates keep the approved workshop camera.
   installStrandSurface(terrain,water.maps,water.water.material.uniforms.time)
+  waders=shorebirds(walkGround,compact,water.maps.terrainDepth)
+  const path=concreteWalk(paving,fieldRain),platform=lookout(paving,fieldRain)
+  fieldCamp=fieldShade(sail,walkGround,gust,fieldRain)
+  lilies=seaDaffodils(walkGround,gust,fieldRain);scene.add(lilies.group)
+  surveyor=fieldObserver(scientist,walkGround)
+  scene.add(fieldCamp.group,surveyor.group)
+  const perimeter=excavationFence(walkGround)
+  scene.add(waders.group,path,platform,perimeter)
   const land=terrain.getObjectByName('Shikmona land') as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
   installFieldGround(land.material,plainAssets,fieldRain)
   passage.add(passageRubble(walkGround,water.maps))
   trimSlipPath(terrain)
-  moveTraffic=coastalTraffic(terrain,groundHeight)
+  moveTraffic=coastalTraffic(terrain,groundHeight,cam,fieldRain,yard,paving.slab)
   terrain.add(yard)
   terrain.rotation.y=T.MathUtils.degToRad(38)
   terrain.position.copy(V(-9,0,-6).applyAxisAngle(up,terrain.rotation.y))
-  launch=coastalLaunch();scene.add(anchorage(),launch.group);jetty(cabin)
-  scene.updateMatrixWorld(true);nav=new WalkSurface(walkGround);nav.addObject(campus);nav.addObject(yard);nav.addObject(palms)
+  launch=coastalLaunch();scene.add(anchorage(water.maps.shoreTime,water.maps.shoreDay,water.nm),launch.group);jetty(cabin)
+  scene.updateMatrixWorld(true)
+  // Follow the new circular walk beyond the old southern boundary
+  // without admitting the visitor into unmodelled water or backlots.
+  nav=new WalkSurface((x,z)=>(z< -150&&x< -58||x>42&&z> -111||x>54&&(z> -146||z< -168)||insideFence(x,z,-.1))?-6:walkGround(x,z),
+   {minX:-168,maxX:58,minZ:-187,maxZ:40})
+  nav.addObject(path);nav.addObject(platform);nav.addObject(perimeter);fieldCamp.index(nav);surveyor.index(nav)
+  nav.addObject(campus);nav.addObject(yard);nav.addObject(palms)
   grain.wrapS=grain.wrapT=T.RepeatWrapping
   const dock=placeDock(fittings,grain,walkGround)
   scene.add(dock.group);dock.index(nav)
@@ -630,23 +720,36 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   scene.updateMatrixWorld(true)
   const mapShade=land.userData.shade as {plant(x:number,z:number,w:number,v:number,weight:number):void}
   const shadeAt={plant(x:number,z:number,w:number,v:number,weight:number){const p=V(x,0,z).applyAxisAngle(up,T.MathUtils.degToRad(-38));mapShade.plant(p.x+9,p.z+6,w,v,weight)}}
-  plains=coastField(gl,plainAssets,land,[campus,yard,dock.group],nav,walkGround,coastHabitat(),treeSites,shadeAt,gust)
+  // Ground the four weights and two narrow poles where the contact
+  // pass cannot see behind the fabric.
+  for(const [x,z,w] of [[2.29,2.96,.37],[2.29,-2.95,.37],[-2.46,2.96,.38],[-2.46,-2.95,.38],[.86,1.32,.18],[.86,-1.32,.18]]){
+   const at=fieldCamp.group.localToWorld(V(x,0,z));shadeAt.plant(at.x,at.z,w,w,.87)
+  }
+  dig=excavation(walkGround,shadeAt,water.maps.capping,water.maps.rockNormal,fieldRain,compact,plainAssets.model)
+  southern=southLedge(plainAssets.model,walkGround,shadeAt,fieldRain,compact)
+  scene.add(dig.group,southern.group)
+  plains=coastField(gl,plainAssets,land,[campus,yard,dock.group,path,platform,fieldCamp.group],nav,walkGround,coastHabitat(),treeSites,shadeAt,gust)
   ;(land.material.userData.rootContact as T.Texture).needsUpdate=true
   scene.add(plains.group)
+  people=visitors(actors,walkGround);scene.add(people.group)
+  dynamicShade=walkerShadows(gl,land,path,[people.group,surveyor.group],compact)
+  scene.add(dynamicShade.group)
+  waiting=waitingPassengers(passengers,terrain,groundHeight)
   moveTrain=coastalRail(terrain)
+  trafficAudio=transportSound(terrain)
   cacheMirror(water.water)
   detailLevel=shoreDetail(shore,terrain,gardens)
   gl.shadowMap.needsUpdate=true
   if(signal.aborted){dispose();return null}
   observer=new ResizeObserver(resize);observer.observe(root);visibility=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting});visibility.observe(root)
-  const entry=initial();day=entry.day;resize();switchTo(entry.mode,false,entry.spot,entry.resume,entry.observe)
+  const entry=initial();day=entry.day;sunset=!!entry.sunset;resize();switchTo(entry.mode,false,entry.spot,entry.resume,entry.observe)
   onProgress(preparing,87)
-  await warmHarbor(gl,scene,cam,entry.mode!=='orbit'||!cameraFinish,signal)
+  await warmHarbor(gl,scene,cam,!cameraFinish,signal,studio)
   if(signal.aborted){dispose();return null}
   paint()
   onProgress(preparing,100)
   root.dataset.ready='true';raf=requestAnimationFrame(animate)
   signal.addEventListener('abort',dispose,{once:true})
-  return {switchTo,focusAt,walkTo,observeAt,resumeWalk,holdMove,holdStick,jump,captureLook,walkPassage,passageStop,captureView,daylight(value:boolean){day=value;lighting();if(mode==='orbit')workshopSound(shoreSound());draw()},benchFocus,lightBench,zoom,weather(value:boolean){weather=value;draw()},shaft(value:boolean){spin=value},dispose}
+  return {switchTo,focusAt,walkTo,observeAt,resumeWalk,holdMove,holdStick,jump,captureLook,walkPassage,passageStop,captureView,daylight(value:boolean,golden=false){day=value;sunset=value&&golden;lighting();if(mode==='orbit')workshopSound(shoreSound());draw()},benchFocus,lightBench,zoom,weather(value:boolean){weather=value;draw()},shaft(value:boolean){spin=value},dispose}
  }catch(err){dispose();throw err}
 }

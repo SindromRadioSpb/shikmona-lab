@@ -123,6 +123,13 @@ export class RoomSound{
  }
  private grit?:AudioBuffer
  private side=1
+ private stopNearby?:()=>void
+ /** The caller uses the existing unlocked audio context and level.
+  * All moving sources are stopped along with the surf on mute or blur. */
+ nearbyOutput(stop?:()=>void){
+  this.stopNearby=stop
+  if(stop&&this.context&&this.near&&this.playing)return {context:this.context,output:this.near}
+ }
  /** A footstep from filtered noise. Every one differs, no sample repeats. */
  footfall(ground:Ground,kind:'step'|'jump'|'land'|'climb',strength:number){
   const ctx=this.context
@@ -166,6 +173,7 @@ export class RoomSound{
   }catch{/* The measurement remains usable without the optional mechanical cue. */}
  }
  stop(){
+  this.stopNearby?.();this.stopNearby=undefined
   if(this.windowVoice){this.windowVoice.stop();this.windowVoice.disconnect();this.windowVoice=undefined}
   this.cueVoice?.stop();this.cueVoice=undefined
   this.version++;this.request?.abort();this.request=undefined

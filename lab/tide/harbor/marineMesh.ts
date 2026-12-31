@@ -36,14 +36,34 @@ export const contactGLSL=`
  }
 `
 
+// Stretch starts beyond the new southern surf line. Preserve every
+// previous grid coordinate as far as the last surveyed station at 132 m.
+// Only the final ten units of the source grid now carry the open sea.
+export function southernRow(q:number){
+ const seam=T.MathUtils.mapLinear(132,111,174.24,130,174.24)
+ if(q<=188)return T.MathUtils.mapLinear(q,seam,188,132,240)
+ const t=(q-188)/10
+ return 240+25*t+9733*t**4
+}
+
 /** Refine cells around the walk and the exposed reef, sharing every
  * boundary vertex with adjacent cells. The ocean remains one draw. */
-export function refineBreakers(grid:T.PlaneGeometry,compact:boolean){
+export function refineBreakers(grid:T.PlaneGeometry,compact:boolean,phaseX?:(z:number)=>number){
  const {widthSegments:w,heightSegments:h}=grid.parameters,row=w+1
  const points=grid.getAttribute('position'),indices=grid.getIndex()!.array
  const density=new Uint8Array(w*h).fill(1)
  for(let j=0;j<h;j++){
   const z=-(points.getY(j*row)+points.getY((j+1)*row))*.5
+  if(phaseX&&z< -119&&z> -235){
+   const shoreline=phaseX(z)
+   for(let i=0;i<w;i++){
+    const x=(points.getX(i)+points.getX(i+1))*.5,off=x-shoreline
+    if(off< -5||off>24)continue
+    const front=off> -3.2&&off<7.4
+    density[j*w+i]=front?(compact?2:4):(compact?1:2)
+   }
+   continue
+  }
   if(z< -23||z>15)continue
   for(let i=0;i<w;i++){
    const x=(points.getX(i)+points.getX(i+1))*.5
@@ -58,14 +78,18 @@ export function refineBreakers(grid:T.PlaneGeometry,compact:boolean){
  const faces:number[]=[]
  let count=0
  for(let k=0;k<density.length;k++){
-  const n=density[k]
-  if(n===1&&!(density[k-1]>1||density[k+1]>1||density[k-w]>1||density[k+w]>1)){
+  const n=density[k],i=k%w
+  const west=i?density[k-1]:1,east=i+1<w?density[k+1]:1
+  const north=density[k-w]??1,south=density[k+w]??1
+  if(n===1&&!(west>1||east>1||north>1||south>1)){
    // Only write to indices that have already been read.
    for(let a=k*6;a<k*6+6;a++)indices[count++]=indices[a]
    continue
   }
-  const i=k%w,j=Math.floor(k/w),origin=j*row+i
-  const sides=[density[k-1],density[k+w],density[k+1],density[k-w]]
+  const j=Math.floor(k/w),origin=j*row+i
+  // The last edge of a transition fan still needs one segment when it
+  // lies on the boundary of the grid and has no neighbouring cell.
+  const sides=[west,south,east,north]
   tileFaces(faces,n,sides,(u,v)=>{
    if(Number.isInteger(u)&&Number.isInteger(v))return origin+u+v*row
    const key=(j+v)*16*(16*row)+(i+u)*16

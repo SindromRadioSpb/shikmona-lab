@@ -4,14 +4,14 @@ import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js'
 // Every ocean mirror uses linear light. On desktops the main scene also
 // goes into a linear target. Compiling only for the display back buffer
 // stalls the very first draw on the unprepared linear shader variants.
-export async function warmHarbor(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,displayPass:boolean,signal:AbortSignal){
+export async function warmHarbor(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,displayPass:boolean,signal:AbortSignal,studio?:T.Scene){
  const tiny=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
  const previous=renderer.getRenderTarget()
  try{
   renderer.setRenderTarget(tiny)
-  await renderer.compileAsync(scene,camera)
+  await Promise.all([renderer.compileAsync(scene,camera),studio&&renderer.compileAsync(studio,camera)])
  }finally{renderer.setRenderTarget(previous);tiny.dispose()}
- // Direct rendering (touch devices, no float extension or indoor views)
+ // Direct outdoor rendering (touch devices or no float extension)
  // uses the sRGB variant too. Let ANGLE link in parallel before drawing.
  if(displayPass&&!signal.aborted)await renderer.compileAsync(scene,camera)
 }
@@ -29,7 +29,7 @@ export function fieldCamera(renderer:T.WebGLRenderer){
  const globals={
   tDepth:{value:depth},tScene:{value:frame.texture},tContact:{value:contacts.texture},
   projection:{value:new T.Vector4()},clipRange:{value:new T.Vector2()},pixel:{value:new T.Vector2()},
-  sunlit:{value:0},worldRotation:{value:new T.Matrix3()},eyeY:{value:0},lightRay:{value:new T.Vector3(35,78,-53).normalize()}
+  sunlit:{value:0},goldenHour:{value:0},worldRotation:{value:new T.Matrix3()},eyeY:{value:0},lightRay:{value:new T.Vector3(35,78,-53).normalize()}
  }
  const vertexShader=`varying vec2 uvFrame;
  void main(){uvFrame=uv;gl_Position=vec4(position.xy,0.,1.);}`
@@ -38,7 +38,7 @@ export function fieldCamera(renderer:T.WebGLRenderer){
  uniform sampler2D tDepth,tScene,tContact;
  uniform vec2 clipRange,pixel;
  uniform vec4 projection;
- uniform float sunlit,eyeY;
+ uniform float sunlit,eyeY,goldenHour;
  uniform mat3 worldRotation;
  uniform vec3 lightRay;
  float distanceZ(vec2 uv){
@@ -112,6 +112,7 @@ export function fieldCamera(renderer:T.WebGLRenderer){
     float forward=pow(max(.0,dot(unitRay,lightRay)),5.);
     vec3 scattering=mix(vec3(.384,.407,.435),vec3(.385,.494,.654),sunlit);
     scattering+=sunlit*forward*vec3(.17,.15,.105);
+    scattering=mix(scattering,vec3(.37,.275,.251)+forward*vec3(.61,.209,.035),goldenHour);
 
 
     // Resolve fine detail at native pixel pitch. Limit enhancement in
@@ -136,7 +137,7 @@ export function fieldCamera(renderer:T.WebGLRenderer){
     // Keep the photographed blue sky through the AgX shoulder. Fade
     // smoothly through the far haze rather than keying on a hard sky mask.
     float sky=smoothstep(2200.,5900.,z);
-    float chroma=mix(1.005,1.061,sunlit)+sky*sunlit*.28;
+    float chroma=mix(1.005,1.061,sunlit)+sky*sunlit*.28-.12*sky*goldenHour;
     rgb=mix(vec3(y),rgb,chroma);
     rgb*=mix(vec3(.971,1.,1.046),vec3(1.034,1.,.993),sunlit);
     rgb*=1.-.10*dot(uv-.5,uv-.5);
@@ -147,7 +148,7 @@ export function fieldCamera(renderer:T.WebGLRenderer){
    }`})
  const quad=new FullScreenQuad(occlusion)
  return {
-  paint(scene:T.Scene,cam:T.PerspectiveCamera,day:boolean){
+  paint(scene:T.Scene,cam:T.PerspectiveCamera,day:boolean,sunset=false){
    renderer.getDrawingBufferSize(size)
    const width=size.x,height=size.y
    if(width<2||height<2||width*height>4200000||renderer.getRenderTarget())return renderer.render(scene,cam)
@@ -158,6 +159,9 @@ export function fieldCamera(renderer:T.WebGLRenderer){
    const m=cam.projectionMatrix.elements
    globals.projection.value.set(1/m[0],1/m[5],m[8],m[9])
    globals.sunlit.value=day?1:0
+   globals.goldenHour.value=sunset?1:0
+   if(sunset)globals.lightRay.value.set(78.65,6.67,-61.73).normalize()
+   else globals.lightRay.value.set(35,78,-53).normalize()
    cam.updateMatrixWorld()
    globals.worldRotation.value.setFromMatrix4(cam.matrixWorld)
    globals.eyeY.value=cam.position.y
@@ -166,7 +170,7 @@ export function fieldCamera(renderer:T.WebGLRenderer){
     renderer.setRenderTarget(frame);renderer.render(scene,cam)
     renderer.setRenderTarget(contacts);quad.material=occlusion;quad.render(renderer)
     renderer.setRenderTarget(null)
-    renderer.toneMapping=T.AgXToneMapping;renderer.toneMappingExposure=day?1.17:.96
+    renderer.toneMapping=T.AgXToneMapping;renderer.toneMappingExposure=sunset?1.09:day?1.17:.96
     quad.material=finish;quad.render(renderer)
    }finally{
     renderer.setRenderTarget(null)

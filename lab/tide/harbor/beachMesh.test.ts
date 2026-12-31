@@ -95,3 +95,23 @@ describe('coastal elevation',()=>{
   expect(floor(.75,.75)).toBe(.5)
  })
 })
+
+it('registers the southern contact in alpha without moving the original bed or phase channels',()=>{
+ const angle=T.MathUtils.degToRad(38)
+ const geo=new T.BufferGeometry(),position:number[]=[]
+ const surface=(x:number,z:number)=>.0023*x+.002*z+.23
+ for(const [x,z] of [[8,-250],[8,0],[86,-250],[86,0]]){
+  position.push(9+x*Math.cos(angle)-z*Math.sin(angle),surface(x,z),6+x*Math.sin(angle)+z*Math.cos(angle))
+ }
+ geo.setAttribute('position',new T.Float32BufferAttribute(position,3));geo.setIndex([0,1,2,2,1,3])
+ const n=16,data=new Uint8Array(n*n*4).fill(77)
+ const depth=new T.DataTexture(data,n,n,T.RGBAFormat)
+ imprintStrand(geo,depth,true)
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const k=4*(i+j*n),u=(i+.5)/n,v=(j+.5)/n
+  expect([data[k],data[k+1]]).toEqual([77,77])
+  expect(Math.abs(data[k+2]*1.8/255-.6-surface(14+49*u,-132+110*v))).toBeLessThan(.0036)
+  expect(Math.abs(data[k+3]*1.8/255-.6-surface(31+47*u,-243+122*v))).toBeLessThan(.0036)
+ }
+ geo.dispose();depth.dispose()
+})

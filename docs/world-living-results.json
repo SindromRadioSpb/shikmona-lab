@@ -1,0 +1,861 @@
+{
+  "edition": "Living coast preview, based on 0.11.0",
+  "built": "2027-01-01",
+  "automatedChecks": {
+    "unit": 182,
+    "files": 42
+  },
+  "engines": [
+    {
+      "engine": "chrome",
+      "version": "159.0.8154.113",
+      "context": {
+        "units": 16,
+        "maxSize": 16384,
+        "dimensions": [
+          1296,
+          648
+        ]
+      },
+      "views": 35,
+      "lighting": [
+        "sunset",
+        "day",
+        "rain"
+      ],
+      "transitions": [
+        "bench",
+        "detail",
+        "room",
+        "orbit"
+      ],
+      "errors": [],
+      "external": []
+    },
+    {
+      "engine": "firefox",
+      "version": "162.0.1",
+      "context": {
+        "units": 16,
+        "maxSize": 16384,
+        "dimensions": [
+          1296,
+          648
+        ]
+      },
+      "views": 35,
+      "lighting": [
+        "sunset",
+        "day",
+        "rain"
+      ],
+      "transitions": [
+        "bench",
+        "detail",
+        "room",
+        "orbit"
+      ],
+      "errors": [],
+      "external": []
+    },
+    {
+      "engine": "webkit-touch",
+      "version": "27.2",
+      "context": {
+        "units": 16,
+        "maxSize": 16384,
+        "dimensions": [
+          502,
+          529
+        ]
+      },
+      "views": 35,
+      "lighting": [
+        "sunset",
+        "day",
+        "rain"
+      ],
+      "transitions": [
+        "bench",
+        "detail",
+        "room",
+        "orbit"
+      ],
+      "errors": [],
+      "external": []
+    }
+  ],
+  "route": {
+    "length": 307.40572139381953,
+    "step": 0.14,
+    "checks": [
+      {
+        "offset": -0.68,
+        "fails": 0,
+        "maxGap": 0.008162610530934922,
+        "maxStep": 0.03391990284821311
+      },
+      {
+        "offset": 0,
+        "fails": 0,
+        "maxGap": 0.009879387967246522,
+        "maxStep": 0.03519730214508199
+      },
+      {
+        "offset": 0.68,
+        "fails": 0,
+        "maxGap": 0.009038155435222572,
+        "maxStep": 0.034052562304100586
+      }
+    ],
+    "laps": [
+      {
+        "input": "Chrome desktop, W held",
+        "condition": "day",
+        "duration": 151.87,
+        "restored": true,
+        "metres": 311.5827938221579,
+        "steps": 8383,
+        "furthestFromAxis": 0.3457600310480043,
+        "discontinuities": 0
+      },
+      {
+        "input": "Chrome touch emulation, joystick held",
+        "condition": "sunset",
+        "duration": 150.25,
+        "restored": true,
+        "metres": 308.2126237362131,
+        "steps": 4505,
+        "furthestFromAxis": 0.3457600310480043,
+        "discontinuities": 0
+      }
+    ],
+    "walkNote": "The driver sets yaw to follow the centreline. Travel uses keyboard W or touch control and real-time physics. Desktop walk overlapped with film encoding."
+  },
+  "bench": {
+    "comparison": "One paired cold visit, same Chrome profile, GPU readback after two animation frames, before and after separating the studio lights. Times in milliseconds.",
+    "samples": [
+      {
+        "build": "live-stage4",
+        "ready": 11205,
+        "times": [
+          {
+            "mode": "bench",
+            "milliseconds": 49859
+          },
+          {
+            "mode": "detail",
+            "milliseconds": 2851
+          },
+          {
+            "mode": "room",
+            "milliseconds": 134
+          },
+          {
+            "mode": "orbit",
+            "milliseconds": 84
+          },
+          {
+            "mode": "bench",
+            "milliseconds": 108
+          },
+          {
+            "mode": "orbit",
+            "milliseconds": 86
+          }
+        ],
+        "errors": []
+      },
+      {
+        "build": "live-stage5",
+        "ready": 11351,
+        "times": [
+          {
+            "mode": "bench",
+            "milliseconds": 187
+          },
+          {
+            "mode": "detail",
+            "milliseconds": 177
+          },
+          {
+            "mode": "room",
+            "milliseconds": 53
+          },
+          {
+            "mode": "orbit",
+            "milliseconds": 47
+          },
+          {
+            "mode": "bench",
+            "milliseconds": 47
+          },
+          {
+            "mode": "orbit",
+            "milliseconds": 55
+          }
+        ],
+        "errors": []
+      }
+    ]
+  },
+  "measurements": {
+    "note": "Application frame counter sampled every 1.2 s. Each route held for 18 s after 2.3 s warm-up. Background load and dynamic resolution can differ across runs. Mobile is a touch emulation on the desktop GPU, not a phone.",
+    "profiles": {
+      "desktop": [
+        1440,
+        900,
+        1
+      ],
+      "touch": [
+        390,
+        844,
+        2
+      ]
+    },
+    "before": [
+      {
+        "profile": "desktop",
+        "ready": 10893,
+        "release": "metrology-e9ded1d12a3aa7c7a4dc",
+        "views": [
+          {
+            "name": "strand-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 60,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "railway-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 58,
+            "browserInterval95ms": 16.8,
+            "over100ms": 1,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "hillside-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 60,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "sea-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 60,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "strand-rain",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 60,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          }
+        ]
+      },
+      {
+        "profile": "touch",
+        "ready": 10569,
+        "release": "metrology-e9ded1d12a3aa7c7a4dc",
+        "views": [
+          {
+            "name": "strand-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 1,
+            "endBuffer": [
+              502,
+              529
+            ]
+          },
+          {
+            "name": "railway-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 2,
+            "endBuffer": [
+              502,
+              529
+            ]
+          },
+          {
+            "name": "hillside-day",
+            "seconds": 18,
+            "medianFps": 30,
+            "lowDecileFps": 23,
+            "browserInterval95ms": 33.3,
+            "over100ms": 4,
+            "endBuffer": [
+              390,
+              411
+            ]
+          },
+          {
+            "name": "sea-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 28,
+            "browserInterval95ms": 16.8,
+            "over100ms": 1,
+            "endBuffer": [
+              427,
+              450
+            ]
+          },
+          {
+            "name": "strand-rain",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 25,
+            "browserInterval95ms": 16.8,
+            "over100ms": 3,
+            "endBuffer": [
+              409,
+              431
+            ]
+          }
+        ]
+      }
+    ],
+    "candidate": [
+      {
+        "profile": "desktop",
+        "ready": 12230,
+        "release": "metrology-9393a7669a91fbeb40cf",
+        "views": [
+          {
+            "name": "strand-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 60,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "railway-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 60,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "hillside-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 60,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "sea-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 60,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "strand-rain",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 59,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "promenade-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 59,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "tell-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 60,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "district-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 59,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "avenue-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 60,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "sanderlings-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 60,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "vessel-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 60,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "lily-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 60,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "survey-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 60,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          },
+          {
+            "name": "anchorage-day",
+            "seconds": 18.001,
+            "medianFps": 60,
+            "lowDecileFps": 60,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              1296,
+              648
+            ]
+          }
+        ]
+      },
+      {
+        "profile": "touch",
+        "ready": 12223,
+        "release": "metrology-9393a7669a91fbeb40cf",
+        "views": [
+          {
+            "name": "strand-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              502,
+              529
+            ]
+          },
+          {
+            "name": "railway-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              502,
+              529
+            ]
+          },
+          {
+            "name": "hillside-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              502,
+              529
+            ]
+          },
+          {
+            "name": "sea-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              502,
+              529
+            ]
+          },
+          {
+            "name": "strand-rain",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              502,
+              529
+            ]
+          },
+          {
+            "name": "promenade-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              502,
+              529
+            ]
+          },
+          {
+            "name": "tell-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              502,
+              529
+            ]
+          },
+          {
+            "name": "district-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              502,
+              529
+            ]
+          },
+          {
+            "name": "avenue-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              502,
+              529
+            ]
+          },
+          {
+            "name": "sanderlings-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              502,
+              529
+            ]
+          },
+          {
+            "name": "vessel-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              502,
+              529
+            ]
+          },
+          {
+            "name": "lily-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              502,
+              529
+            ]
+          },
+          {
+            "name": "survey-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              502,
+              529
+            ]
+          },
+          {
+            "name": "anchorage-day",
+            "seconds": 18.001,
+            "medianFps": 30,
+            "lowDecileFps": 30,
+            "browserInterval95ms": 16.8,
+            "over100ms": 0,
+            "endBuffer": [
+              502,
+              529
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "vessel": {
+    "camera": {
+      "measured": 245.436,
+      "reference": 243.15358678678456,
+      "maxStep": 0.031899999999999935
+    },
+    "samples": 232,
+    "restored": true,
+    "contextLoss": false
+  },
+  "film": {
+    "fps": 30,
+    "segments": [
+      [
+        "hillside",
+        4,
+        0,
+        "day",
+        1.064,
+        0.94
+      ],
+      [
+        "district",
+        4,
+        2.4,
+        "day",
+        1.06,
+        0.945
+      ],
+      [
+        "avenue",
+        3,
+        -1.58,
+        "day",
+        0.93,
+        1.24
+      ],
+      [
+        "railway",
+        3,
+        0,
+        "day",
+        1.06,
+        1.12
+      ],
+      [
+        "flank",
+        3,
+        0.79,
+        "day",
+        1.015,
+        1.1
+      ],
+      [
+        "promenade",
+        5,
+        -0.85,
+        "day",
+        1.05,
+        1.12
+      ],
+      [
+        "tell",
+        4,
+        3.2,
+        "day",
+        1.12,
+        1
+      ],
+      [
+        "canopy",
+        4,
+        6.5,
+        "day",
+        1.09,
+        0.96
+      ],
+      [
+        "survey",
+        5,
+        0.1,
+        "day",
+        1.14,
+        0.925
+      ],
+      [
+        "anchorage",
+        4,
+        12,
+        "day",
+        1.07,
+        0.95
+      ],
+      [
+        "vessel",
+        4,
+        11,
+        "day",
+        1.16,
+        0.992
+      ],
+      [
+        "swash",
+        3,
+        3,
+        "rain",
+        1,
+        0.95
+      ],
+      [
+        "sanderlings",
+        4,
+        3.2,
+        "day",
+        1.11,
+        1.02
+      ],
+      [
+        "lily",
+        4,
+        4.23,
+        "sunset",
+        1.05,
+        0.966
+      ],
+      [
+        "sea",
+        6,
+        10.7,
+        "sunset",
+        1.09,
+        0.943
+      ]
+    ],
+    "frames": 1800,
+    "errors": []
+  },
+  "gallery": {
+    "baseline": "10c2ad9",
+    "views": 13,
+    "lighting": [
+      "day",
+      "sunset"
+    ],
+    "sizes": [
+      1440,
+      390,
+      320
+    ],
+    "offline": true
+  },
+  "activeControlCounts": {
+    "observation": 27,
+    "walk": 8,
+    "posterCount": 105
+  }
+}

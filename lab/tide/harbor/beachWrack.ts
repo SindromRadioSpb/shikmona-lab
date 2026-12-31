@@ -2,6 +2,7 @@ import * as T from 'three'
 import shoreline from './landscapeShoreline.json'
 import type {Specimens} from './littoral'
 import type {Terrain} from './landscapeHabitat'
+import {stoneGrain} from './beachClasts'
 
 /** Loose storm deposits on the actual terrain triangles. The low strand is
  * kept visually separate from the gravel along the path above. */
@@ -25,8 +26,10 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
  const bases:number[]=[],alpha:number[]=[],shadows:number[]=[]
  function seat(transform:T.Matrix4){
   transform.decompose(at,spin,scale)
-  if(scale.x<.063||at.y<.024)return
   const {x,z}=at
+  const along=cs*(z-6)-sn*(x-9),cross=cs*(x-9)+sn*(z-6)
+  const close=along> -66&&along< -47&&cross>25&&cross<34
+  if(scale.x<(close?.023:.063)||at.y<.024)return
   const k=alpha.length
   bases.push(x,floor(x,z)+.002,z);alpha.push(.85)
   const n=8
@@ -69,14 +72,25 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
   const w=length*(grass?.024+.054*rand():.21+.37*rand())
   const raised=length*(grass?.044+.05*rand():.054+.21*rand())
   const {x:X,y:Y,z:Z}=centre
-  const pitch=length>.048?floor(X+a*length,Z+b*length)-Y:0
+  const close=!grass&&z> -70&&z< -46&&Y<.46
+  const pitch=length>.048&&!close?floor(X+a*length,Z+b*length)-Y:0
   pigment.copy(grass?stem:ocher).lerp(grass?fibre:chalk,rand())
   pigment.multiplyScalar(Y<.29?.61:.94)
   const v=(u:number,t:number,h:number,lum:number)=>{
-   xyz.push(X+a*u*length-b*w*t,Y+pitch*u+h*raised+.0008,Z+b*u*length+a*w*t)
+   const x=X+a*u*length-b*w*t,z=Z+b*u*length+a*w*t
+   xyz.push(x,(close?floor(x,z):Y+pitch*u)+h*raised+.0008,z)
    colour.push(pigment.r*lum,pigment.g*lum,pigment.b*lum)
   }
   const k=xyz.length/3
+  if(close){
+   // Fracture the broad shell edges and bed the rim in the local slope.
+   v(.02,.04,1,1.13)
+   v(-.53,-.22,-.12,.35);v(-.41,.53,.11,.56);v(-.25,.87,.02,.65)
+   v(.13,.76,.21,.82);v(.52,.62,-.08,.49);v(.47,.08,.08,.62)
+   v(.36,-.87,.12,.71);v(.12,-.79,-.14,.42);v(-.11,-.92,.03,.49)
+   for(let j=0;j<9;j++)faces.push(k,k+1+j,k+1+(j+1)%9)
+   return
+  }
   v(-.53,-.22,-.12,.35);v(-.25,.87,.02,.65)
   v(.02,.04,1,1.13);v(.52,.62,.12,.74)
   v(.36,-.87,.31,.84);v(-.11,-.92,.03,.49)
@@ -170,7 +184,12 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
  debris.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  debris.setAttribute('color',new T.Float32BufferAttribute(colour,3))
  debris.setIndex(faces);debris.computeVertexNormals()
- const shells=new T.Mesh(debris,new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.82,vertexColors:true}))
+ const shells=new T.Mesh(debris,new T.MeshStandardMaterial({side:T.DoubleSide,map:capping,roughness:.82,vertexColors:true}))
+ shells.material.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 grainPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   grainPoint=(modelMatrix*vec4(position,1.)).xyz;`)
+  stoneGrain(shader)
+ }
  shells.name='Broken shell and dry wrack';shells.receiveShadow=true
  group.add(shells)
  const rock=coastalRock(capping,pores)

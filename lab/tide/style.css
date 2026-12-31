@@ -205,3 +205,12 @@ body:has(.tide.is-immersive){overflow:hidden}
 }
 #harbor-load::after{content:"";position:absolute;inset-inline-start:0;bottom:0;height:3px;width:var(--loaded,0);background:#9adbc8}
 @media(prefers-reduced-motion:no-preference){#harbor-load::after{transition:width .28s ease}}
+
+/* Keep the three outdoor conditions together when the controls wrap. */
+.tide:not(.is-immersive) #harbor-light:not([hidden]){display:inline-flex;gap:0;align-items:stretch}
+#harbor-light button{border-radius:0;margin:0;min-height:40px}
+#harbor-light button:first-child{border-start-start-radius:8px;border-end-start-radius:8px}
+#harbor-light button:last-child{border-start-end-radius:8px;border-end-end-radius:8px}
+#harbor-light button+button{margin-inline-start:-1px}
+#harbor-light button:focus-visible{position:relative;z-index:1}
+@media(max-width:650px){#harbor-light button{min-height:44px;padding-inline:10px}}

@@ -2,6 +2,8 @@ import * as T from 'three'
 import summer from './air-day.webp'
 import winter from './air-rain.webp'
 import summerTouch from './air-day-touch.webp'
+import golden from './air-evening.webp'
+import goldenTouch from './air-evening-touch.webp'
 import winterTouch from './air-rain-touch.webp'
 
 // Unlike PMREM, this preserves the high-frequency radiance of the upper
@@ -9,13 +11,13 @@ import winterTouch from './air-rain-touch.webp'
 // a reflected / off-axis camera. It never writes depth or occludes the sea.
 export async function coastalAir(compact:boolean,clock:{value:number}){
  const loader=new T.TextureLoader()
- const sky=await Promise.all([summer,winter].map((url,i)=>loader.loadAsync(compact?[summerTouch,winterTouch][i]:url)))
+ const sky=await Promise.all([summer,winter,golden].map((url,i)=>loader.loadAsync(compact?[summerTouch,winterTouch,goldenTouch][i]:url)))
  for(const t of sky){
   t.flipY=false;t.wrapS=T.RepeatWrapping;t.wrapT=T.ClampToEdgeWrapping
   t.anisotropy=compact?2:4
  }
  const uniforms={
-  hemisphere:{value:sky[0]},clearSky:{value:1},skyYaw:{value:1.58},
+  hemisphere:{value:sky[0]},clearSky:{value:1},lowSun:{value:0},skyYaw:{value:1.58},
   sunAxis:{value:new T.Vector3()},skyTime:clock,scale:{value:.83}
  }
  const g=new T.BufferGeometry()
@@ -30,7 +32,7 @@ export async function coastalAir(compact:boolean,clock:{value:number}){
    #include <dithering_pars_fragment>
    varying vec3 look;
    uniform sampler2D hemisphere;
-   uniform float skyYaw,clearSky,skyTime,scale;
+   uniform float skyYaw,clearSky,skyTime,scale,lowSun;
    uniform vec3 sunAxis;
    void main(){
     vec3 d=normalize(look);
@@ -41,8 +43,10 @@ export async function coastalAir(compact:boolean,clock:{value:number}){
     // and the zenith fixed and the specular environment in the same azimuth.
     float zenith=1.-smoothstep(.86,1.,d.y);
     float solar=clearSky*smoothstep(.58,.995,mu)*zenith;
-    elevation-=solar*.051;
-    azimuth+=solar*.0055;
+    // The sunset source has its solar peak at +2.24 degrees. Leave
+    // the base of the sky tied to the horizon and raise the core gently.
+    elevation-=solar*mix(.051,.0274*smoothstep(-.012,.059,elevation),lowSun);
+    azimuth+=solar*.0055*(1.-lowSun);
     float cloudTime=skyTime*.0032;
     float shear=smoothstep(.004,.37,d.y)*(1.-solar)*zenith;
     elevation+=shear*(.027*sin(cloudTime*1.74+azimuth)-.027*sin(azimuth));
@@ -59,6 +63,19 @@ export async function coastalAir(compact:boolean,clock:{value:number}){
     // Very small blue loss through moist air near the sun.
     radiance+=clearSky*vec3(.11,.086,.056)*pow(mu,10.);
     radiance*=mix(vec3(.94,.989,1.03),vec3(.96,1.,1.061),clearSky)*scale;
+    if(lowSun>.5){
+     vec3 source=(exp2(8.*textureGrad(hemisphere,st,dx,dy).rgb)-1.)/12.;
+     // The warm horizon is balanced independently of the cool zenith.
+     float gold=pow(mu,9.);
+     float broad=pow(mu,2.3);
+     float glow=exp(-max(0.,1.-mu)*681.);
+     vec3 twilight=mix(vec3(.69,.67,.76),vec3(1.11,.75,.49),gold);
+     twilight*=mix(vec3(.89,.94,1.05),vec3(1.20,.80,.63),air);
+     vec3 mist=mix(vec3(.34,.32,.37),vec3(1.54,.61,.227),broad);
+     radiance=mix(source*twilight,mist,horizon*.56);
+     radiance+=glow*vec3(1.92,.54,.077)+gold*vec3(.15,.045,.01);
+     radiance*=scale;
+    }
     gl_FragColor=vec4(radiance,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -67,10 +84,11 @@ export async function coastalAir(compact:boolean,clock:{value:number}){
  const mesh=new T.Mesh(g,mat)
  mesh.name='Sky / upper hemisphere';mesh.frustumCulled=false;mesh.renderOrder=9000
  const fill=sky.map(()=>new T.Color(0x9bb1c3))
- return {mesh,select(scene:T.Scene,outside:boolean,day:boolean,sun:T.Vector3){
+ return {mesh,select(scene:T.Scene,outside:boolean,day:boolean,sun:T.Vector3,evening=false){
   mesh.visible=outside
   if(!outside)return
-  const i=day?0:1
+  const i=evening?2:day?0:1
+  uniforms.lowSun.value=evening?1:0
   scene.background=fill[i]
   uniforms.hemisphere.value=sky[i]
   uniforms.clearSky.value=day?1:0

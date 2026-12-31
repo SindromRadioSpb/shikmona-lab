@@ -17,7 +17,9 @@ function boulevardOffset(t:number){
  // railway datum. Keep the carriageways under the level deck, clear
  // of the turning landing and the two pedestrian ramps.
  const span=24.06*(1-T.MathUtils.smoothstep(Math.abs(t),90,315))
- return 18.1+span-.009*Math.min(t,0)+.00069*south*south+.000755*north*north
+ // Leave the south corner of the visitor mesh outside the outer tyre.
+ const setback=2.7*(1-T.MathUtils.smoothstep(Math.abs(t+345),14,66))
+ return 18.1+span+setback-.009*Math.min(t,0)+.00069*south*south+.000755*north*north
 }
 export function boulevard(t:number,offset:number){
  const {x,z,dx,dz}=avenue
@@ -31,10 +33,18 @@ export function inAvenue(x:number,z:number){
  return along> -912&&along<828&&Math.abs(cross-boulevardOffset(along))<10.8
 }
 
+// Include the half-diagonal of a 20 m DEM cell. Otherwise a single
+// shoulder vertex can throw an entire lane up the railway embankment.
+export function roadCells(x:number,z:number){
+ const dx=x-avenue.x,dz=z-avenue.z
+ const along=dx*avenue.dx+dz*avenue.dz
+ return along> -693&&along<642&&Math.abs(dz*avenue.dx-dx*avenue.dz-boulevardOffset(along))<24
+}
+
 // Follow the surveyed grade in 42 m sections rather than copying
 // small abrupt changes of the raw DEM onto the dual carriageway.
 const section=42
-const datum=Array.from({length:46},(_,i)=>{
+const heights=Array.from({length:46},(_,i)=>{
  const t=(i-23)*section
  let total=0
  for(const sample of [-16,-7,0,7,16]){
@@ -44,6 +54,7 @@ const datum=Array.from({length:46},(_,i)=>{
  }
  return Math.max(2.1,.02*total)
 })
+const datum=heights.map((h,i)=>.5*h+.25*((heights[i-1]??h)+(heights[i+1]??h)))
 export function roadGrade(x:number,z:number,ground:number){
  // Preserve the walkable patch and its outer support vertices even
  // where the broad railway terrace overlaps its edge in map metres.
@@ -54,11 +65,20 @@ export function roadGrade(x:number,z:number,ground:number){
  if(t< -888||t>803||ground<.95)return ground
  const d=dz*avenue.dx-dx*avenue.dz-boulevardOffset(t)
  if(Math.abs(d)>27)return ground
- const frame=23+t/section,i=Math.floor(frame)
- const blend=T.MathUtils.smoothstep(t,-888,-724)*(1-T.MathUtils.smoothstep(t,663,803))
-   *(1-T.MathUtils.smoothstep(Math.abs(d),7,27))
- const h=T.MathUtils.lerp(datum[i],datum[i+1],frame-i)
- return T.MathUtils.lerp(ground,h+.014*d,blend*.91)
+ // Evaluate the roof-contaminated DEM as a cubic B-spline; do not let
+ // sharp changes at sample boundaries bend a bus across its two axles.
+ const frame=23+t/section,i=Math.floor(frame),u=frame-i,v=1-u
+ const h=(v*v*v*datum[i-1]+(4-6*u*u+3*u*u*u)*datum[i]
+   +(4-6*v*v+3*v*v*v)*datum[i+1]+u*u*u*datum[i+2])/6
+ // Preserve the rail bench on the seaward side. The far southern turn
+ // converges on the track beyond the drivable segment; taper before it.
+ // The raised stop platforms occupy a wider shelf at the bridge.
+ // The rail alignment is over 30 m away here, leaving both grades room.
+ const platforms=1-T.MathUtils.smoothstep(Math.abs(t),164,233)
+ const blend=T.MathUtils.smoothstep(t,-710,-663)*(1-T.MathUtils.smoothstep(t,663,753))
+   *T.MathUtils.smoothstep(d,-12.55-9*platforms,-9.45-5*platforms)
+   *(1-T.MathUtils.smoothstep(d,10.4+4*platforms,27))
+ return T.MathUtils.lerp(ground,h+.014*d,blend)
 }
 export function districtMaterial(mat:T.MeshStandardMaterial,survey:T.Texture){
  // Non-colour raster, red shadows, green hardstanding, blue dry habitat.
@@ -97,9 +117,9 @@ export function districtMaterial(mat:T.MeshStandardMaterial,survey:T.Texture){
     vec3 slopeTint=mix(olive,pale,clamp(stones*.58+rockFace*.67,0.,.86));
     float mottled=clamp(.51+1.52*pebbles.g+.87*shingle.r+.79*grass.g+.64*leaves.g,.53,1.66);
     vec2 erosionUV=vec2(.071*land.x+.093*land.y,.044*land.x-.036*land.y)+vec2(.24*dryCover,.43*shingle.r);
-    float rubble=texture2D(understory,erosionUV,-1.7).r;
+    float rubble=texture(grainSheet,vec3(erosionUV,1.),-1.7).r;
     float dryStone=smoothstep(.52,.86,dryCover+.92*(rubble-.16));
-    float debris=texture2D(groundGrain,land*.021+vec2(dryCover*.19),-1.6).g;
+    float debris=texture(grainSheet,vec3(land*.021+vec2(dryCover*.19),0.),-1.6).g;
     float ravine=clamp(1.94*survey.b-.49,0.,1.);
     float salt=clamp(.38+1.33*debris+2.45*rubble+.31*dryCover,.42,1.67);
     float mineralLine=hillAltitude*.29+dryCover*.69+.21*debris+.078*cos(land.y*.15);
@@ -118,7 +138,8 @@ export function districtMaterial(mat:T.MeshStandardMaterial,survey:T.Texture){
     float reach=dot(deltaRoad,vec2(-.72514,.68860));
     float south=max(0.,-reach-286.),north=max(0.,reach-385.);
     float spanOffset=24.06*(1.-smoothstep(90.,315.,abs(reach)));
-    float bend=spanOffset+.00069*south*south+.000755*north*north;
+    float setback=2.7*(1.-smoothstep(14.,66.,abs(reach+345.)));
+    float bend=spanOffset+setback+.00069*south*south+.000755*north*north;
     float side=dot(deltaRoad,vec2(-.68860,-.72514))-18.1+.009*min(reach,0.)-bend;
     float shoulder=abs(side);
     float aa=clamp(.62*fwidth(side),.04,2.35);
@@ -126,35 +147,43 @@ export function districtMaterial(mat:T.MeshStandardMaterial,survey:T.Texture){
     float planted=access*(1.-smoothstep(10.,17.,shoulder));
     float tarmac=1.-smoothstep(8.35-aa,8.35+aa,shoulder);
     float median=1.-smoothstep(.77-aa,.77+aa,shoulder);
-    float verge=(1.-smoothstep(.15,1.3,abs(shoulder-8.96)));
-    float line=1.-smoothstep(.072,.072+aa,abs(shoulder-4.55));
-    float laneSegment=fract(reach*.078);
-    float dash=1.-smoothstep(.12,.22,abs(laneSegment-.5));
-    float roadFlicker=1.-smoothstep(.075,.28,fwidth(reach)*.078);
-    dash=mix(.37,dash,roadFlicker);
-    vec3 lane=vec3(.042,.049,.055)*(.79+.31*grit);
-    float tire=abs(fract((shoulder-.79)/3.76)-.5);
-    lane*=.94+.15*smoothstep(.12,.48,tire);
-    lane+=vec3(.24,.23,.22)*dash*line*min(.69,.11/aa);
-    float tireShade=texture2D(groundGrain,land*.028,-.71).g;
-    lane*=.89+1.47*tireShade;
-    vec3 roadBase=mix(vec3(.068,.101,.036)*mottled,lane,tarmac);
-    roadBase=mix(roadBase,vec3(.115,.128,.069),max(median,.82*verge));
-    float curb=1.-smoothstep(.04,.17+aa,abs(shoulder-8.37));
-    roadBase+=vec3(.19,.17,.13)*curb;
-    float medianDirt=1.-smoothstep(.24,1.46,abs(shoulder-9.1));
-    roadBase*=1.-.19*medianDirt;
-    // 085: a weathered median and a narrow pale margin beside the railway.
-    float runOver=texture2D(groundGrain,vec2(side*.178,reach*.013)+dryCover*.09).g;
-    roadBase*=clamp(.75+1.29*runOver+.076*dryStone+.14*debris,.68,1.27);
-    float beds=1.-smoothstep(.68,.86+aa,shoulder);
-    roadBase=mix(roadBase,vec3(.038,.056,.024)*mottled,beds*.8);
-    float crown=1.-smoothstep(.055,.070+aa,abs(shoulder-.91));
-    roadBase+=vec3(.118,.102,.066)*crown;
-    float tirePair=abs(abs(fract((shoulder-.79)/3.77)-.5)-.193);
-    float wear=(1.-smoothstep(.017,.063+aa*.076,tirePair))*tarmac*(1.-median);
-    roadBase*=1.-wear*.16;
-    diffuseColor.rgb=mix(diffuseColor.rgb,roadBase,planted);
+    // Rob Tuytel, Aerial Asphalt 01, Poly Haven (CC0). Two differently
+    // rotated surveys of aggregate break up repeats near the lane edges.
+    vec2 roadUv=vec2(reach*.033+side*.0013,side*.033+.028*sin(reach*.051)+.48);
+    vec2 roadDx=dFdx(roadUv),roadDy=dFdy(roadUv);
+    float roadAA=max(.001,fwidth(reach));
+    float drive=planted*tarmac*(1.-median),chips=0.,paintCover=0.;
+    if(planted>.001){
+     float gritRoad=pow(textureGrad(fieldSoils,vec3(roadUv,0.),roadDx,roadDy).a,2.2);
+     mat2 turnRoad=mat2(4.35,2.77,-2.77,4.35);
+     float pebbleRoad=pow(textureGrad(fieldSoils,vec3(turnRoad*roadUv,0.),turnRoad*roadDx,turnRoad*roadDy).a,2.2);
+     chips=clamp(5.7*gritRoad+2.55*pebbleRoad,.33,2.11);
+     float aggregate=clamp(.31+.79*chips,.53,1.57);
+     float wheelPath=abs(abs(fract((shoulder-.79)/3.76)-.5)-.202);
+     float polished=1.-smoothstep(.011,.092+aa*.13,wheelPath);
+     vec3 lane=vec3(.034,.041,.047)*aggregate*(.93+.75*debris+.09*groundPatch);
+     lane*=1.-.175*polished;
+     // Worn white dashes, narrow median edge, faded yellow outer line.
+     float line=1.-smoothstep(.054,.054+aa,abs(shoulder-4.55));
+     float dash=1.-smoothstep(.136,.16+roadAA*.026,abs(fract(reach*.083)-.5));
+     dash=mix(.32,dash,1.-smoothstep(.82,3.21,roadAA));
+     float inner=1.-smoothstep(.034,.043+aa,abs(shoulder-.986));
+     float outside=1.-smoothstep(.052,.058+aa,abs(shoulder-8.164));
+     float pigment=clamp(.35+.5*aggregate+.21*groundPatch,.46,1.)*min(.88,.112/aa);
+     paintCover=max(line*dash,inner)*pigment;
+     lane=mix(lane,vec3(.354,.358,.344),paintCover);
+     lane=mix(lane,vec3(.482,.309,.057),outside*pigment);
+     lane*=1.-.23*(1.-smoothstep(.014,.15+aa,abs(shoulder-4.626)));
+     lane*=1.-.21*(1.-smoothstep(.12,.8,abs(shoulder-8.32)));
+     vec3 vergeBase=mix(vec3(.107,.114,.056),vec3(.231,.207,.157),.65*mottled);
+     vergeBase*=.41+.41*aggregate+.55*dryStone+1.19*debris;
+     vec3 roadBase=mix(vergeBase,lane,tarmac);
+     roadBase=mix(roadBase,vec3(.065,.071,.036)*aggregate*mottled,median);
+     float curb=1.-smoothstep(.044,.109+aa,abs(shoulder-8.36));
+     roadBase+=vec3(.114,.117,.106)*curb;
+     roadBase*=1.-.43*(1.-smoothstep(.041,.39,abs(shoulder-.77)));
+     diffuseColor.rgb=mix(diffuseColor.rgb,roadBase,planted);
+    }
     // Keep a broken nearshore beach rather than a featureless line where
     // the air-photo coverage stops south of the headland.
     float outerBeach=smoothstep(129.,180.,-local.y)*(1.-smoothstep(368.,497.,-local.y))*
@@ -163,6 +192,13 @@ export function districtMaterial(mat:T.MeshStandardMaterial,survey:T.Texture){
       smoothstep(.68,1.81,hillAltitude+.39*dryCover));
     diffuseColor.rgb=mix(diffuseColor.rgb,beachTone*salt*mottled,outerBeach*.88);
     #include <alphamap_fragment>`)
+   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+    if(drive>.002){
+     // fieldRain comes from installFieldGround on the shared land mesh.
+     float film=fieldRain*clamp(1.06-.37*chips,.42,.98);
+     diffuseColor.rgb*=1.-.29*drive*film;
+     roughnessFactor=mix(roughnessFactor,.84+.031*paintCover-.622*film,drive);
+    }`)
    .replace('#include <aomap_fragment>',`#include <aomap_fragment>
     // The crossing is outside the sun shadow frustum. Intersect the sun
     // ray with its surveyed horizontal deck and soften the rail edges.

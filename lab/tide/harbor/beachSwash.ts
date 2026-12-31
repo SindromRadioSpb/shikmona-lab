@@ -1,11 +1,20 @@
 import * as T from 'three'
 
 // Limits of the surveyed southern beach, in the unrotated harbour frame.
-const west=14,south=-132,width=49,length=110
+const main={west:14,south:-132,width:49,length:110}
+const extension={west:31,south:-243,width:47,length:122}
 export const contactCoordinates=`
- vec2 beachUV(vec2 p){return (p-vec2(${west}.,${south}.))/vec2(${width}.,${length}.);}
+ vec2 beachUV(vec2 p){return (p-vec2(${main.west}.,${main.south}.))/vec2(${main.width}.,${main.length}.);}
+ vec2 southUV(vec2 p){return (p-vec2(${extension.west}.,${extension.south}.))/vec2(${extension.width}.,${extension.length}.);}
+ float southernWash(vec2 p){
+  return smoothstep(124.,137.,-p.y)*(1.-smoothstep(211.,237.,-p.y))*
+   smoothstep(31.,38.,p.x)*(1.-smoothstep(70.,78.,p.x));
+ }
  float swashPhase(vec2 p,float t,float d){
-  return d*1.11+t*1.41+.48*sin(p.y*.16+t*.27)+.34*sin(p.x*.13-p.y*.064);
+  // Low spurs on the southern shelf spread a crest into short tongues.
+  // The wet ground and the water use the same phase at a given station.
+  float bend=southernWash(p)*(.32*sin(.62*p.y+.24*p.x-.39*t)+.16*sin(1.23*p.y+.48*t));
+  return d*1.11+t*1.41+.48*sin(p.y*.16+t*.27)+.34*sin(p.x*.13-p.y*.064)+bend;
  }
  // A short steep front followed by a longer return. No discontinuity
  // at the end of the period, even while a wave group is changing strength.
@@ -25,7 +34,15 @@ export const contactCoordinates=`
  * faces (rather than re-evaluating noise hundreds of thousands of times)
  * gives consistent crossings when the water peels off a bank.
  */
-export function imprintStrand(geometry:T.BufferGeometry,depth:T.DataTexture){
+export function imprintStrand(geometry:T.BufferGeometry,depth:T.DataTexture,extend=false){
+ // Both windows are inside the continuous land mesh. Use the same
+ // opacity channel for a second, independent elevation survey only when
+ // both registrations are requested. RG retains its offshore meaning.
+ raster(geometry,depth,main,2)
+ if(extend)raster(geometry,depth,extension,3)
+ depth.needsUpdate=true
+}
+function raster(geometry:T.BufferGeometry,depth:T.DataTexture,{west,south,width,length}:typeof main,channel:2|3){
  const position=geometry.getAttribute('position'),ix=geometry.getIndex()!.array
  const {width:w,height:h}=depth.image
  const pixels=depth.image.data as Uint8Array
@@ -51,9 +68,8 @@ export function imprintStrand(geometry:T.BufferGeometry,depth:T.DataTexture){
    if(u<-.00001||v<-.00001||u+v>1.00001)continue
    const idx=4*(i+j*w)
    const value=T.MathUtils.clamp((y+v1*u+v2*v+.6)/1.8,0,1)
-   pixels[idx+2]=Math.round(value*255)
-   pixels[idx+3]=255
+   pixels[idx+channel]=Math.round(value*255)
+   if(channel===2)pixels[idx+3]=255
   }
  }
- depth.needsUpdate=true
 }

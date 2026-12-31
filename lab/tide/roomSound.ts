@@ -55,6 +55,9 @@ export function setRoomVolume(v:number){
  }else void sync()
 }
 export const roomVolume=()=>level
+export function coastalOutput(stop?:()=>void){
+ return mix.nearbyOutput(running&&level>0&&visitingWorld()?stop:undefined)
+}
 /** Synthesised steps follow the sound switch and level of the ambience. */
 export function footfall(surface:Ground,kind:'step'|'jump'|'land'|'climb',strength:number){
  if(running&&visitingWorld())mix.footfall(surface,kind,strength)

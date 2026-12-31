@@ -11,13 +11,18 @@ try{
  await page.waitForSelector('#harbor-live[data-ready=true]',{timeout:120000})
  await page.addStyleTag({content:'.tide-view,#visitor-pad,#visitor-actions,#visitor-hint,.harbor-zoom,#harbor-poster{visibility:hidden!important}.harbor-stage{border-radius:0!important}'})
  const canvas=page.locator('#harbor-live canvas').first()
+ const errors=[]
+ page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,420))})
  const places=await page.locator('#visitor-places option').evaluateAll(options=>options.map(o=>o.value))
- for(const light of ['day','rain']){
-  if(light==='rain')await page.click('#harbor-day')
+ for(const light of ['day','sunset','rain']){
+  if(light!=='day')await page.click('#harbor-'+light)
+  if(await page.getAttribute('#harbor-'+light,'aria-pressed')!=='true')throw Error('Unexpected lighting '+light)
   for(const key of places){
    await page.selectOption('#visitor-places',key)
    await page.waitForTimeout(250)
    const png=await canvas.screenshot()
+   if(errors.length)throw Error(errors[0])
+   if(await page.inputValue('#visitor-places')!==key)throw Error('Camera not available '+key)
    const webp=await page.evaluate(async data=>{
     const image=new Image();image.src='data:image/png;base64,'+data;await image.decode()
     const c=document.createElement('canvas');c.width=936;c.height=468

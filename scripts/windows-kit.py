@@ -1,4 +1,7 @@
-"""Carry a verified Windows kit to the current version: python scripts/windows-kit.py PREVIOUS.zip
+"""Carry a verified Windows kit to the current version.
+Usage: python scripts/windows-kit.py PREVIOUS.zip [--coast-preview]
+
+The optional preview keeps its own directory, launcher, credits and media.
 
 Everything outside the site (runtime, teacher PDFs, earlier films and photo
 comparisons) is taken unchanged from the previous kit and checked against its
@@ -11,21 +14,36 @@ import hashlib, json, subprocess, sys
 
 root=Path(__file__).resolve().parents[1]
 version=json.loads((root/'package.json').read_text('utf8'))['version']
-out=root/'release'/version
+preview='--coast-preview' in sys.argv
+out=root/'release'/('living-2027-01-01' if preview else version)
 out.mkdir(parents=True,exist_ok=True)
-target=out/f'Metrology-Lab-{version}-Windows-x64.zip'
+target=out/('Shikmona-Coast-Preview-Windows-x64.zip' if preview else f'Metrology-Lab-{version}-Windows-x64.zip')
 tag=version.replace('.','')
 fresh={'build/lab/'+p.relative_to(root/'build/lab').as_posix():p for p in (root/'build/lab').rglob('*') if p.is_file()}
 fresh['lab/server.mjs']=root/'lab/server.mjs'
 fresh['licenses/Harbor-3D.md']=root/'lab/tide/harbor/CREDITS.md'
 fresh[f'licenses/WORLD-{tag}-RU.md']=root/f'docs/WORLD-{tag}-RU.md'
 fresh[f'licenses/world-{tag}-before-after.jpg']=root/f'docs/world-{tag}-before-after.jpg'
+if preview:
+    # Keep a self-contained, distinctly labelled local build. Never replace
+    # the archived release or drop the older films and teacher's material.
+    for name in ['LIVING-COAST','WORLD-LIVING-RU','COASTAL-LAUNCH','TRAIN-MODEL',
+                 'SHORE-DETAIL','TEL-SHIKMONA','CARMEL-HOMES','FIELD-OBSERVER',
+                 'ROAD-TRAFFIC','SEA-DAFFODIL','SHOREBIRDS','SOUTH-SWASH','ANCHORAGE']:
+        fresh[f'licenses/{name}.md']=root/f'docs/{name}.md'
+    fresh['Start Coast.cmd']=root/'Start Coast.cmd'
+    fresh['Сравнение.html']=out/'Сравнение.html'
+    fresh['Начните здесь.txt']=root/'lab/start-coast.txt'
+    fresh['Shikmona.mp4']=out/'Shikmona.mp4'
+    fresh['licenses/world-living-results.json']=root/'docs/world-living-results.json'
 packed={'.mp4','.mp3','.jpg','.png','.webp','.woff2','.glb','.pdf'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 hashes={}
 temp=target.with_suffix('.zip.partial')
 with ZipFile(sys.argv[1]) as old,ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=4) as new:
     before=json.loads(old.read('manifest.json'))
+    if preview:
+        assert before['version']==version and target.resolve()!=Path(sys.argv[1]).resolve()
     def put(name,data):
         hashes[name]=sha(data)
         new.writestr(name,data,compress_type=ZIP_STORED if Path(name).suffix in packed else ZIP_DEFLATED)
@@ -34,8 +52,14 @@ with ZipFile(sys.argv[1]) as old,ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=4) 
         data=old.read(name)
         assert sha(data)==digest,name
         put(name,data)
-    for name,file in sorted(fresh.items()):put(name,file.read_bytes())
+    for name,file in sorted(fresh.items()):
+        data=file.read_bytes()
+        if preview and name=='licenses/Harbor-3D.md':
+            data=data.replace(b'../../../docs/',b'')
+        put(name,data)
     info=dict(version=version,kit=before['kit'],runtime=before['runtime'],carriedFrom=before['version'],files=hashes)
+    if preview:
+        info['edition']='Living coast / local preview'
     new.writestr('manifest.json',json.dumps(info,ensure_ascii=False,indent=2))
 with TemporaryDirectory(prefix='Проверка комплекта ',dir=root/'build') as dest:
     with ZipFile(temp) as z:z.extractall(dest)

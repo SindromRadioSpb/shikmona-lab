@@ -38,3 +38,11 @@
 ## Движение на побережье
 
 Для балласта использован [Gravel Stones](https://polyhaven.com/a/gravel_stones), [Poly Haven, CC0](https://polyhaven.com/license). Диффузная карта 1K переведена в WebP. Оси путей © OpenStreetMap contributors, [источники и лицензия](yardSurveySources.md). Перепад высот, ограда, шпалы, поезд и его график реконструированы. Подробности приведены в [описании поезда](../../../docs/TRAIN-MODEL.md), [описании судна](../../../docs/COASTAL-LAUNCH.md) и [заметках о прибое](../../../docs/SHORE-DETAIL.md).
+
+## Парк и вечернее освещение
+
+[Описание локальной сборки и полный список изменений](../../../docs/WORLD-LIVING-RU.md). Исходными файлами и лицензиями служат также страницы [парка](../../../docs/TEL-SHIKMONA.md), [полевого поста](../../../docs/FIELD-OBSERVER.md), [кварталов](../../../docs/CARMEL-HOMES.md), [транспорта](../../../docs/ROAD-TRAFFIC.md), [рейда](../../../docs/ANCHORAGE.md), [панкрация](../../../docs/SEA-DAFFODIL.md), [песчанок](../../../docs/SHOREBIRDS.md) и [южного прибоя](../../../docs/SOUTH-SWASH.md).
+
+- Панорама [Industrial Sunset 02 (Pure Sky)](https://polyhaven.com/a/industrial_sunset_02_puresky) от Sergej Majboroda и Jarod Guest, бетон [Brushed Concrete 2](https://polyhaven.com/a/brushed_concrete_2), доски [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks) и асфальт [Aerial Asphalt 01](https://polyhaven.com/a/aerial_asphalt_01) от Poly Haven распространяются под [CC0](https://polyhaven.com/license). Карты перепакованы для автономной сцены.
+- Персонажи из каталога Grab3D распространяются под CC0. В сцене применены оптимизированные модели [бегуньи](https://grab3d.com/models/characters/female-athlete/), [туриста](https://grab3d.com/models/characters/hiker/), [исследовательницы](https://grab3d.com/models/characters/jungle-explorer/) и [двоих](https://grab3d.com/models/characters/business-woman/) [пассажиров](https://grab3d.com/models/characters/man-in-t-shirt/). Анимация и размещение вымышлены.
+- Железнодорожный звук [Train Noise](https://orangefreesounds.com/train-noise/) от Alexander, Orange Free Sounds, 2015, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Вырезан фрагмент, скорректирована громкость, выполнены фильтрация, сведение в моно, перекодирование, пространственное панорамирование и монтаж.

@@ -2,9 +2,12 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import grovesUrl from './distant-groves.glb?url'
-import {coveredSamples} from './distantCentroid'
+import twigsURL from './foliage.png'
+import {canopyGeometry,treeFinish} from './carmelCrowns'
 import {avenuePalm,avenuePalmMaterial} from './avenuePalm'
 import {boulevard} from './distantTerrain'
+import {parkedTraffic} from './avenueTraffic'
+import {roadside} from './roadside'
 import type {Terrain} from './landscapeHabitat'
 import type {RidgeContact} from './ridgeContact'
 import houses from './landscapeCity.json'
@@ -14,13 +17,19 @@ type Sample={matrix:T.Matrix4,color:T.Color}
 type Footprint=[number,number,number[][]]
 
 export async function groveStudies(){
- const asset=await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(grovesUrl)
+ const [asset,twigs]=await Promise.all([
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(grovesUrl),
+  new T.TextureLoader().loadAsync(twigsURL)
+ ])
+ twigs.colorSpace=T.SRGBColorSpace
  function mesh(key:Plant|'Estate'){
   const part=asset.scene.getObjectByName(key)
   if(!(part instanceof T.Mesh))throw Error('Missing district study '+key)
   return part.geometry as T.BufferGeometry
  }
- return {Pine:mesh('Pine'),Carob:mesh('Carob'),Cypress:mesh('Cypress'),RoadPalm:avenuePalm(matchMedia('(pointer: coarse)').matches||innerWidth<650),Estate:mesh('Estate')}
+ const compact=matchMedia('(pointer: coarse)').matches||innerWidth<650
+ const tree=(kind:'Pine'|'Carob'|'Cypress')=>canopyGeometry(mesh(kind),kind,compact)
+ return {twigs,Pine:tree('Pine'),Carob:tree('Carob'),Cypress:tree('Cypress'),RoadPalm:avenuePalm(compact),Estate:mesh('Estate')}
 }
 
 export function districtGroves(studies:Awaited<ReturnType<typeof groveStudies>>,floor:Terrain,
@@ -29,8 +38,7 @@ export function districtGroves(studies:Awaited<ReturnType<typeof groveStudies>>,
  root.name='distant · Carmel districts'
  const compact=matchMedia('(pointer: coarse)').matches||innerWidth<650
  const samples=new Map<string,{kind:Plant|'Estate',items:Sample[]}>()
- const poles:T.Matrix4[]=[]
- const up=new T.Vector3(0,1,0),q=new T.Quaternion(),p=new T.Vector3(),scale=new T.Vector3(),angle=new T.Euler()
+ const q=new T.Quaternion(),p=new T.Vector3(),scale=new T.Vector3(),angle=new T.Euler()
  let state=115100
  const rand=()=>((state=Math.imul(state,1664525)+1013904223|0)>>>0)/4294967296
  const nearby=new Set<number>()
@@ -71,7 +79,6 @@ export function districtGroves(studies:Awaited<ReturnType<typeof groveStudies>>,
   q.setFromEuler(angle.set(0,-direction,Math.atan(grade),'YZX'))
   scale.set(.84+.31*rand(),.87+.24*rand(),.94+.14*rand())
   instance('Estate',new T.Color(colours[Math.floor(rand()*colours.length)]))
-  shade.plant(x,z,3.6,2.7,.92)
  }
  // Existing footprints determine the direction of residential gardens.
  // Stagger their entrances, cypress groups and exposed parking bays.
@@ -121,68 +128,18 @@ export function districtGroves(studies:Awaited<ReturnType<typeof groveStudies>>,
    plant(rand()>.28?'RoadPalm':'Carob',x,z,h)
   }
  }
- for(let t=-581;t<471;t+=31){
-  if(t> -19&&t<31)continue
-  const [x,z]=boulevard(t,0),y=floor(x,z),h=7.73
-  p.set(x,y+h*.49,z);q.identity();scale.set(.133,h,.133)
-  poles.push(new T.Matrix4().compose(p,q,scale))
-  p.y=y+h-.13;q.setFromAxisAngle(up,-.81);scale.set(3.51,.14,.18)
-  poles.push(new T.Matrix4().compose(p,q,scale))
- }
- const lamp=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({name:'distant · roadside lights',color:0x858680,roughness:.73}),poles.length)
- poles.forEach((pose,i)=>lamp.setMatrixAt(i,pose));lamp.name=lamp.material.name
- root.add(lamp)
- const canopy=new T.MeshStandardMaterial({name:'distant · mixed groves',side:T.DoubleSide,alphaToCoverage:true,alphaTest:.29,vertexColors:true,roughness:.91,envMapIntensity:.48,map:bark})
- canopy.onBeforeCompile=s=>{
-  coveredSamples(s)
-  s.uniforms.sprayAtlas={value:leafAtlas}
-  s.vertexShader='centroid varying vec3 crownPoint; centroid varying float clusterLeaf;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   clusterLeaf=step(color.r,color.g);
-   vec3 foot=instanceMatrix[3].xyz;
-   float variant=fract(dot(foot.xz,vec2(.87,-.93)));
-   float lean=position.y*position.y;
-   transformed.x+=lean*(variant-.51)*.19;
-   transformed.z+=lean*(.42-fract(foot.z*.931))*.14;
-   crownPoint=(instanceMatrix*vec4(transformed,1.)).xyz;`)
-  s.fragmentShader='uniform sampler2D sprayAtlas;centroid varying vec3 crownPoint; centroid varying float clusterLeaf;\n'+s.fragmentShader.replace('#include <map_fragment>',`
-   vec2 p=vec2(crownPoint.x+.68*crownPoint.z,crownPoint.y+.31*crownPoint.z)*.16;
-   // Different cross sections of the same canopy are visible to the
-   // eye and water. Rough silhouettes are independent of view azimuth.
-   vec3 grain=texture2D(map,p*.52,-1.58).rgb;
-   vec3 cut=texture2D(map,p*.118+grain.gr*.021,-1.63).rgb;
-   float edge=1.-abs(dot(normalize(vNormal),normalize(vViewPosition)));
-   // Break up the canopy using the existing local crown study. Two
-   // non-aligned phases keep the coarser branch structure at long range.
-   vec2 fold=vec2(crownPoint.x-.42*crownPoint.z,crownPoint.y+.61*crownPoint.z);
-   vec2 canopyTile=vec2(.621,.894)+vec2(.075,.057)*sin(fold*1.47+grain.rg*.87);
-   vec4 sprays=texture2D(sprayAtlas,canopyTile,-1.09);
-   vec2 broadTile=vec2(.122,.892)+vec2(.071,.058)*sin(fold*.69+cut.gr*1.91);
-   vec4 broad=texture2D(sprayAtlas,broadTile,-1.24);
-   float twig=clamp(1.42*sprays.g+1.01*broad.g+.31*sprays.a+.33*broad.a,.03,1.43);
-   float opening=clamp(.44+.51*twig+3.07*(grain.g-.135)+1.63*(cut.r-.117)-.68*edge,0.,1.);
-   float leaf=clusterLeaf;
-   diffuseColor.a*=mix(1.,opening,leaf);
-   float canopyShade=clamp(.08+2.73*grain.g+2.13*cut.r,.31,1.21);
-   float sprayLight=clamp(1.+4.31*(sprays.g-.092)+3.92*(broad.g-.097),.42,1.66);
-   diffuseColor.rgb*=canopyShade*vec3(.99,1.,.93)*mix(.89,(.37+1.08*twig)*sprayLight,leaf);`)
-   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-    vec3 lobe=vec3(grain.r-cut.r,sprays.g-broad.g,twig-.79)*2.79*clusterLeaf;
-    normal=normalize(normal+lobe-dot(lobe,normal)*normal);`)
-   .replace('#include <opaque_fragment>',`
-    outgoingLight+=vec3(.009,.013,.006)*min(1.24,twig);
-    #include <opaque_fragment>`)
- }
+ roadside(root,floor,shade)
+ const canopy=treeFinish(bark,leafAtlas,studies.twigs,wind)
  const streetPalm=avenuePalmMaterial(wind)
- const vehicle=new T.MeshStandardMaterial({flatShading:true,name:'distant · parked vehicles',side:T.DoubleSide,vertexColors:true,roughness:.48})
- vehicle.onBeforeCompile=coveredSamples
  for(const {kind,items} of samples.values()){
-  const batch=new T.InstancedMesh(studies[kind],kind==='Estate'?vehicle:kind==='RoadPalm'?streetPalm:canopy,items.length)
+  if(kind==='Estate'){parkedTraffic(root,items,floor,shade);continue}
+  const batch=new T.InstancedMesh(studies[kind],kind==='RoadPalm'?streetPalm:canopy,items.length)
   batch.name='distant · '+kind
   items.forEach(({matrix,color},i)=>{batch.setMatrixAt(i,matrix);batch.setColorAt(i,color)})
   batch.computeBoundingSphere()
   batch.boundingSphere!.radius+=2
   root.add(batch)
  }
- samples.clear();poles.length=0;nearby.clear()
+ samples.clear();nearby.clear()
  return root
 }

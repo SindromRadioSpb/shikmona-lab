@@ -174,4 +174,4 @@ export function visitorFov(aspect:number,observation?:number){
  if(aspect>=1.5)return observation
  return Math.min(100,T.MathUtils.radToDeg(2*Math.atan(Math.tan(T.MathUtils.degToRad(observation)/2)*1.5/aspect)))
 }
-export const lookScale=(fov:number)=>T.MathUtils.clamp(Math.tan(T.MathUtils.degToRad(fov)/2)/.52,.10,1.13)
+export const lookScale=(fov:number)=>T.MathUtils.clamp(Math.tan(T.MathUtils.degToRad(fov)/2)/.52,.014,1.13)

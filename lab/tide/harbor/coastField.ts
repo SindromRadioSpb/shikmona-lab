@@ -4,10 +4,13 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import modelUrl from './coast-field.glb?url'
 import cardsUrl from './coast-cards.webp'
 import colourUrl from './coast-ground.webp'
+import asphaltUrl from './aerial_asphalt_01_diff_1k.jpg'
 import reliefUrl from './coast-ground-relief.webp'
 import colourSmall from './coast-ground-small.webp'
 import reliefSmall from './coast-ground-relief-small.webp'
 import {boulevard} from './distantTerrain'
+import {insideFence,tell} from './telCut'
+import {isPromenade} from './telPath'
 import {rails} from './railProfile'
 import type {WalkSurface} from './navigation'
 
@@ -69,12 +72,19 @@ const small=()=>matchMedia('(pointer: coarse)').matches||innerWidth<650
 /** Colour layers first, then relief layers. One sampler instead of two keeps
  * the ground shader inside the 16 units that WebGL 2 guarantees. */
 async function layers(urls:string[],anisotropy:number){
- const images=await Promise.all(urls.map(url=>new T.ImageLoader().loadAsync(url))),n=images[0].width
+ const [asphalt,...images]=await Promise.all([asphaltUrl,...urls].map(url=>new T.ImageLoader().loadAsync(url))),n=images[0].width
  const height=images[0].height,data=new Uint8Array(n*height*4*images.length)
  images.forEach((image,i)=>{
   const canvas=document.createElement('canvas');canvas.width=n;canvas.height=height
   const context=canvas.getContext('2d',{willReadFrequently:true})!;context.drawImage(image,0,0)
   data.set(context.getImageData(0,0,n,height).data,i*n*height*4)
+  if(!i){
+   // RGB holds the soil as before. Only slice zero's unused alpha
+   // carries the asphalt luminance, leaving the ground at 16 samplers.
+   context.drawImage(asphalt,0,0,n,n)
+   const rgba=context.getImageData(0,0,n,n).data
+   for(let k=0;k<rgba.length;k+=4)data[k+3]=rgba[k+1]
+  }
  })
  const texture=new T.DataArrayTexture(data,n,n,height/n*images.length)
  texture.format=T.RGBAFormat;texture.colorSpace=T.NoColorSpace
@@ -152,6 +162,20 @@ export function installFieldGround(mat:T.MeshStandardMaterial,assets:Pick<Assets
     earth=mix(earth,sward*vec3(.62,.66,.58),aloft*cover.turf*.62);
     maquis=max(maquis,aloft*smoothstep(.37,.52,crowns+.10*(cover.fine-.5))*cover.turf*.88);
     earth=mix(earth,mix(vec3(.030,.040,.018),vec3(.085,.098,.045),fieldNoise(ss*.83+3.)*.6+.4*cover.fine),maquis*.90);
+    // Gravel and bare soil inside the preserved sectors. Reuse the
+    // scanned field layers: no seventeenth fragment sampler.
+    vec2 pitDelta=ss-vec2(${tell.x.toFixed(3)},${tell.z.toFixed(3)});
+    vec2 pitUV=mat2(.982,-.189,.189,.982)*pitDelta;
+    vec2 rim=abs(pitUV)-vec2(${tell.w.toFixed(3)},${tell.h.toFixed(3)});
+    float archaeology=1.-smoothstep(-1.63,.15,max(rim.x,rim.y)+.52*(cover.fine-.5));
+    if(archaeology>.002){
+     Aggregate chips=soil(4.,ss,1.88,mat2(.6,.8,-.8,.6),reach,gradX,gradY);
+     float debris=clamp(1.16*steep+.79*cover.fine+.6*chips.height-.36,.0,.93);
+     vec3 sediment=mix(bed.tint*vec3(.91,.7,.56),chips.tint*vec3(1.37,1.06,.83),debris);
+     sediment*=.74+.74*chips.height+.28*cover.fine;
+     earth=mix(earth,sediment,archaeology);
+     bed.slope=mix(bed.slope,1.35*chips.slope,debris*archaeology);
+    }
     earth*=mix(vec3(.80),vec3(.46,.47,.48),fieldRain);
     float hold=1.-.45*smoothstep(260.,900.,cameraRange);
     diffuseColor.rgb=mix(diffuseColor.rgb,earth,fieldIn*hold);
@@ -173,7 +197,10 @@ function survey(gl:T.WebGLRenderer,ground:T.Mesh,solids:T.Object3D[],size:number
   vertexShader:attributes+'varying vec4 site;varying float top;void main(){vec3 transformed=position;vec4 w=vec4(position,1.);\n#ifdef USE_INSTANCING\nw=instanceMatrix*w;\n#endif\nw=modelMatrix*w;top=w.y;'+vertex+'gl_Position=projectionMatrix*viewMatrix*w;}',
   fragmentShader:'varying vec4 site;varying float top;void main(){gl_FragColor='+out+';}'})
  const soil=shade('site=vec4(living.x,living.y,bank.x,0.);','attribute vec4 living;attribute vec2 bank;','vec4(top,site.x,site.y,site.z)')
- const built=shade('site=vec4(0.);','','vec4(top,0.,4.,99.)')
+ // The filtered occupancy channel must reject even a small fraction
+ // of a railing or an exclusion mask. Otherwise interpolation drags
+ // nearby grass up to the height of a roof or a temporary mask.
+ const built=shade('site=vec4(0.);','','vec4(0.,0.,4096.,0.)')
  const target=gl.getRenderTarget(),auto=gl.autoClear,shadow=gl.shadowMap.needsUpdate,scene=new T.Scene();scene.matrixWorldAutoUpdate=false
  const clear=gl.getClearColor(new T.Color()),alpha=gl.getClearAlpha()
  gl.setRenderTarget(map);gl.setClearColor(0,0);gl.clear();gl.autoClear=false;gl.shadowMap.needsUpdate=false
@@ -195,8 +222,11 @@ function survey(gl:T.WebGLRenderer,ground:T.Mesh,solids:T.Object3D[],size:number
  const mask=new T.Mesh(new T.BufferGeometry(),built)
  mask.geometry.setAttribute('position',new T.Float32BufferAttribute(corridor,3))
  mask.matrixWorld.copy(ground.matrixWorld)
- draw([ground],soil);draw([...solids,mask],built)
- mask.geometry.dispose()
+ const pit=new T.Mesh(new T.PlaneGeometry(2*tell.w-1,2*tell.h-1),built)
+ pit.position.set(tell.x,42,tell.z);pit.rotation.set(-Math.PI/2,-tell.angle,0,'YXZ')
+ pit.updateMatrixWorld(true)
+ draw([ground],soil);draw([...solids,mask,pit],built)
+ mask.geometry.dispose();pit.geometry.dispose()
  scene.children=[];gl.setRenderTarget(target);gl.setClearColor(clear,alpha);gl.autoClear=auto;gl.shadowMap.needsUpdate=shadow;soil.dispose();built.dispose()
  return map
 }
@@ -230,6 +260,11 @@ function ring(source:T.BufferGeometry,material:T.Material,shared:Shared,span:num
     vec4 site=siteAt(home);Cover cover=coastCover(home,site.y,min(1.,site.z),site.w);
     float built=step(1.02,site.z);
     vec2 edge=abs(home-fieldCentre)/(.5*fieldSpan);float fade=1.-smoothstep(.80,.98,max(edge.x,edge.y));
+    // Never extend the final row of the overhead depth map beyond
+    // the sampled field. The real coast falls away below that row.
+    vec2 margin=min(home-vec2(${field.minX.toFixed(1)},${field.minZ.toFixed(1)}),
+      vec2(${field.maxX.toFixed(1)},${field.maxZ.toFixed(1)})-home);
+    fade*=smoothstep(.34,2.35,min(margin.x,margin.y));
     float eyeRange=distance(home,fieldEye.xz);mat2 turn=fieldTurn(turnLot*6.2832);
     vec3 objectNormal=vec3(0.,1.,0.);fieldTint=vec3(1.);fieldRise=0.;`)
    .replace('#include <begin_vertex>','vec3 transformed=position;\n'+vertex)
@@ -346,7 +381,7 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
   // Several crowns close into one mound, tallest in the middle.
   for(let m=0,crowns=verge?2+Math.floor(rand()*3):1+Math.floor(rand()*4),cx=x,cz=z;m<crowns;m++){
   const x=m?cx+(rand()-.5)*2.1*kind.h[1]:cx,z=m?cz+(rand()-.5)*2.1*kind.h[1]:cz,y=floor(x,z)
-  if(m&&(y<1||habitat(x,z).path>.3||!free(x,z,y)))continue
+  if(m&&(y<1||isPromenade(x,z,1.12)||insideFence(x,z,.82)||habitat(x,z).path>.3||!free(x,z,y)))continue
   const tall=T.MathUtils.lerp(kind.h[0],kind.h[1],rand()**1.5)*(.62+.38*shelter)*(m?.62+.3*rand():1),grow=tall/(kind.size*.9-kind.sink)*(k===2?1.25:1)
   const wide=grow*(1.05+.35*rand()),reach=kind.size*.36*wide
   const v=.80+.42*rand(),tint=new T.Color(kind.hue[0]*v*(1+.22*c.dry),kind.hue[1]*v,kind.hue[2]*v)
@@ -399,7 +434,7 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
   set++
   for(let i=0,n=2+Math.floor(rand()*5);i<n;i++){
    const a=rand()*6.28,r=i?.5+rand()*1.7:0,xx=x+r*Math.cos(a),zz=z+r*Math.sin(a),y=floor(xx,zz)
-   if(y<.9||!free(xx,zz,y))continue
+   if(y<.9||isPromenade(xx,zz,1.1)||insideFence(xx,zz,.32)||!free(xx,zz,y))continue
    const k=Math.floor(rand()*4),s=(i?1.2+2.6*rand():3.1+3.3*rand()),m=new T.Matrix4().compose(new T.Vector3(xx,y-.028*s,zz),turned(rand()*6.28,.35),new T.Vector3(s*(1+.35*rand()),s*(.8+.4*rand()),s))
    rocks[k].push(m);shade.plant(xx,zz,.19*s,.18*s,.8)
    if(s>1.9){
@@ -418,7 +453,7 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
  return {group,counts:{shrubs:stands.map(s=>s.length),rocks:rocks.map(r=>r.length)},
   update(camera:T.Camera){
    const eye=shared.fieldEye.value.setFromMatrixPosition(camera.matrixWorld)
-   const close=eye.y<30&&inField(eye.x,eye.z)
+   const close=eye.y<30&&eye.z>field.minZ&&eye.z<field.maxZ&&eye.x>field.minX+4&&eye.x<field.maxX
    camera.getWorldDirection(view);const flat=Math.hypot(view.x,view.z)||1
    for(const r of rings){r.mesh.visible=close;const k=r.span*r.ahead/flat;r.centre.value.set(eye.x+view.x*k,eye.z+view.z*k)}
    if(last.distanceToSquared(eye)<1.2)return

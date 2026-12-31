@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {beachScans,installBeachMaterial} from './beachSurface'
 import {imprintStrand} from './beachSwash'
-import {shellBank,shingleContact} from './beachClasts'
+import {shellBank,shingleContact,stoneGrain} from './beachClasts'
 import {loadSpecimens,duneFlowers} from './littoral'
 import {registerChannel} from './marineSeaChannel'
 import {stormDeposits} from './beachWrack'
@@ -40,7 +40,7 @@ export function installStrandSurface(terrain:T.Group,maps:CoastMaps&{apron:T.Dat
  const contact=shingleContact(maps.apron)
  terrain.traverse(node=>{
   if(!(node instanceof T.Mesh)||!node.geometry.getAttribute('bank'))return
-  imprintStrand(node.geometry,maps.terrainDepth)
+  imprintStrand(node.geometry,maps.terrainDepth,true)
   installBeachMaterial(node.material as T.MeshStandardMaterial,maps,time,contact)
  })
  terrain.add(duneFlowers(groundHeight,maps.specimens.herbs,time),strandFragments(maps),shellBank(groundHeight,maps.capping,contact,maps.compact))
@@ -89,28 +89,30 @@ function strandFragments(maps:CoastMaps&{capping:T.Texture}){
   }
  }
  const geom=new T.IcosahedronGeometry(1,1),p=geom.getAttribute('position')
+ const radial=geom.getAttribute('normal').clone()
  for(let i=0;i<p.count;i++){
   const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
   p.setXYZ(i,x+.16*z*z,y+.26*z*z-.14*x,z*(1.+.13*x))
+  radial.setXYZ(i,x+.14*y-.13*z*z,y,z*(1.-.32*x-.52*y))
  }
  geom.computeVertexNormals()
  // Softened fracture normals and stone grain carry down to the nearest
  // shell. Sample scales remain in metres across all instance sizes.
- const normals=geom.getAttribute('normal'),v=new T.Vector3(),radial=new T.Vector3()
+ const normals=geom.getAttribute('normal'),v=new T.Vector3(),slope=new T.Vector3()
  for(let i=0;i<p.count;i++){
-  v.fromBufferAttribute(normals,i).lerp(radial.fromBufferAttribute(p,i).normalize(),.72).normalize()
+  v.fromBufferAttribute(normals,i).lerp(slope.fromBufferAttribute(radial,i).normalize(),.95).normalize()
   normals.setXYZ(i,v.x,v.y,v.z)
  }
- const mat=new T.MeshStandardMaterial({roughness:.82,map:maps.rockSurface})
+ const mat=new T.MeshStandardMaterial({roughness:.82,map:maps.capping})
  mat.onBeforeCompile=s=>{
-  s.vertexShader='varying vec3 shellPos;varying float contactLight;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
-   shellPos=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
-   contactLight=smoothstep(-.34,.64,position.y);
-   vMapUv=shellPos.xz*4.12+shellPos.y*vec2(1.4,2.1);`)
-  s.fragmentShader='varying vec3 shellPos;varying float contactLight;\n'+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-   diffuseColor.rgb*=vec3(1.79,1.95,2.16)*(.52+.62*contactLight);`)
+  s.vertexShader='varying vec3 grainPoint;varying float contactLight;\n'+s.vertexShader.replace('#include <uv_vertex>',`#include <uv_vertex>
+   grainPoint=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+   contactLight=smoothstep(-.34,.64,position.y);`)
+  stoneGrain(s)
+  s.fragmentShader='varying float contactLight;\n'+s.fragmentShader
    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-    roughnessFactor=mix(.42,.83,smoothstep(.0,.25,shellPos.y));`)
+    diffuseColor.rgb*=vec3(.63,.576,.491)*(.48+.67*contactLight);
+    roughnessFactor=mix(.38,.80,smoothstep(.0,.25,grainPoint.y))+.077*(value-1.);`)
  }
  const bed=new T.InstancedMesh(geom,mat,positions.length)
  positions.forEach((m,i)=>{bed.setMatrixAt(i,m);bed.setColorAt(i,shades[i])})
