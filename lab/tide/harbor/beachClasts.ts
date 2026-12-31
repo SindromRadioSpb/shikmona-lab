@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type {Terrain} from './landscapeHabitat'
+import {gardenRandom} from './gardenSprigs'
 import shoreline from './landscapeShoreline.json'
 
 /** Fractured high points on the shell bank of photograph 162. The crest
@@ -52,11 +53,36 @@ function valve(){
  return geom
 }
 
-export function shellBank(height:Terrain,rock:T.Texture){
+// The terrain already uses all 16 fragment samplers. RG receives the
+// apron imprint at shader compilation; BA holds two successive 40 m
+// stretches of shingle. No extra texture unit or shadow draw.
+export function shingleContact(apron:T.DataTexture){
+ const {width:w,height:h}=apron.image
+ const map=new T.DataTexture(new Uint8Array(w*h*4),w,h,T.RGBAFormat)
+ map.magFilter=map.minFilter=T.LinearFilter
+ map.needsUpdate=true
+ return map
+}
+
+export function seatGrain(map:T.DataTexture,x:number,z:number,r:number){
+ const {width:w,height:h}=map.image,pixels=map.image.data as Uint8Array
+ const scale=h/32,u=(x-16)*scale-.5,v=(z+112)*w/40-.5
+ const radius=Math.max(1.1,r*scale*1.92),strength=Math.min(1,1.6*r*scale)
+ const right=Math.min(h-1,Math.floor(u+radius)),bottom=Math.min(2*w-1,Math.floor(v+radius))
+ for(let j=Math.max(0,Math.ceil(v-radius));j<=bottom;j++){
+  const dy=(j-v)/radius
+  for(let i=Math.max(0,Math.ceil(u-radius));i<=right;i++){
+   const dx=(i-u)/radius,weight=1-dx*dx-dy*dy,k=4*(i*w+j%w)+(j<w?2:3)
+   if(weight>0)pixels[k]=Math.max(pixels[k],Math.round(255*weight*strength))
+  }
+ }
+}
+
+export function shellBank(height:Terrain,rock:T.Texture,contact:T.DataTexture,compact:boolean){
  const root=new T.Group()
  root.name='Broken shell and pebble strand'
  const cs=Math.cos(38*Math.PI/180),sn=Math.sin(38*Math.PI/180)
- const mobile=matchMedia('(pointer: coarse)').matches||innerWidth<650
+ const mobile=compact
  const stop=mobile?8:14
  const geom=clastShape(),ribs=valve()
  const mat=new T.MeshStandardMaterial({vertexColors:true,map:rock,roughness:.88})
@@ -66,6 +92,9 @@ export function shellBank(height:Terrain,rock:T.Texture){
   s.vertexShader='uniform float shellLimit;varying vec3 grainPoint;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    float split=fract(instanceMatrix[3].x*10.53+instanceMatrix[3].z*14.67);
    float curl=smoothstep(.37,.94,split);
+   float wash=1.-smoothstep(.13,.56,instanceMatrix[3].y+modelMatrix[3].y);
+   curl*=1.-.89*wash;
+   transformed.x+=.13*wash*position.z*position.z;
    // Mix chipped pebbles and concave flakes. Only the protruding cap
    // bends. The underside continues into the actual sloped gravel.
    transformed.y-=curl*max(0.,1.-length(position.xz)*1.48)*1.42;
@@ -78,6 +107,8 @@ export function shellBank(height:Terrain,rock:T.Texture){
    vec3 grit=texture2D(map,grainPoint.xz*6.2+grainPoint.y*vec2(2.43,1.37)).rgb;
    float value=clamp(.44+3.65*dot(grit,vec3(.33,.49,.18)),.43,1.37);
    diffuseColor.rgb*=value*vec3(1.,.975,.913);`)
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+    roughnessFactor=mix(.31+.13*value,roughnessFactor,smoothstep(.11,.44,grainPoint.y));`)
  }
  const shell=mat.clone()
  shell.name='Weathered shell valves';shell.side=T.DoubleSide
@@ -86,8 +117,9 @@ export function shellBank(height:Terrain,rock:T.Texture){
   s.vertexShader=s.vertexShader.replace('float curl=smoothstep(.37,.94,split);','float curl=.0;')
  }
  const pos=new T.Vector3(),size=new T.Vector3(),spin=new T.Quaternion(),matrix=new T.Matrix4(),angle=new T.Euler()
- const rgb=new T.Color()
+ const rgb=new T.Color(),rgbNeutral=new T.Color(0x928675)
  const colours=[0x413932,0x695343,0x796858,0x8d6e51,0xba976a,0xb5a68c,0xe5c79e,0xdaaf7f,0xe5d4b7,0xf3e8d3,0xfaf0df]
+ const beachStone=[0x4f493d,0x604438,0x716e62,0x946e52,0xbca27e,0xcec7b2,0xe1cbad,0xeee2c8]
  let state=168435
  const rand=()=>((state=Math.imul(1664525,state)+1013904223|0)>>>0)/4294967296
  const edge=(z:number)=>{
@@ -117,6 +149,7 @@ export function shellBank(height:Terrain,rock:T.Texture){
    spin.setFromEuler(angle.set((rand()-.5)*1.18,6.28*rand(),(rand()-.5)*1.21,'YXZ'))
    size.set(r,rise,r*(.43+.58*rand()))
    matrix.compose(pos,spin,size)
+   seatGrain(contact,x,z,r)
    const isShell=j%11===3
    if(isShell){
     size.set(1.17*r,.54*r,r)
@@ -130,6 +163,33 @@ export function shellBank(height:Terrain,rock:T.Texture){
     rgb.lerp(new T.Color(0xffedc9),.64)
     pales.push(rgb.r,rgb.g,rgb.b)
    }else tints.push(rgb.r,rgb.g,rgb.b)
+  }
+  // Flattened pebbles and shell fragments stranded in broken fans below
+  // the dry crest. Use its existing LOD and instance buffers. Sampling
+  // the whole fan before mobile thinning keeps matching stones in place.
+  const wash=gardenRandom(56377+start)
+  for(let i=0;i<46;i++){
+   const center=start+6*wash(),drift=wash()<.65?1.45+.53*Math.sin(center*.89)+.55*wash():.25+2.68*wash()
+   const extent=.37+1.49*wash(),width=.12+.41*wash(),bend=.55*(wash()-.5)
+   const n=8+Math.floor(32*wash()),tone=.21*(wash()-.5)
+   for(let j=0;j<n;j++){
+    const along=(wash()-.5)*extent,z=center+along
+    const d=drift+bend*along+(wash()+wash()-1)*width,x=edge(z)-d
+    const r=.011+.041*wash()**1.95,yaw=6.28*wash(),rise=.22+.36*wash(),aspect=.47+.41*wash()
+    const light=wash()+tone,angleJitter=wash()-.5
+    if(mobile&&j%2===1)continue
+    const X=9+cs*x-sn*z,Z=6+sn*x+cs*z,y=height(X,Z)
+    if(y<-.04||y>.66)continue
+    seatGrain(contact,x,z,r)
+    const pitch=Math.atan2(height(X+r*Math.cos(yaw),Z-r*Math.sin(yaw))-y,r)
+    pos.set(X,y+.0008,Z).sub(origin)
+    spin.setFromEuler(angle.set(.63*angleJitter,yaw,pitch,'YXZ'))
+    size.set(r,r*rise,r*aspect)
+    rows.push(...matrix.compose(pos,spin,size).elements)
+    const color=beachStone[T.MathUtils.clamp(Math.floor(light*beachStone.length),0,beachStone.length-1)]
+    rgb.setHex(color).lerp(rgbNeutral,.13).multiplyScalar(.45+.40*T.MathUtils.smoothstep(y,.07,.46))
+    tints.push(rgb.r,rgb.g,rgb.b)
+   }
   }
   if(!rows.length)continue
   const bed=new T.InstancedMesh(geom,mat,rows.length/16)

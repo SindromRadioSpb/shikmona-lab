@@ -3,6 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import grovesUrl from './distant-groves.glb?url'
 import {coveredSamples} from './distantCentroid'
+import {avenuePalm,avenuePalmMaterial} from './avenuePalm'
 import {boulevard} from './distantTerrain'
 import type {Terrain} from './landscapeHabitat'
 import type {RidgeContact} from './ridgeContact'
@@ -19,11 +20,11 @@ export async function groveStudies(){
   if(!(part instanceof T.Mesh))throw Error('Missing district study '+key)
   return part.geometry as T.BufferGeometry
  }
- return {Pine:mesh('Pine'),Carob:mesh('Carob'),Cypress:mesh('Cypress'),RoadPalm:mesh('RoadPalm'),Estate:mesh('Estate')}
+ return {Pine:mesh('Pine'),Carob:mesh('Carob'),Cypress:mesh('Cypress'),RoadPalm:avenuePalm(matchMedia('(pointer: coarse)').matches||innerWidth<650),Estate:mesh('Estate')}
 }
 
 export function districtGroves(studies:Awaited<ReturnType<typeof groveStudies>>,floor:Terrain,
- blocked:(x:number,z:number)=>number,shade:RidgeContact,bark:T.Texture,leafAtlas:T.Texture){
+ blocked:(x:number,z:number)=>number,shade:RidgeContact,bark:T.Texture,leafAtlas:T.Texture,wind:{value:number}){
  const root=new T.Group()
  root.name='distant · Carmel districts'
  const compact=matchMedia('(pointer: coarse)').matches||innerWidth<650
@@ -171,8 +172,7 @@ export function districtGroves(studies:Awaited<ReturnType<typeof groveStudies>>,
     outgoingLight+=vec3(.009,.013,.006)*min(1.24,twig);
     #include <opaque_fragment>`)
  }
- const streetPalm=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.83,envMapIntensity:.76,name:"distant · avenue palms"})
- streetPalm.onBeforeCompile=coveredSamples
+ const streetPalm=avenuePalmMaterial(wind)
  const vehicle=new T.MeshStandardMaterial({flatShading:true,name:'distant · parked vehicles',side:T.DoubleSide,vertexColors:true,roughness:.48})
  vehicle.onBeforeCompile=coveredSamples
  for(const {kind,items} of samples.values()){

@@ -137,7 +137,7 @@ export async function siteYard(height:(x:number,z:number)=>number){
   }
   mesh.castShadow=mesh.receiveShadow=true;group.add(mesh);list.forEach(g=>g.dispose())
  }
- group.add(await yardSurvey(height),coastalTransit(height));cube.dispose();return group
+ group.add(...await Promise.all([yardSurvey(height),coastalTransit(height)]));cube.dispose();return group
 }
 /** The imported service range also contains the old barrel roof, a solid
  * support block and part of its ribs. Preserve the podium, adjacent office

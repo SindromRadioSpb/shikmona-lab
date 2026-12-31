@@ -1,14 +1,16 @@
 import * as T from 'three'
+import {rails} from './railProfile'
+import gravelUrl from './rail-gravel.webp'
 import data from './yardSurveyTransit.json'
 
 /** Coastal railway and road footbridge observed from Carmel in 047/085.
  * The alignments come from OSM. Deck elevation, cross sections, finishes and rail profiles are approximate.
  */
-export function coastalTransit(ground:(x:number,z:number)=>number){
+export async function coastalTransit(ground:(x:number,z:number)=>number){
  const group=new T.Group();group.name='Coastal transport corridor'
  const parts=new Map<string,{color:number,metal:number,mats:T.Matrix4[]}>()
  const position=new T.Vector3(),scale=new T.Vector3(),quat=new T.Quaternion(),direction=new T.Vector3(),up=new T.Vector3(0,1,0)
- const ballast:number[]=[],ballastUV:number[]=[]
+ const ballast:number[]=[],ballastUV:number[]=[],trackId:number[]=[]
  function matrix(key:string,color:number,metal:number){
   let entry=parts.get(key);if(!entry){entry={color,metal,mats:[]};parts.set(key,entry)}
   entry.mats.push(new T.Matrix4().compose(position,quat,scale))
@@ -24,46 +26,95 @@ export function coastalTransit(ground:(x:number,z:number)=>number){
  function column(key:string,color:number,metal:number,p:T.Vector3,dx:number,dy:number,dz:number){
   position.copy(p);quat.identity();scale.set(dx,dy,dz);matrix(key,color,metal)
  }
- let trackIndex=0
- for(const route of data.tracks){
-  let run=0
-  for(let i=1;i<route.length;i++){
-   const a=route[i-1],b=route[i],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz)
-   if(length<.01)continue
-   const nx=-dz/length,nz=dx/length,count=Math.ceil(length/7)
-   const at=(t:number,s:number,h:number)=>{
-    const x=a[0]+dx*t+nx*s,z=a[1]+dz*t+nz*s
-    return new T.Vector3(x,ground(x,z)+h,z)
-   }
-   for(let k=0;k<count;k++){
-    const t=k/count,u=(k+1)/count
-    for(const [f,s] of [[t,-2.14],[t,2.14],[u,2.14],[t,-2.14],[u,2.14],[u,-2.14]]){
-     const p=at(f,s,.115);ballast.push(p.x,p.y,p.z);ballastUV.push(run+length*f,s)
-    }
-    for(const s of [-.725,.725])beam('rail',0x675a4e,.42,at(t,s,.19),at(u,s,.19),.081,.11)
-   }
-   if(trackIndex===0){
-    for(let along=Math.ceil(run/53)*53;along<run+length;along+=53){
-     const base=at((along-run)/length,-3.18,0),p=base.clone();p.y+=2.45
-     column('poles',0x949690,.31,p,.13,4.9,.13)
+ const fence:number[]=[],meshUV:number[]=[]
+ for(const [line,{sample,start,end}] of rails.entries()){
+  const outside=line===0?1:-1
+  // Tie spacing is measured along the line. The raised shoulders share
+  // their cross section with the ballast texture and taper into the soil.
+  const profile=[[-2.67,-.55],[-1.79,-.13],[1.79,-.13],[2.67,-.55]]
+  for(let d=start;d<end;d+=6){
+   const next=Math.min(d+6,end)
+   const at=(t:number,s:number,h:number)=>sample(t,new T.Vector3(),s,h)
+   for(let j=1;j<profile.length;j++){
+    for(const [t,index] of [[d,j-1],[d,j],[next,j-1],[d,j],[next,j],[next,j-1]]){
+     const [s,h]=profile[index],p=at(t,s,h)
+     ballast.push(p.x,p.y,p.z);ballastUV.push(t,s);trackId.push(line)
     }
    }
-   run+=length
+   for(const s of [-.7525,.7525])beam('rail',0x665246,.56,at(d,s,-.062),at(next,s,-.062),.07,.125)
+   if(d> -545&&d<155){
+    for(let t=Math.ceil(d/.63)*.63;t<next-.0001;t+=.63){
+     beam('concrete sleepers',0x898276,.03,at(t,-1.29,-.128),at(t,1.29,-.128),.25,.073)
+     for(const side of [-1,1])beam('rail seats',0x493d33,.41,at(t,side*.62,-.082),at(t,side*.89,-.082),.163,.048)
+    }
+   }
+   if(d< -720||d>522)continue
+   // Beyond the field this is subpixel. Keep a welded mesh barrier along
+   // both sides of the accessible section, including the bend by the park.
+   const edge=outside*3.86
+   for(const [t,h] of [[d,-.61],[next,-.61],[d,1.54],[d,1.54],[next,-.61],[next,1.54]]){
+    const p=at(t,edge,h);fence.push(p.x,p.y,p.z);meshUV.push(t,h)
+   }
+   for(const t of [d,d+3]){
+    column('galvanised posts',0x686a65,.34,at(t,edge,.565),.062,2.15,.062)
+    column('footings',0x938a79,.04,at(t,edge,-.42),.21,.26,.21)
+   }
+   for(const h of [1.53,-.31])beam('galvanised posts',0x686a65,.34,at(d,edge,h),at(next,edge,h),.043,.048)
   }
-  trackIndex++
+  for(let d=-655;d<480;d+=97){
+   const s=outside*3.17
+   column('markers',0xd3cbb7,.07,sample(d,undefined,s,.04),.14,1.1,.14)
+   column('reflectors',0x423830,.16,sample(d,undefined,s,.43),.149,.135,.149)
+  }
  }
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(ballast,3));geo.setAttribute('uv',new T.Float32BufferAttribute(ballastUV,2));geo.computeVertexNormals()
- const stone=new T.MeshStandardMaterial({color:0x605b52,roughness:.95,side:T.DoubleSide})
+ geo.setAttribute('trackId',new T.Float32BufferAttribute(trackId,1))
+ const grain=await new T.TextureLoader().loadAsync(gravelUrl)
+ grain.colorSpace=T.SRGBColorSpace;grain.wrapS=grain.wrapT=T.RepeatWrapping;grain.anisotropy=8
+ const stone=new T.MeshStandardMaterial({color:0x988e83,map:grain,roughness:.95,side:T.DoubleSide})
+ // The sun map is centred on the institute. Project the gap between
+ // the running gear and the carriage roof onto the ballast instead.
+ const spans=new T.Vector4(-5000,-5000,-5000,-5000)
+ stone.userData.railSpans=spans
  stone.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec2 track;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntrack=uv;')
-  shader.fragmentShader='varying vec2 track;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   float noise=fract(sin(dot(floor(track*14.1),vec2(23.79,81.44)))*27541.8);
-   float edge=clamp(fwidth(track.x/.63),.016,.65);
-   float ties=(1.-smoothstep(.13,.17+edge,abs(fract(track.x/.63)-.5)))*(1.-smoothstep(1.23,1.28,abs(track.y)));
-   diffuseColor.rgb*=.72+.41*noise;
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.063,.056,.047),ties*.76);`)
+  shader.uniforms.railSpans={value:spans}
+  shader.vertexShader='attribute float trackId;varying float lineId;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlineId=trackId;')
+  shader.fragmentShader='uniform vec4 railSpans;varying float lineId;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+   vec2 track=vMapUv;
+   vec3 grit=texture2D(map,track*.31).rgb;
+   float stoneTint=texture2D(map,track*.038).g;
+   vec3 rock=diffuseColor.rgb*(.076+2.34*grit)*(.54+stoneTint*2.);
+   float edge=fwidth(track.x/.63);
+   float ties=(1.-smoothstep(.16,.24+min(edge,.23),abs(fract(track.x/.63)-.5)));
+   ties=mix(ties,.39,smoothstep(.19,.73,edge))*(1.-smoothstep(1.21,1.34,abs(track.y)));
+   float foot=abs(abs(track.y)-.7525);
+   float rust=1.-smoothstep(.055,.42,foot);
+   diffuseColor.rgb=mix(rock,vec3(.145,.131,.115)*(.72+.74*grit),ties*.84);
+   diffuseColor.rgb*=1.-rust*vec3(.34,.48,.55);
+   diffuseColor.rgb*=.64+.36*smoothstep(0.,.13,foot);
+   vec2 extent=mix(railSpans.xy,railSpans.zw,lineId);
+   float inside=min(track.x-extent.x,extent.y-track.x);
+   float shade=smoothstep(-.4,.7,inside)*(1.-smoothstep(1.83,2.12,abs(track.y-.54)));
+   diffuseColor.rgb*=1.-shade*vec3(.62,.59,.54);
+  `)
  }
- group.add(new T.Mesh(geo,stone))
+ const bed=new T.Mesh(geo,stone);bed.name='Rail ballast';bed.receiveShadow=true;group.add(bed)
+ const wire=new T.BufferGeometry()
+ wire.setAttribute('position',new T.Float32BufferAttribute(fence,3))
+ wire.setAttribute('uv',new T.Float32BufferAttribute(meshUV,2))
+ wire.computeVertexNormals()
+ const zinc=new T.MeshStandardMaterial({color:0x545956,roughness:.68,metalness:.42,side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true})
+ zinc.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec2 grid;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ngrid=uv;')
+  shader.fragmentShader='varying vec2 grid;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   vec2 m=grid*vec2(15.,5.3);
+   vec2 w=max(fwidth(m),vec2(.025));
+   vec2 fine=1.-smoothstep(vec2(0.),w,abs(fract(m)-.5));
+   vec2 strand=mix(fine*min(vec2(1.),vec2(.055,.025)/w),vec2(.055,.025),smoothstep(.3,.8,w));
+   diffuseColor.a=min(1.,strand.x+strand.y+.03);
+  `)
+ }
+ const barrier=new T.Mesh(wire,zinc);barrier.name='Railway perimeter';group.add(barrier)
  const [landSteps,crossing,seaSteps]=data.bridge
  const deck=14.8
  for(const [k,line] of [landSteps,crossing,seaSteps].entries()){
@@ -105,7 +156,9 @@ export function coastalTransit(ground:(x:number,z:number)=>number){
  }
  for(const [key,part] of parts){
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({color:part.color,roughness:part.metal>.5?.5:.79,metalness:part.metal}),part.mats.length)
-  part.mats.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.name=key;mesh.receiveShadow=true;group.add(mesh)
+  part.mats.forEach((m,i)=>mesh.setMatrixAt(i,m));mesh.name=key;mesh.receiveShadow=true
+  mesh.castShadow=key==='galvanised posts'||key==='markers'||key==='rail'
+  group.add(mesh)
  }
  return group
 }

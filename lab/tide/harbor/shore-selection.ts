@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {beachScans,installBeachMaterial} from './beachSurface'
 import {imprintStrand} from './beachSwash'
-import {shellBank} from './beachClasts'
+import {shellBank,shingleContact} from './beachClasts'
 import {loadSpecimens,duneFlowers} from './littoral'
 import {registerChannel} from './marineSeaChannel'
 import {stormDeposits} from './beachWrack'
@@ -37,12 +37,13 @@ type CoastMaps=Awaited<ReturnType<typeof selectedCoastMaps>>
 
 /** The DEM is in map metres; the shore and the wave field live in scene metres. */
 export function installStrandSurface(terrain:T.Group,maps:CoastMaps&{apron:T.DataTexture,capping:T.Texture,terrainDepth:T.DataTexture},time:{value:number}){
+ const contact=shingleContact(maps.apron)
  terrain.traverse(node=>{
   if(!(node instanceof T.Mesh)||!node.geometry.getAttribute('bank'))return
   imprintStrand(node.geometry,maps.terrainDepth)
-  installBeachMaterial(node.material as T.MeshStandardMaterial,maps,time)
+  installBeachMaterial(node.material as T.MeshStandardMaterial,maps,time,contact)
  })
- terrain.add(duneFlowers(groundHeight,maps.specimens.herbs,time),strandFragments(maps),shellBank(groundHeight,maps.capping))
+ terrain.add(duneFlowers(groundHeight,maps.specimens.herbs,time),strandFragments(maps),shellBank(groundHeight,maps.capping,contact,maps.compact))
 }
 
 function strandFragments(maps:CoastMaps&{capping:T.Texture}){

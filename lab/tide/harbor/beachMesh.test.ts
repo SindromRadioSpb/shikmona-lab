@@ -2,8 +2,37 @@ import {describe,it,expect} from 'vitest'
 import * as T from 'three'
 import {imprintStrand} from './beachSwash'
 import {tileFaces,triangleSurface} from './beachMesh'
+import {seatGrain,shingleContact} from './beachClasts'
+import {installBeachMaterial} from './beachSurface'
 
 describe('coastal elevation',()=>{
+ it('packs both 40 m shingle strips alongside the final slip imprint, without a new sampler',()=>{
+  const w=1024,h=640,source=new Uint8Array(w*h*2)
+  const apron=new T.DataTexture(source,w,h,T.RGFormat)
+  const contact=shingleContact(apron),data=contact.image.data as Uint8Array
+  const stamp=(z:number)=>seatGrain(contact,28,z,.054)
+  const index=(z:number)=>4*(Math.floor((28-16)*h/32)*w+Math.floor((z+112)*w/40)%w)
+  stamp(-88)
+  expect(data[index(-88)+2]).toBeGreaterThan(130)
+  expect(data[index(-48)+3]).toBe(0)
+  stamp(-48)
+  expect(data[index(-48)+3]).toBeGreaterThan(130)
+  stamp(-72)
+  expect(data[index(-72.01)+2]).toBeGreaterThan(100)
+  expect(data[index(-71.99)+3]).toBeGreaterThan(100)
+  const mat=new T.MeshStandardMaterial(),shellColour=new T.Texture<HTMLImageElement>(),shellRelief=new T.Texture<HTMLImageElement>()
+  installBeachMaterial(mat,{apron,shellColour,shellRelief,compact:true},{value:0},contact)
+  // Shore geometry can still add new imprints before shader compilation.
+  const k=index(-88)
+  source[k/2]=218;source[k/2+1]=82
+  const shader={vertexShader:'',fragmentShader:'',uniforms:{}} as Parameters<typeof mat.onBeforeCompile>[0]
+  mat.onBeforeCompile(shader,{} as T.WebGLRenderer)
+  expect(shader.uniforms.rockTide.value).toBe(contact)
+  expect(shader.uniforms.shadeLimit.value).toBe(8)
+  expect([data[k],data[k+1]]).toEqual([218,82])
+  expect(data[k+2]).toBeGreaterThan(130)
+  expect(data[k+3]).toBeGreaterThan(130)
+ })
  it('shares all transition vertices with the fine edge and covers exactly one tile',()=>{
   for(const n of [1,2,4,8,16]){
    const xyz:number[]=[],faces:number[]=[],seen=new Map<number,number>()

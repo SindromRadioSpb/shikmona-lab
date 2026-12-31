@@ -7,6 +7,8 @@ import colourUrl from './coast-ground.webp'
 import reliefUrl from './coast-ground-relief.webp'
 import colourSmall from './coast-ground-small.webp'
 import reliefSmall from './coast-ground-relief-small.webp'
+import {boulevard} from './distantTerrain'
+import {rails} from './railProfile'
 import type {WalkSurface} from './navigation'
 
 /** The open coast between the storm berm and the foot of Carmel.
@@ -177,7 +179,24 @@ function survey(gl:T.WebGLRenderer,ground:T.Mesh,solids:T.Object3D[],size:number
  gl.setRenderTarget(map);gl.setClearColor(0,0);gl.clear();gl.autoClear=false;gl.shadowMap.needsUpdate=false
  // Borrow the objects for one draw. Their real parents are untouched.
  const draw=(objects:T.Object3D[],material:T.Material)=>{scene.children=objects;scene.overrideMaterial=material;gl.render(scene,cam)}
- draw([ground],soil);draw(solids,built)
+ // The boulevard is painted on the terrain. Mask its carriageways and
+ // the space between the rails in this one overhead pass, before seeding.
+ const corridor:number[]=[]
+ for(let d=-570;d<70;d+=4){
+  for(const [t,side] of [[d,-1],[d,1],[d+4,-1],[d+4,-1],[d,1],[d+4,1]]){
+   const [x,z]=boulevard(t,side*8.82)
+   corridor.push(x,49,z)
+  }
+  for(const [t,side] of [[d,-1],[d,1],[d+4,-1],[d+4,-1],[d,1],[d+4,1]]){
+   const p=rails[side<0?0:1].sample(t,undefined,-side*3.55)
+   corridor.push(p.x,49,p.z)
+  }
+ }
+ const mask=new T.Mesh(new T.BufferGeometry(),built)
+ mask.geometry.setAttribute('position',new T.Float32BufferAttribute(corridor,3))
+ mask.matrixWorld.copy(ground.matrixWorld)
+ draw([ground],soil);draw([...solids,mask],built)
+ mask.geometry.dispose()
  scene.children=[];gl.setRenderTarget(target);gl.setClearColor(clear,alpha);gl.autoClear=auto;gl.shadowMap.needsUpdate=shadow;soil.dispose();built.dispose()
  return map
 }

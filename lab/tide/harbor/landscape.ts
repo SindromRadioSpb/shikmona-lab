@@ -2,6 +2,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import data from './geography.json'
 import plants from './landscapePlants.json'
+import {rails,railCut,nearRail} from './railProfile'
 import {carmelHeight} from './carmelHeight'
 import {RidgeContact} from './ridgeContact'
 import {RidgePlants} from './ridgePlants'
@@ -108,7 +109,7 @@ function elevation(x:number,z:number){
   const merge=inland*cut*(1-T.MathUtils.smoothstep(-pz,24,30))*(1-T.MathUtils.smoothstep(px,21,24))
   ground=mix(ground,Math.max(ground,depth),merge)
  }
- return roadGrade(x,z,carmelHeight(x,z,ground))
+ return railCut(x,z,roadGrade(x,z,carmelHeight(x,z,ground)))
 }
 let sampleTriangles:ReturnType<typeof triangleSurface>|undefined
 // The water can load before the geometry is built, so keep the calibrated
@@ -198,6 +199,7 @@ async function topography(signal:AbortSignal){
   else if(south&&edge.pz> -107&&edge.setback>0&&edge.setback<41)refined[j*cols+i]=8
   else if(south&&edge.setback>0&&edge.setback<45)refined[j*cols+i]=4
   else if(edge.pz< -31&&edge.pz> -185&&edge.px> -127&&edge.setback>0)refined[j*cols+i]=2
+  else if(nearRail(x,z))refined[j*cols+i]=xs[i+1]-xs[i]>10||zs[j+1]-zs[j]>10?8:2
   else if(x< -180&&x> -1150&&z> -1200&&z<800&&xs[i+1]-xs[i]>10)refined[j*cols+i]=2
  }
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
@@ -380,7 +382,7 @@ async function vegetation(gust:{value:number},leaf:T.MeshStandardMaterial){
  return (shade:RidgeContact,leafTexture:T.Texture)=>{
  treeSites.length=0
  const group=new T.Group(),blocked=exclusion()
- group.add(districtGroves(groves,meshFloor,blocked,shade,leafTexture,atlas))
+ group.add(districtGroves(groves,meshFloor,blocked,shade,leafTexture,atlas,gust))
  group.add(coastalBelt(meshFloor,strand,atlas,shade,blocked,gust,leaf),escarpments(meshFloor,blocked,rock,shade))
  const crowns=new RidgePlants(shade),fringe=new RidgePlants(shade)
  const yard:T.Matrix4[]=[]
@@ -470,6 +472,21 @@ async function vegetation(gust:{value:number},leaf:T.MeshStandardMaterial){
     const dry=sh?4:12
     const w=h*(1.38+random()*1.71)
     crowns.add(xx,zz,floor,h,w,dry+Math.floor(random()*4),random()*6.28,tone.setRGB(sh?1.01:2.3,sh?1.48:1.94,sh?1.05:1.45),.164)
+   }
+  }
+ }
+ // Interrupted bands of summer growth on the bare cut beside the line.
+ // Inside the walkable patch the scanned field already covers this verge.
+ for(const [line,route] of rails.entries()){
+  for(let d=-628;d<485;d+=1.7+random()*9){
+   const spread=5.7+random()*8,green=random()>.64
+   for(let k=0;k<14;k++){
+    const {x,z}=route.sample(d+random()*9,undefined,(line?-1:1)*(spread+random()*3.7))
+    if(managed(x,z)||blocked(x,z))continue
+    const y=meshFloor(x,z),h=(green?.46:.26)+random()**2*(green?1.15:.56)
+    if(y<1.1)continue
+    const tile=(green?4:12)+Math.floor(random()*4)
+    fringe.add(x,z,y-.04,h,1.77*h,tile,random()*6.28,green?tone.setRGB(1.01,1.32,.91):tone.setRGB(2.05,1.79,1.23),.15)
    }
   }
  }

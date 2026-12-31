@@ -19,6 +19,7 @@ function field(file:string,number:number):Reference{
  return {image,credit:'Избранное №'+number+' · '+file+'.jpg',url:image}
 }
 const references:Partial<Record<Landmark,Reference[]>>={
+ swash:[field('143',18),field('162',23)],
  strand:[field('162',23),field('140_panorama',20),field('143',18)],
  lane:[field('106',15),field('031',6)],
  pools:[{image:referencePools,credit:'Ор Бялик, 2025 · CC0',url:shot('pools').source!},field('143',18),field('162',23)],
@@ -89,8 +90,7 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
   host.querySelectorAll<HTMLButtonElement>(selector).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[key]===val)))
  }
  function labels(){
-  const motion=mode==='orbit'&&day?'волны':'волны и дождь'
-  waves.textContent=(paused?'Включить ':'Приостановить ')+motion
+  waves.textContent=mode==='orbit'?(paused?'Продолжить движение':'Остановить движение'):(paused?'Включить ':'Приостановить ')+'волны и дождь'
   turn.textContent=rotating?'Остановить вал':'Вращать вал'
   waves.setAttribute('aria-pressed',String(!paused));turn.setAttribute('aria-pressed',String(rotating))
  }

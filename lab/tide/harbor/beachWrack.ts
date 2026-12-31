@@ -134,6 +134,38 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
    chip(x,z+t,reed?.048+.19*rand()**1.3:.023+.083*rand()**2,reed,1.63+bend)
   }
  }
+ // Small tangles lodged at the high-water mark. A blade follows the
+ // terrain along its entire length, with a curled edge and a folded tip.
+ // Reuse the dry wrack batch and its soft contact mesh.
+ const small=matchMedia('(pointer: coarse)').matches||innerWidth<650
+ const brown=new T.Color(0x544127),olive=new T.Color(0x85772e),up=new T.Vector3(0,1,0)
+ for(let i=0;i<156;i++){
+  const z=-39-64*rand(),x=edge(z)-1.53-.52*Math.sin(.85*z)-1.12*rand()
+  const {x:X,y:Y,z:Z}=anchor(x,z)
+  if(Y<.073||Y>.50)continue
+  const r=.073+.134*rand(),wind=2.24+.84*(rand()-.5)
+  spin.setFromAxisAngle(up,-wind)
+  seat(new T.Matrix4().compose(at,spin,scale.set(r*.94,.01,r*.51)))
+  const n=5+Math.floor(10*rand())
+  for(let j=0;j<n;j++){
+   const angle=wind+Math.PI*(j%2)+(rand()-.5)*1.06
+   const a=Math.cos(angle),b=Math.sin(angle),length=r*(.38+.77*rand())
+   const width=.003+.006*rand(),turn=(rand()-.5)*length*.62,fold=rand()*6.28
+   pigment.copy(brown).lerp(olive,rand()).multiplyScalar(.52+.64*rand())
+   if(small&&j%3===2)continue
+   for(let k=0;k<=5;k++){
+    const u=k*.2,arc=Math.sin(Math.PI*u),s=turn*u*u+.011*Math.sin(fold+6.*u)
+    const xx=X+a*u*length-b*s,zz=Z+b*u*length+a*s
+    const lift=floor(xx,zz)+.002+arc*(.008+.007*Math.sin(fold+9*u))
+    const w=width*(.17+.83*arc),twist=.68*w*Math.sin(fold+7*u)
+    const h=xyz.length/3
+    xyz.push(xx-b*w,lift+twist,zz+a*w,xx+b*w,lift-twist,zz-a*w)
+    const strength=.34+.62*u+.18*arc
+    colour.push(pigment.r*strength,pigment.g*strength,pigment.b*strength,pigment.r,pigment.g,pigment.b)
+    if(k)faces.push(h-2,h,h-1,h-1,h,h+1)
+   }
+  }
+ }
  const debris=new T.BufferGeometry()
  debris.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  debris.setAttribute('color',new T.Float32BufferAttribute(colour,3))
@@ -144,7 +176,6 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
  const rock=coastalRock(capping,pores)
  // Contact uses the same matrices as the render. Keep larger stones
  // rounded and irregular at eye level, reduce triangle count on small chips.
- const small=matchMedia('(pointer: coarse)').matches||innerWidth<650
  const bins=[models.flake,models.notch,models.bed]
  const selections=bins.map(()=>[] as number[])
  capMatrices.forEach((m,i)=>selections[m.getMaxScaleOnAxis()<(small?.32:.19)?0:1+i%2].push(i))
@@ -194,9 +225,13 @@ export function coastalRock(capping:T.Texture,pores:T.Texture){
     pigment*=gnaw*clamp(.44+4.2*pits,.55,1.47)*(1.-.31*fissure);
 
     diffuseColor.rgb*=mix(pigment,vec3(pigment.g),.39)*vec3(1.93,2.24,2.60);
-    diffuseColor.rgb*=mix(.36,1.23,crownLight)*mix(vec3(1.),vec3(.54,.61,.51),algae);`)
+    // Discontinuous olive staining in the low splash zone. Use the
+    // limestone's own hollows rather than a uniform green waterline.
+    float growth=algae*smoothstep(.07,.36,tint.g+1.22*pits-.06*gnaw);
+    diffuseColor.rgb*=mix(.36,1.23,crownLight)*mix(vec3(1.),vec3(.46,.52,.48),algae);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.68,1.08,.46),growth);`)
     .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-     roughnessFactor=mix(.96,.63,algae)-.09*pits;`)
+     roughnessFactor=mix(.96,.49,algae)-.09*pits-.08*growth;`)
   .replace('#include <normal_fragment_maps>',`
    vec3 bubble=texture2D(normalMap,veins*2.74).xyz*2.-1.;
    mat3 faceFrame=getTangentFrame(-vViewPosition,normal,veins);

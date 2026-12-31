@@ -13,7 +13,7 @@ export async function beachScans(loader:T.TextureLoader){
  const [shellColour,shellRelief]=await Promise.all(pair.map(url=>loader.loadAsync(url)))
  shellColour.colorSpace=T.SRGBColorSpace
  shellColour.anisotropy=compact?4:8;shellRelief.anisotropy=compact?2:4
- return {shellColour,shellRelief}
+ return {shellColour,shellRelief,compact}
 }
 type Maps=Awaited<ReturnType<typeof beachScans>>&{apron:T.DataTexture}
 
@@ -23,7 +23,7 @@ const library=`
  ${contactCoordinates}
  varying vec3 surveyedStrand;varying vec3 driftProfile;
  uniform sampler2D shellColour,shellRelief,rockTide;
- uniform float strandTime;
+ uniform float strandTime,shadeLimit;
  struct Aggregate{vec3 tint;vec2 slope;float height;};
  Aggregate sediment(vec2 coord,vec2 tile,mat2 turn,float metres,vec2 dx,vec2 dy){
   vec2 uv=turn*coord/metres;
@@ -93,14 +93,22 @@ const surface=`
   float stains=clamp(wetSand*.92+.18*vein+.17*track+.43*wrack+.21*(1.-mineral),0.,1.);
   Aggregate wash=sediment(ss,vec2(0.,0.),mat2(.6,-.8,.8,.6),3.73,gradX,gradY);
   groundLayer=grade(groundLayer,wash,stains);
-  if(bank162>.002){
+  // Fine shingle in the swash zone (143). Dark sand shows through in
+  // scallops below the shell bank. Keep this band tied to the surveyed
+  // coast, independent of the material animation and camera position.
+  float drift=easting+.26*sin(ss.y*1.27+1.9*mineral)+.37*ragged;
+  float lower=reach*smoothstep(-.6,.30,drift)*(1.-smoothstep(1.85,3.67,drift));
+  float scatter=smoothstep(.05,.78,.38*mineral+.54*vein+.73*ragged+.11*sin(drift*6.4));
+  float shingle143=lower*(.29+.66*scatter);
+  float cover=max(bank162,shingle143);
+  if(cover>.002){
    // Crossing two non-aligned scales of the same measured clasts avoids
    // regular repeats. Height selects whole stones instead of colour ghosts.
    Aggregate mixed=sediment(ss,vec2(1.,1.),mat2(.8,-.6,.6,.8),2.67,gradX,gradY);
    Aggregate broken=sediment(ss+vec2(.17,.32),vec2(1.,1.),mat2(.60,.8,-.8,.60),1.77,gradX,gradY);
    float patchiness=smoothstep(.16,.82,mineral+.52*(vein-.35));
    Aggregate bank=grade(mixed,broken,smoothstep(.21,.76,patchiness+.82*(broken.height-mixed.height)));
-   float chips=clamp(bank162+(bank.height-.56)*2.4*bank162*(1.-bank162),0.,1.);
+   float chips=clamp(cover+(bank.height-.56)*2.4*cover*(1.-cover),0.,1.);
    // A few pale shells sit on dark grit even in the lee of the drift.
    groundLayer=grade(groundLayer,bank,chips);
   }
@@ -116,7 +124,20 @@ const surface=`
   gravelTint*=1.-leeEdge*.42;
   gravelTint*=mix(vec3(1.),vec3(.37,.27,.21),wrack);
   gravelTint*=mix(vec3(.78,.69,.60),vec3(1.08,1.09,1.11),mineral);
+  // Dark capillary seams between the grains, with wet highlights on
+  // their exposed shoulders. Backwash drains out of the hollows last.
+  float recess=1.-smoothstep(.21,.65,groundLayer.height+.15*ragged);
+  float film=lower*smoothstep(.07,.75,damp+.24*recess)*(.55+.45*washMemory);
   gravelTint*=mix(vec3(1.),vec3(.32,.36,.36),damp);
+  gravelTint*=mix(vec3(1.),vec3(1.27,1.29,1.34)*(.97-.48*recess),shingle143);
+  gravelTint*=1.-.37*film*recess;
+  if(cameraRange<shadeLimit&&easting<11.){
+   vec2 grainUV=(ss-vec2(16.,-112.))/vec2(32.,80.);
+   vec2 inside=min(grainUV,1.-grainUV);
+   float screen=smoothstep(.0,.01,min(inside.x,inside.y))*(1.-smoothstep(.51*shadeLimit,shadeLimit,cameraRange));
+   vec2 imprints=textureLod(rockTide,vec2(fract(2.*grainUV.y),grainUV.x),0.).ba;
+   gravelTint*=1.-.66*mix(imprints.x,imprints.y,step(.5,grainUV.y))*screen;
+  }
   gravelTint*=mix(vec3(1.),vec3(1.39,1.29,1.17),track*.73);
   // Pressure has scoured off the loose upper grains in the two shallow
   // ruts. Long wind ribs survive along the drier shoulders in 153.
@@ -156,8 +177,9 @@ const surface=`
   float puddle=smoothstep(.3,.73,damp)*(.70+.30*(1.-groundLayer.height));
   float sheen=(1.-smoothstep(.17,.42,shoreZ))*(.32+.68*washMemory);
   float gloss=mix(.94,.44,puddle)-.14*pressure+.06*(groundLayer.height-.5)-.115*sheen;
+  gloss=mix(gloss,.23+.17*(1.-recess),film);
   roughnessFactor=mix(roughnessFactor,min(roughnessFactor,gloss),detailAlpha);
-  wetSlope=groundLayer.slope*detailAlpha*mix(1.37+.28*bank162,.68,damp)*(1.-.25*mulch-.31*pressure);
+  wetSlope=groundLayer.slope*detailAlpha*mix(1.37+.28*bank162,.68+.43*shingle143,damp)*(1.-.25*mulch-.31*pressure);
  }
  // Contact with the slip boulders has its own mapped footprint.
  vec2 rootUV=(ss+vec2(72.,32.))/vec2(102.4,64.);
@@ -167,15 +189,21 @@ const surface=`
  // ridge-contact
 `
 
-export function installBeachMaterial(mat:T.MeshStandardMaterial,maps:Maps,time:{value:number}){
+export function installBeachMaterial(mat:T.MeshStandardMaterial,maps:Maps,time:{value:number},contact:T.DataTexture){
  const previous=mat.onBeforeCompile,program=mat.customProgramCacheKey()
+ mat.userData.grainShade=contact
  mat.customProgramCacheKey=()=>program+'/coastal-aggregate'
  mat.onBeforeCompile=function(shader,renderer){
   previous.call(this,shader,renderer)
   shader.uniforms.shellColour={value:maps.shellColour}
   shader.uniforms.shellRelief={value:maps.shellRelief}
+  shader.uniforms.shadeLimit={value:maps.compact?8:14}
   shader.uniforms.strandTime=time
-  shader.uniforms.rockTide={value:maps.apron}
+  // The last pile and passage imprints are added after this material is
+  // installed. Snapshot the finished RG map just before the first draw.
+  const source=maps.apron.image.data as Uint8Array,packed=contact.image.data as Uint8Array
+  for(let i=0;i<source.length;i+=2){packed[2*i]=source[i];packed[2*i+1]=source[i+1]}
+  shader.uniforms.rockTide={value:contact}
   shader.vertexShader='varying vec3 surveyedStrand,driftProfile;attribute vec3 storm;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    surveyedStrand=(modelMatrix*vec4(position,1.)).xyz;driftProfile=storm;`)
   shader.fragmentShader=library+shader.fragmentShader
