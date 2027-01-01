@@ -1,4 +1,4 @@
-import {chromium} from 'playwright'
+import {chromium,webkit} from 'playwright'
 import {mkdir,readFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 import {checkForm} from '../form/check.mjs'
@@ -10,7 +10,7 @@ const base=process.argv[3]||'http://127.0.0.1:52345/'
 const channel=process.argv[2]||'chrome'
 const dir='build/lab-test-'+channel+'/'
 await mkdir(dir,{recursive:true})
-const b=await chromium.launch({channel})
+const b=await (channel==='webkit'?webkit.launch():chromium.launch({channel}))
 const context=await b.newContext({viewport:{width:1440,height:900},reducedMotion:'reduce'})
 const p=await context.newPage()
 const errors=[]
@@ -141,7 +141,8 @@ try{
   assert.equal(r.percent,100);assert(r.events.length>=2);assert(!r.mastery)
   assert(!('snapshot' in r||'sandbox' in r))
  }
- await p.pdf({path:dir+'journal.pdf',format:'A4',margin:{top:'16mm',left:'16mm',right:'16mm',bottom:'16mm'}})
+ // Only headless Chromium prints to PDF.
+ if(channel!=='webkit')await p.pdf({path:dir+'journal.pdf',format:'A4',margin:{top:'16mm',left:'16mm',right:'16mm',bottom:'16mm'}})
  await p.keyboard.press('Escape')
  await p.click('#lab-home')
  await p.waitForSelector('#lab-show')

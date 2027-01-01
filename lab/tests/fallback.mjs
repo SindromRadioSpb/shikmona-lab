@@ -11,8 +11,8 @@ try{
  p.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url())})
  p.on('request',r=>{if(r.url().startsWith('http')&&!r.url().startsWith(base))errors.push(r.url())})
  await p.goto(base)
- const ids=await p.locator('.lessonRow').evaluateAll(rows=>rows.map(r=>r.hash.slice(2)))
- assert.equal(ids.length,18)
+ const ids=await p.locator('.lessonRow').evaluateAll(rows=>rows.map(r=>r.hash.slice(2).split('/')[0]))
+ assert.equal(ids.length,22)
  for(const id of ids){
   await p.goto(base+'#/'+id+'/explore')
   const root=p.locator('[data-lesson="'+id+'"]')
@@ -28,12 +28,13 @@ try{
    const query=['runout','total'].includes(id)?'#ro-diagram[aria-pressed="true"]':
     ['flatness','parallelism'].includes(id)?'.pl-fallback':
     ['profileLine','profileSurface','perpendicularity','angularity','symmetry'].includes(id)?'.gm-cut svg':
+    ['measureUnits','readInstrument','repeatMeasure','conformity'].includes(id)?'.ms-svg':
     ['roundness','straightness','cylindricity'].includes(id)?'#fo-section[aria-pressed="true"]':'.fu-diagram svg'
    await root.locator(query).first().waitFor()
    assert(await root.locator('svg:visible').count()>0,id)
   }
-  assert.equal(await p.innerText('#lab-count'),'0/18')
+  assert.equal(await p.innerText('#lab-count'),'0/22')
  }
  assert.deepEqual(errors,[])
- console.log('Passed all 18 free modes without WebGL and without external requests.')
+ console.log('Passed all 22 free modes without WebGL and without external requests.')
 }finally{await browser.close()}
