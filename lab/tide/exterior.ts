@@ -6,7 +6,7 @@ import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import buildingUrl from './harbor/campus.glb?url'
 import workshopUrl from './world/room.glb?url'
 import stoneApronUrl from './harbor/worn-stones.glb?url'
-import {fieldPassage,passageRubble,passageEye,passageEntry,passageAim,windowAim,cutPassageDaylight,removeCircularFoundation} from './harbor/fieldPassage'
+import {fieldPassage,passageRubble,passageEye,passageEntry,passageAim,windowAim,cutPassageDaylight,trimPassageHeads,removeCircularFoundation} from './harbor/fieldPassage'
 import {installStrandSurface} from './harbor/shore-selection'
 import {removeOldTowerStem} from './harbor/fieldTower'
 import {towerFinish} from './harbor/towerFinish'
@@ -63,7 +63,8 @@ import {rainfall} from './harbor/rain'
 import {yardPalms} from './harbor/datePalms'
 import {siteYard,removeOldSlipCover,trimSlipPath} from './harbor/siteYard'
 import {inland,jetty,groundHeight,groundCover,coastHabitat,treeSites} from './harbor/landscape'
-import {facadeDetails,cutRegisteredAtrium,registerSeawardWing,wetPanes} from './harbor/details'
+import {wetPanes} from './harbor/details'
+import {institute as instituteShell,entranceBlock,towerAxis} from './harbor/institute'
 import {workshopSound,footfall} from './roomSound'
 import {defaults,read} from '../runout/physics'
 
@@ -670,7 +671,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    surf().then(w=>{sea=w;scene.add(w.water);return w}),
    new HDRLoader().loadAsync(dayCompact).then(t=>dayMap=t),
    load(stoneApronUrl,scene),fieldPassage().then(attach),approach().then(attach),gardenPromise,dockModels(),new T.TextureLoader().loadAsync(dockGrain),
-   facadeDetails().then(attach),yardPalms(nearGround,gust).then(attach),towerFinish(gust,fieldRain).then(attach),siteYard(groundHeight).then(attach),
+   Promise.all([instituteShell(fieldRain),entranceBlock()]).then(([shell,entrance])=>shell.add(entrance)).then(attach),yardPalms(nearGround,gust).then(attach),towerFinish(gust,fieldRain).then(attach),siteYard(groundHeight).then(attach),
    gardenPromise.then(gardens=>inland(gust,gardens,signal)).then(attach),
    coastalAir(compact||gl.capabilities.maxTextureSize<6144,gust).then(a=>{air=a;scene.add(a.mesh)}),
    coastalFlight().then(f=>{flight=f;scene.add(f.group)}),fieldAssets(),walkMaterials(),loadVisitors(),loadPassengers(),loadShade(),loadFieldObserver(),
@@ -712,7 +713,8 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   worn.name='shore wave-worn apron'
   removeOldSlipCover(body)
   removeCircularFoundation(body);removeOldTowerStem(body)
-  cutRegisteredAtrium(body)
+  // The inferred building of the early versions gives way to the surveyed one; its yard and slipway stay.
+  for(const part of [...body.children])if(/^(Main_laboratory|Stair_core|Octagonal_tower|Raised_letters)/.test(part.name))part.removeFromParent()
   const former=body.getObjectByName('Shore_palms')??body.getObjectByName('Shore palms')
   if(former)former.visible=false
   const layers=[inspectMaterials(body,gust,water.maps,scans),coastMaterials(shore,water.maps,scans)] as const
@@ -721,7 +723,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   if(signal.aborted){dispose();return null}
   const preparing='Подготавливаем освещение и материалы…'
   onProgress(preparing,75)
-  const campus=new T.Group();campus.add(body,detail);registerSeawardWing(campus);cutPassageDaylight(campus);campus.add(tower,passage,arrival,gardens);institute=campus;scene.add(campus)
+  const campus=new T.Group();campus.add(body,detail);cutPassageDaylight(campus);trimPassageHeads(passage);tower.scale.set(.76,1,.76);tower.position.set(towerAxis.x-4*.76,0,towerAxis.z+.76);campus.add(tower,passage,arrival,gardens);institute=campus;scene.add(campus)
   // Map X increases west and map Z north. Local coordinates keep the approved workshop camera.
   installStrandSurface(terrain,water.maps,water.water.material.uniforms.time)
   crab=shoreCrab(water.maps.capping,water.maps.rockNormal,gust,fieldRain,compact)
@@ -804,6 +806,8 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   }
   paint()
   onProgress(preparing,100)
+  // Measuring tools (scripts/recon) read the assembled scene from the development server only.
+  if(import.meta.env.DEV)(globalThis as unknown as {shikmona:unknown}).shikmona={T,scene,cam,gl,campus,yard,draw}
   root.dataset.ready='true';raf=requestAnimationFrame(animate)
   signal.addEventListener('abort',dispose,{once:true})
   return {switchTo,focusAt,walkTo,observeAt,resumeWalk,holdMove,holdStick,jump,captureLook,walkPassage,passageStop,captureView,daylight(value:boolean,golden=false){day=value;sunset=value&&golden;lighting();if(mode==='orbit')workshopSound(shoreSound());draw()},benchFocus,lightBench,zoom,weather(value:boolean){weather=value;draw()},shaft(value:boolean){spin=value},dispose}
