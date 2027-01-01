@@ -164,7 +164,8 @@ export async function institute(rain={value:0}){
   if(!r)throw new Error('Institute part without a material: '+o.name)
   const old=o.material as T.Material,m=new T.MeshStandardMaterial({name:'Institute · '+key,roughness:r.rough??.8,metalness:r.metal??0,envMapIntensity:r.env??1,side:key==='glass'?T.DoubleSide:T.FrontSide})
   old.dispose()
-  m.userData.ownSky=!!r.lit;m.userData.hall=[sky,scan,mineral]
+  m.userData.ownSky=!!r.lit;if(r.lit)m.defines={...m.defines,COAST_OWN_SKY:''}
+  m.userData.hall=[sky,scan,mineral]
   m.customProgramCacheKey=()=>'institute/'+key
   m.onBeforeCompile=s=>{
    Object.assign(s.uniforms,{hallSky:{value:sky},hallCast:{value:scan},hallMineral:{value:mineral},hallRain:rain})
