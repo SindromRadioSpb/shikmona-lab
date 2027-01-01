@@ -19,15 +19,17 @@ with TemporaryDirectory() as temp:
         copy2(args.media / name, site / 'media' / name)
     credits = site / 'credits'
     credits.mkdir()
-    for name in ('CREDITS.md','campus-source.md','landscapeSources.md','shore-credits.md','field-sources.md','facadeStudySources.md','yardSurveySources.md','yardSurveyTransit.json','geography.json','landscapeCity.json','landscapePlants.json'):
+    for name in ('CREDITS.md','campus-source.md','landscapeSources.md','shore-credits.md','field-sources.md','facadeStudySources.md','yardSurveySources.md','yardSurveyTransit.json','cycleRoute.json','geography.json','landscapeCity.json','landscapePlants.json'):
         copy2(root / 'lab/tide/harbor' / name, credits / name)
     for name in ('WORLD-VEHICLES-RU.md','WORLD-FABRIC-RU.md','WORLD-TERRAIN-RU.md','WORLD-NATURE-RU.md','WORLD-RIDGE-RU.md','WORLD-GARDEN-RU.md','WORLD-BEACH-RU.md'):
         copy2(root / 'docs' / name, credits / name)
-    for name in ['LIVING-COAST','WORLD-LIVING-RU','COASTAL-LAUNCH','TRAIN-MODEL',
+    for name in ['SHORE-LIFE','ROCK-POOL','COAST-CYCLE','INSTITUTE-EXTERIOR','LIVING-COAST','WORLD-LIVING-RU','COASTAL-LAUNCH','TRAIN-MODEL',
                  'SHORE-DETAIL','TEL-SHIKMONA','CARMEL-HOMES','FIELD-OBSERVER',
                  'ROAD-TRAFFIC','SEA-DAFFODIL','SHOREBIRDS','SOUTH-SWASH','ANCHORAGE']:
         copy2(root/'docs'/(name+'.md'),credits/(name+'.md'))
     (credits/'CREDITS.md').write_text((credits/'CREDITS.md').read_text('utf8').replace('../../../docs/',''), encoding='utf8')
+    study=credits/'INSTITUTE-EXTERIOR.md'
+    study.write_text(study.read_text('utf8').replace('../lab/tide/harbor/',''), encoding='utf8')
     copy2(root/'docs/world-living-results.json', credits/'world-living-results.json')
     for name in ['world-process-results.json','world-nature-results.json']:
         copy2(root / 'docs' / name, credits / name)

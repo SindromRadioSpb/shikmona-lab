@@ -14,11 +14,11 @@ import hashlib, json, subprocess, sys
 
 root=Path(__file__).resolve().parents[1]
 version=json.loads((root/'package.json').read_text('utf8'))['version']
-reef='--reef-preview' in sys.argv
-preview=reef or '--coast-preview' in sys.argv
-out=root/'release'/('tide-0130' if reef else 'living-2027-01-01' if preview else version)
+preview='--reef-preview' in sys.argv or '--coast-preview' in sys.argv
+reef='--reef-preview' in sys.argv or version=='0.13.0' and not preview
+out=root/'release'/('tide-0130' if reef and preview else 'living-2027-01-01' if preview else version)
 out.mkdir(parents=True,exist_ok=True)
-target=out/('Shikmona-Reef-Preview-Windows-x64.zip' if reef else 'Shikmona-Coast-Preview-Windows-x64.zip' if preview else f'Metrology-Lab-{version}-Windows-x64.zip')
+target=out/('Shikmona-Reef-Preview-Windows-x64.zip' if reef and preview else 'Shikmona-Coast-Preview-Windows-x64.zip' if preview else f'Metrology-Lab-{version}-Windows-x64.zip')
 tag=version.replace('.','')
 fresh={'build/lab/'+p.relative_to(root/'build/lab').as_posix():p for p in (root/'build/lab').rglob('*') if p.is_file()}
 fresh['lab/server.mjs']=root/'lab/server.mjs'
@@ -26,7 +26,7 @@ fresh['licenses/Harbor-3D.md']=root/'lab/tide/harbor/CREDITS.md'
 for file in (root/f'docs/WORLD-{tag}-RU.md', root/f'docs/world-{tag}-before-after.jpg'):
     if file.is_file():
         fresh['licenses/'+file.name]=file
-if preview or version=='0.12.0':
+if reef or preview or version=='0.12.0':
     # Keep a self-contained, distinctly labelled local build. Never replace
     # the archived release or drop the older films and teacher's material.
     for name in ['LIVING-COAST','WORLD-LIVING-RU','COASTAL-LAUNCH','TRAIN-MODEL',
@@ -83,7 +83,7 @@ with ZipFile(sys.argv[1]) as old,ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=4) 
             data=data.replace(b'../lab/tide/harbor/',b'')
         put(name,data)
     info=dict(version=version,kit=before['kit'],runtime=before['runtime'],carriedFrom=before['version'],files=hashes)
-    if reef:
+    if reef and preview:
         info['version']='0.13.0-preview'
         info['edition']='Shikmona / reef and sails / local preview'
     elif preview:

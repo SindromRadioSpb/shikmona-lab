@@ -1,8 +1,8 @@
 # Шикмона · Инженерная лаборатория
 
-> **Локальная версия «От рифа до парусов».** В комплекте Windows откройте `Start Reef.cmd`. Начните с велодорожки к Бат-Галиму. В меню «Места» выберите краба, стайку рыб, метеостанцию или парусную яхту. [Новые наблюдения и источники](docs/SHORE-LIFE.md) · [Снимки и результаты проверок](docs/WORLD-REEF-RU.md).
+> **Выпуск 0.13.0 · От рифа до парусов.** [Открыть велодорожку](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/cycle/photo/day) · [Яхта на закате](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/yacht/photo/sunset). В комплекте Windows откройте `Start Reef.cmd`. Начните с велодорожки к Бат-Галиму. В меню «Места» выберите краба, стайку рыб, метеостанцию или парусную яхту. [Новые наблюдения и источники](docs/SHORE-LIFE.md) · [Снимки и результаты проверок](docs/WORLD-REEF-RU.md).
 
-> **Выпуск 0.12.0 · Живое побережье.** [Выйдите на холм](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/promenade/walk/day) или [осмотрите полевой пост на закате](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/survey/photo/sunset). [Маршруты и источники](docs/WORLD-LIVING-RU.md).
+> **Ранее в 0.12.0 · Живое побережье.** [Выйдите на холм](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/promenade/walk/day) или [осмотрите полевой пост на закате](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/survey/photo/sunset). [Маршруты и источники](docs/WORLD-LIVING-RU.md).
 
 > **Ранее в 0.11.0.** Откройте «Береговая тропа», щёлкните по сцене и бегите к Кармелю: W A S D, Shift и пробел. Земля от пляжа до дороги сделана заново. [Движение, поверхность и сборка](docs/WORLD-0110-RU.md).
 
@@ -15,7 +15,7 @@
 > **Ранее в 0.9.7.** В открытом занятии нажмите «Пройти заново», чтобы начать с первого шага. Зачёт и история попыток сохраняются. В занятиях можно включить звук отдельно от мастерской. На прогулке по умолчанию включён дневной свет. [Прогулка по береговой тропе](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/strand/walk/day) · [Береговая тропа, растительность, сравнения и замеры](docs/WORLD-NATURE-RU.md). [Маршруты и фотосверка предыдущей редакции](docs/WORLD-PHOTO-RU.md). [Вторая редакция и проект Blender](docs/WORLD-LENS-RU.md) · [Визуальная приёмка берега и порядок отката](docs/WORLD-RC-RU.md). Курс включает 22 практикума. В четырёх уроках по основам измерений можно сравнить примеры и разобрать расчёты. Все 18 геометрических практикумов открываются в режиме «Исследование». Кнопка «Занятие» ведёт к заданиям. Свободные опыты не меняют учебный прогресс.
 
 
-[Открыть лабораторию](https://kolosei.com/play/shikmona-lab/) · [Описание лаборатории](https://kolosei.com/ru/products/shikmona-lab/) · [English release overview](https://kolosei.com/products/shikmona-lab/) · [Комплект для Windows x64 · 0.12.0](https://github.com/SindromRadioSpb/shikmona-lab/releases/download/v0.12.0/Metrology-Lab-0.12.0-Windows-x64.zip)
+[Открыть лабораторию](https://kolosei.com/play/shikmona-lab/) · [Описание лаборатории](https://kolosei.com/ru/products/shikmona-lab/) · [English release overview](https://kolosei.com/products/shikmona-lab/) · [Комплект для Windows x64 · 0.13.0](https://github.com/SindromRadioSpb/shikmona-lab/releases/download/v0.13.0/Metrology-Lab-0.13.0-Windows-x64.zip)
 
 Курс включает 18 практикумов по допускам формы и расположения на русском, английском и иврите, осмотр измерительных приборов и трёхмерную мастерскую на берегу у Тель-Шикмоны. В каталоге можно пройти задание или перейти в свободное исследование. В журнале доступны результаты, печать и экспорт JSON.
 
