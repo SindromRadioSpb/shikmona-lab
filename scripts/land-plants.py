@@ -299,7 +299,7 @@ if mode == "models":
     plant("buckthorn", 103, 4.4, 4.0, 3.6, 19, .98, "buckthorn", .52, 5.2, ("lentisk", .15))
     plant("saltbush", 104, 3.4, 3.0, 1.75, 14, .66, "saltbush", .44, 4.6, ("burnet", .10), heart=.52)
     plant("deadwood", 105, 3.2, 2.8, 2.1, 12, .74, "dead", .66, 9., ("burnet", .25), heart=0)
-    plant("burnet", 106, 1.7, 1.5, .78, 9, .36, "burnet", .34, 4.6, ("dead", .25), heart=.45)
+    plant("burnet", 106, 1.7, 1.5, .78, 9, .36, "burnet", .34, 4.6, ("dead", .25), heart=.30)
     plant("tamarisk", 107, 5.6, 5.0, 5.6, 17, 1.0, "tamarisk", .66, 5., ("dead", .07), base=1.5, heart=.42, trunks=4, r0=.13, lift=.25)
     plant("wattle", 108, 6.2, 5.8, 5.8, 21, 1.18, "wattle", .66, 4.8, ("buckthorn", .25), base=1.9, heart=.56, trunks=3, r0=.17, lift=.05)
     LITE = True

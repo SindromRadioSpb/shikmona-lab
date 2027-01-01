@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {WalkSurface} from './navigation'
 
 /** Where the closed thickets of Tel Shikmona stand, in metres of the walking
  * frame. Topology follows the 2021 aerial view of the site: a long belt between
@@ -42,6 +43,15 @@ export function hedgeWall(t:Thicket,inset:number){
   const side=within(t.line,p.x+nx*.8,p.z+nz*.8)>within(t.line,p.x-nx*.8,p.z-nz*.8)?1:-1
   return [p.x+nx*side*inset,p.z+nz*side*inset] as [number,number]
  })
+}
+export function fence(nav:WalkSurface,a:[number,number],b:[number,number],ya:number,yb:number,h:number){
+ const p={x:a[0],y:ya,z:a[1]},s={x:b[0],y:yb,z:b[1]}
+ nav.add(p,s,{...s,y:yb+h});nav.add(p,{...s,y:yb+h},{...p,y:ya+h})
+}
+/** A continuous wall just inside the leaves, rounded so that nobody snags. */
+export function raiseHedge(nav:WalkSurface,t:Thicket,floor:(x:number,z:number)=>number){
+ const wall=hedgeWall(t,.65)
+ wall.forEach((a,i)=>{const b=wall[(i+1)%wall.length];fence(nav,a,b,floor(...a)-.6,floor(...b)-.6,3.4)})
 }
 /** Sight lines of the observation points that low growth must respect. */
 const corridors:[number,number,number,number,number,number][]=[ // eye x,z, towards x,z, half angle, metres
