@@ -70,6 +70,7 @@ try {
  const btn=mp.locator('[data-move=w]'), b=await btn.boundingBox(), cd=await mobile.newCDPSession(mp)
  const old=await mp.locator('#harbor-live').getAttribute('data-visitor-position')
  await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]});await mp.waitForTimeout(1000);await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await mp.waitForFunction(()=>document.querySelector('#harbor-live').dataset.visitorGait==='still')
+ await mp.waitForFunction(()=>document.querySelector('#harbor-live').dataset.visitorGait==='still')
  const after=await mp.locator('#harbor-live').getAttribute('data-visitor-position');assert.notEqual(old,after);console.log('mobile walk',old,after)
  const cb=await mp.locator('#harbor-live canvas').boundingBox(),head=await mp.locator('#harbor-live').getAttribute('data-visitor-heading')
  await cd.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:cb.x+cb.width*.45,y:cb.y+cb.height*.4}]});await cd.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:cb.x+cb.width*.75,y:cb.y+cb.height*.4}]});await cd.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await mp.waitForTimeout(100)
