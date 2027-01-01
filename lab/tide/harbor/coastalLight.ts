@@ -146,10 +146,17 @@ const ambientModel=`
 		vec3 coastN = normalize( geometryNormal * mat3( viewMatrix ) );
 		vec3 coastP = cameraPosition + geometryPosition * mat3( viewMatrix );
 		mat4 coastWindows = directionalLightShadows[ 0 ].shadowMapSize;
+		// COAST_OWN_SKY: the part brings baked sky visibility, sampling it again would count it twice.
+		#ifndef COAST_OWN_SKY
 		coastVisible = coastOpen( coastWindows, coastP, coastN );
+		#endif
 		float below = .5 - .5 * coastN.y;
 		if ( below > .04 && coastWindows[ 3 ].y > 0. ) {
 			vec3 soil = vec3( .40, .335, .25 );
+			#ifdef COAST_OWN_SKY
+			// The institute stands on concrete and, seaward, over dark water. Its bake holds the sky share of the bounce.
+			soil = mix( vec3( .30, .285, .25 ), vec3( .05, .07, .08 ), smoothstep( 5., 15., coastP.x + coastN.x * 4. ) );
+			#endif
 			// A quarter of the view of a wall is open coast beyond its own shadow.
 			float lit = receiveShadow ? mix( coastGroundLit( coastWindows, coastP, coastN ), 1., .24 * ( 1. - abs( coastN.y ) ) ) : .8;
 			coastBounce = soil * below * directionalLights[ 0 ].color * coastWindows[ 3 ].z * lit * coastWindows[ 3 ].y;

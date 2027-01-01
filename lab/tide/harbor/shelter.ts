@@ -57,7 +57,7 @@ export function shelter(campus:T.Object3D,yard:T.Object3D,terrain:T.Object3D,pal
     `).replace('#include <aomap_fragment>',`#include <aomap_fragment>
      vec3 insideGrid=vec3(51.2,16.,38.4)-abs(siteP-vec3(-20.8,14.,-5.6));
      float region=smoothstep(1.,5.,min(insideGrid.x,insideGrid.z))*smoothstep(0.,2.,insideGrid.y);
-     if(region>0.){
+     if(region>0.${mat.userData.ownSky?'&&false':''}){
       float nearWall=coverage(siteP+siteN*.66,1.1);
       float adjacent=coverage(siteP+siteN*1.42,2.2);
       float skyCover=coverage(siteP+siteN*1.8+vec3(0.,2.7,0.),3.25);

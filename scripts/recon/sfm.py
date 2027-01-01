@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np,cv2,pycolmap
 src,out=Path(sys.argv[1]),Path(sys.argv[2]);images,masks=out/'images',out/'masks'
 # Frames where the concrete body covers enough pixels for stable features.
-pick='001 005 006 013 016 020 022 025 026 031 036 037 038 041 042 045 046 059 061 062 065 066 072 081 082 085 086 090 093 095 101 102 106 112 116 121 122 125 134 141 142 144 161 162 164 173 174 176 183 191 196 197 198 199 200 201 202 204 205 207 209 210'.split()
+pick='005 006 022 025 026 031 036 038 042 045 046 065 066 072 081 082 085 095 102 106 116 122 125 141 144 162 164 173 183 196 198 202 204 207'.split()
 def prepare():
     images.mkdir(parents=True,exist_ok=True);masks.mkdir(exist_ok=True)
     for n in pick:
@@ -26,9 +26,9 @@ def prepare():
 def run():
     db=out/'db.db';db.unlink(missing_ok=True)
     ro=pycolmap.ImageReaderOptions();ro.mask_path=str(masks);ro.camera_model='SIMPLE_RADIAL'
-    eo=pycolmap.FeatureExtractionOptions();eo.sift.max_num_features=9000;eo.sift.estimate_affine_shape=True;eo.sift.domain_size_pooling=True;eo.num_threads=8
+    eo=pycolmap.FeatureExtractionOptions();eo.sift.max_num_features=5000;eo.sift.estimate_affine_shape=True;eo.num_threads=6
     pycolmap.extract_features(db,images,camera_mode=pycolmap.CameraMode.PER_IMAGE,reader_options=ro,extraction_options=eo)
-    mo=pycolmap.FeatureMatchingOptions();mo.guided_matching=True;mo.num_threads=8
+    mo=pycolmap.FeatureMatchingOptions();mo.num_threads=6
     pycolmap.match_exhaustive(db,matching_options=mo)
 def solve():
     po=pycolmap.IncrementalPipelineOptions();po.min_model_size=4;po.num_threads=8;po.mapper.init_min_num_inliers=40;po.mapper.abs_pose_min_num_inliers=15;po.mapper.abs_pose_min_inlier_ratio=.12

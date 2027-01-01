@@ -7,8 +7,8 @@ import {northShoal} from './marineSeaBank'
 import poreUrl from './tidal-grain.webp'
 import returnUrl from './tidal-concrete.glb?url'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {cutSiteVolume} from './campusCourt'
-import {surveyedPoint} from './campusSurvey'
+import {cutSiteVolume} from './siteCut'
+import {surveyedPoint} from './passagePoint'
 import frontUrl from './field-wall.jpg'
 import flankUrl from './field-return.jpg'
 import ceilingUrl from './field-soffit.jpg'
@@ -46,6 +46,12 @@ export function cutPassageDaylight(model:T.Object3D){
  const box=new T.Box3()
  for(const s of [s0,s1])for(const t of [t0,t1])for(const y of [low,high])box.expandByPoint(pos(s,y,t))
  cutSiteVolume(model,box,planes,'passageCut')
+}
+
+/** The old piers reached a floor that the survey puts elsewhere: they now end under the terrace slab. */
+export function trimPassageHeads(passage:T.Object3D){
+ const box=new T.Box3(new T.Vector3(-30,3.74,-40),new T.Vector3(40,9,40))
+ cutSiteVolume(passage,box,[[0,1,0,-box.min.y]],'passageHeads')
 }
 
 export function outsidePassageWall(eye:T.Vector3){
@@ -94,10 +100,10 @@ export async function fieldPassage(){
  const walkway=surface(tread,.36,0xbdbbb1),form=surface(concrete,.79,0xccccbd)
  walkway.envMapIntensity=1.10
  const ballast=surface(gravel,.82,0xcbbfab)
- const render=surface(concrete,.82);render.color.setRGB(2.9,3.88,5.13)
- const wetPost=surface(pier,.72),chalk=surface(concrete,.84);chalk.color.setRGB(3.81,4.82,6.36)
- const trim=surface(concrete,.79);trim.color.setRGB(2.03,2.52,2.88)
- const mortar=surface(concrete,.86);mortar.color.setRGB(1.99,2.60,3.14)
+ const render=surface(concrete,.82);render.color.setRGB(3.05,3.42,3.72)
+ const wetPost=surface(pier,.72),chalk=surface(concrete,.84);chalk.color.setRGB(3.35,3.70,3.95)
+ const trim=surface(concrete,.79);trim.color.setRGB(2.05,2.27,2.35)
+ const mortar=surface(concrete,.86);mortar.color.setRGB(2.02,2.32,2.48)
  mortar.name='Passage / mortar'
  const dark=new T.MeshStandardMaterial({color:0x26322f,roughness:.66})
  const glass=new T.MeshStandardMaterial({color:0x668089,roughness:.22,metalness:.18,transparent:true,opacity:.62,depthWrite:false})

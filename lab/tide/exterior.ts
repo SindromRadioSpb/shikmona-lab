@@ -6,8 +6,9 @@ import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import buildingUrl from './harbor/campus.glb?url'
 import workshopUrl from './world/room.glb?url'
 import stoneApronUrl from './harbor/worn-stones.glb?url'
-import {fieldPassage,passageRubble,passageEye,passageEntry,passageAim,windowAim,cutPassageDaylight,removeCircularFoundation} from './harbor/fieldPassage'
+import {fieldPassage,passageRubble,passageEye,passageEntry,passageAim,windowAim,cutPassageDaylight,trimPassageHeads,removeCircularFoundation} from './harbor/fieldPassage'
 import {installStrandSurface} from './harbor/shore-selection'
+import type {StoneField} from './harbor/shoreStones'
 import {removeOldTowerStem} from './harbor/fieldTower'
 import {towerFinish} from './harbor/towerFinish'
 import shoreUrl from './harbor/shore.glb?url'
@@ -20,6 +21,7 @@ import {shot,type Landmark} from './harbor/viewpoints'
 import {WalkSurface,EYE_HEIGHT,lookDirection,orientation,turn,validSavedPose,visitorFov,lookScale,type Pose} from './harbor/navigation'
 import {Body,EyeRig} from './harbor/locomotion'
 import {coastField,fieldAssets,installFieldGround} from './harbor/coastField'
+import {thicketDepth} from './harbor/landLayout'
 import {withinRails} from './harbor/railProfile'
 import {loadFieldObserver,fieldObserver} from './harbor/fieldObserver'
 import {seaDaffodils} from './harbor/seaDaffodil'
@@ -65,7 +67,8 @@ import {rainfall} from './harbor/rain'
 import {yardPalms} from './harbor/datePalms'
 import {siteYard,removeOldSlipCover,trimSlipPath} from './harbor/siteYard'
 import {inland,jetty,groundHeight,groundCover,coastHabitat,treeSites} from './harbor/landscape'
-import {facadeDetails,cutRegisteredAtrium,registerSeawardWing,wetPanes} from './harbor/details'
+import {wetPanes} from './harbor/wetPanes'
+import {institute as instituteShell,entranceBlock,towerAxis} from './harbor/institute'
 import {workshopSound,footfall} from './roomSound'
 import {defaults,read} from '../runout/physics'
 
@@ -676,7 +679,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    surf().then(w=>{sea=w;scene.add(w.water);return w}),
    new HDRLoader().loadAsync(dayCompact).then(t=>dayMap=t),
    load(stoneApronUrl,scene),fieldPassage().then(attach),approach().then(attach),gardenPromise,dockModels(),new T.TextureLoader().loadAsync(dockGrain),
-   facadeDetails().then(attach),yardPalms(nearGround,gust).then(attach),towerFinish(gust,fieldRain).then(attach),siteYard(groundHeight).then(attach),
+   Promise.all([instituteShell(fieldRain),entranceBlock()]).then(([shell,entrance])=>shell.add(entrance)).then(attach),yardPalms(nearGround,gust).then(attach),towerFinish(gust,fieldRain).then(attach),siteYard(groundHeight).then(attach),
    gardenPromise.then(gardens=>inland(gust,gardens,signal)).then(attach),
    coastalAir(compact||gl.capabilities.maxTextureSize<6144,gust).then(a=>{air=a;scene.add(a.mesh)}),
    coastalFlight().then(f=>{flight=f;scene.add(f.group)}),fieldAssets(),walkMaterials(),loadVisitors(),loadPassengers(),loadShade(),loadFieldObserver(),
@@ -718,7 +721,8 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   worn.name='shore wave-worn apron'
   removeOldSlipCover(body)
   removeCircularFoundation(body);removeOldTowerStem(body)
-  cutRegisteredAtrium(body)
+  // The inferred building of the early versions gives way to the surveyed one; its yard and slipway stay.
+  for(const part of [...body.children])if(/^(Main_laboratory|Stair_core|Octagonal_tower|Raised_letters)/.test(part.name))part.removeFromParent()
   const former=body.getObjectByName('Shore_palms')??body.getObjectByName('Shore palms')
   if(former)former.visible=false
   const layers=[inspectMaterials(body,gust,water.maps,scans),coastMaterials(shore,water.maps,scans)] as const
@@ -727,7 +731,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   if(signal.aborted){dispose();return null}
   const preparing='Подготавливаем освещение и материалы…'
   onProgress(preparing,75)
-  const campus=new T.Group();campus.add(body,detail);registerSeawardWing(campus);cutPassageDaylight(campus);campus.add(tower,passage,arrival,gardens);institute=campus;scene.add(campus)
+  const campus=new T.Group();campus.add(body,detail);cutPassageDaylight(campus);trimPassageHeads(passage);tower.scale.set(.76,1,.76);tower.position.set(towerAxis.x-4*.76,0,towerAxis.z+.76);campus.add(tower,passage,arrival,gardens);institute=campus;scene.add(campus)
   // Map X increases west and map Z north. Local coordinates keep the approved workshop camera.
   installStrandSurface(terrain,water.maps,water.water.material.uniforms.time)
   crab=shoreCrab(water.maps.capping,water.maps.rockNormal,gust,fieldRain,compact)
@@ -753,11 +757,12 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   scene.updateMatrixWorld(true)
   // Follow the new circular walk beyond the old southern boundary
   // without admitting the visitor into unmodelled water or backlots.
-  nav=new WalkSurface((x,z)=>(z< -150&&x< -58||x>42&&z> -111||x>54&&(z> -146||z< -168)||insideFence(x,z,-.1))?-6:walkGround(x,z),
+  nav=new WalkSurface((x,z)=>(z< -150&&x< -58||x>42&&z> -111||x>54&&(z> -146||z< -168)||insideFence(x,z,-.1)||thicketDepth(x,z)>.8)?-6:walkGround(x,z),
    {minX:-168,maxX:58,minZ:-187,maxZ:40})
   crab.index(nav)
   nav.addObject(path);nav.addObject(platform);nav.addObject(perimeter);fieldCamp.index(nav);surveyor.index(nav)
   nav.addObject(campus);nav.addObject(yard);nav.addObject(palms)
+  ;(terrain.getObjectByName('Shore stones') as StoneField).index(nav)
   grain.wrapS=grain.wrapT=T.RepeatWrapping
   const dock=placeDock(fittings,grain,walkGround)
   scene.add(dock.group);dock.index(nav)
@@ -810,6 +815,8 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   }
   paint()
   onProgress(preparing,100)
+  // Measuring tools (scripts/recon) read the assembled scene from the development server only.
+  if(import.meta.env.DEV)(globalThis as unknown as {shikmona:unknown}).shikmona={T,scene,cam,gl,campus,yard,draw}
   // Diagnostic builds only (VITE_PROBE=1). Removed from normal bundles.
   if(import.meta.env.VITE_PROBE)Object.assign(globalThis,{shikmonaProbe:{T,gl,scene,cam,sun,hemisphere,water:sea?.water,cameraFinish,cells,draw,paint,walkGround,reflectedOnly,
    place(x:number,z:number,aim:Point,height=3){const eye=nav!.position(x,z,height-EYE_HEIGHT)??nav!.spawn(x,z,walkGround(x,z),3);if(!eye)return false;walker!.place(eye);rig.reset();({yaw,pitch}=orientation(eye,V(...aim)));visitorLook();return eye.toArray()}}})

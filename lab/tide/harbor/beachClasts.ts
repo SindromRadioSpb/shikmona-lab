@@ -145,8 +145,8 @@ export function shellBank(height:Terrain,rock:T.Texture,contact:T.DataTexture,co
  }
  const pos=new T.Vector3(),size=new T.Vector3(),spin=new T.Quaternion(),matrix=new T.Matrix4(),angle=new T.Euler()
  const rgb=new T.Color(),rgbNeutral=new T.Color(0x928675)
- const colours=[0x413932,0x695343,0x796858,0x8d6e51,0xba976a,0xb5a68c,0xe5c79e,0xdaaf7f,0xe5d4b7,0xf3e8d3,0xfaf0df]
- const beachStone=[0x4f493d,0x604438,0x716e62,0x946e52,0xbca27e,0xcec7b2,0xe1cbad,0xeee2c8]
+ const colours=[0x6b655a,0x857b6c,0x9a9080,0xa08d72,0xb8a88c,0xb5ac9a,0xcfc0a4,0xd2bd9c,0xdcd1bb,0xe8dfcd,0xf2ebdd]
+ const beachStone=[0x5e584c,0x736255,0x7d796d,0x957d64,0xb5a284,0xc8c0ac,0xd6c5aa,0xe6dcc6]
  let state=168435
  const rand=()=>((state=Math.imul(1664525,state)+1013904223|0)>>>0)/4294967296
  const edge=(z:number)=>{
