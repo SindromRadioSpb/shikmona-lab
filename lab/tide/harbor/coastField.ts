@@ -125,7 +125,7 @@ export function installFieldGround(mat:T.MeshStandardMaterial,assets:Pick<Assets
     return Aggregate(pow(mix(a,b,.30+.55*reach),vec3(2.2)),vec2(2.*r.r-1.,1.-2.*r.g)*turn,r.b);
    }
    void main() {`).replace(marker,`
-   float fieldIn=smoothstep(6.5,14.,easting+3.4*(fieldNoise(ss*.31)-.5)+1.6*(fieldNoise(ss*1.7)-.5));
+   float fieldIn=smoothstep(6.5+shoreReach,14.+1.5*shoreReach,easting+3.4*(fieldNoise(ss*.31)-.5)+1.6*(fieldNoise(ss*1.7)-.5));
    // Asphalt, yards and the surveyed Carmel slopes keep their own material.
    fieldIn*=(1.-settlement)*(1.-planted)*(1.-.78*smoothstep(205.,350.,length(land)));
    if(fieldIn>.002){
