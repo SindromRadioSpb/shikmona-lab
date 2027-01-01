@@ -20,6 +20,7 @@ import {shot,type Landmark} from './harbor/viewpoints'
 import {WalkSurface,EYE_HEIGHT,lookDirection,orientation,turn,validSavedPose,visitorFov,lookScale,type Pose} from './harbor/navigation'
 import {Body,EyeRig} from './harbor/locomotion'
 import {coastField,fieldAssets,installFieldGround} from './harbor/coastField'
+import {thicketDepth} from './harbor/landLayout'
 import {withinRails} from './harbor/railProfile'
 import {loadFieldObserver,fieldObserver} from './harbor/fieldObserver'
 import {seaDaffodils} from './harbor/seaDaffodil'
@@ -747,7 +748,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   scene.updateMatrixWorld(true)
   // Follow the new circular walk beyond the old southern boundary
   // without admitting the visitor into unmodelled water or backlots.
-  nav=new WalkSurface((x,z)=>(z< -150&&x< -58||x>42&&z> -111||x>54&&(z> -146||z< -168)||insideFence(x,z,-.1))?-6:walkGround(x,z),
+  nav=new WalkSurface((x,z)=>(z< -150&&x< -58||x>42&&z> -111||x>54&&(z> -146||z< -168)||insideFence(x,z,-.1)||thicketDepth(x,z)>.8)?-6:walkGround(x,z),
    {minX:-168,maxX:58,minZ:-187,maxZ:40})
   crab.index(nav)
   nav.addObject(path);nav.addObject(platform);nav.addObject(perimeter);fieldCamp.index(nav);surveyor.index(nav)

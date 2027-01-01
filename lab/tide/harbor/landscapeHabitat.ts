@@ -4,6 +4,7 @@ import {scans} from './gardenSprigs'
 import data from './geography.json'
 import {RidgePlants} from './ridgePlants'
 import {inField} from './coastField'
+import {thicketDepth} from './landLayout'
 import {SimplexNoise} from 'three/addons/math/SimplexNoise.js'
 
 const fade=T.MathUtils.smoothstep
@@ -93,7 +94,8 @@ export function beachRelief({px,pz,setback:d}:Margin,x:number,z:number){
 export function habitat(x:number,z:number,{px,pz,setback:d}:Margin){
  const margin=Math.max(fade(-pz,32,61)*fade(px,-139,-97),fade(-px,91,127),fade(pz,47,68))
  const coastal=1-fade(Math.abs(px)+.28*Math.abs(pz),180,285)
- const path=coastal*road(x,z)
+ // Mapped footways are worn into open ground, not into the closed thickets.
+ const path=coastal*road(x,z)*(1-fade(thicketDepth(px,pz),-1.5,.6))
  const crosswind=noise.noise(px*.030+pz*.016,pz*.057)
  const flecks=noise.noise(px*.149,pz*.22)
  const growth=fade(d+6*crosswind,12,34)*margin
