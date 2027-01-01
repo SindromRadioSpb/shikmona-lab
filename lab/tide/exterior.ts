@@ -8,6 +8,7 @@ import workshopUrl from './world/room.glb?url'
 import stoneApronUrl from './harbor/worn-stones.glb?url'
 import {fieldPassage,passageRubble,passageEye,passageEntry,passageAim,windowAim,cutPassageDaylight,trimPassageHeads,removeCircularFoundation} from './harbor/fieldPassage'
 import {installStrandSurface} from './harbor/shore-selection'
+import type {StoneField} from './harbor/shoreStones'
 import {removeOldTowerStem} from './harbor/fieldTower'
 import {towerFinish} from './harbor/towerFinish'
 import shoreUrl from './harbor/shore.glb?url'
@@ -758,6 +759,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   crab.index(nav)
   nav.addObject(path);nav.addObject(platform);nav.addObject(perimeter);fieldCamp.index(nav);surveyor.index(nav)
   nav.addObject(campus);nav.addObject(yard);nav.addObject(palms)
+  ;(terrain.getObjectByName('Shore stones') as StoneField).index(nav)
   grain.wrapS=grain.wrapT=T.RepeatWrapping
   const dock=placeDock(fittings,grain,walkGround)
   scene.add(dock.group);dock.index(nav)
