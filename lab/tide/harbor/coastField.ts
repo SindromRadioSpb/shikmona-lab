@@ -363,11 +363,11 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
  }
 
  // 1. Modelled stems around the visitor, photographs of the same stems beyond.
- const near=compact?8:17,hand=near*.35
+ const near=compact?12:18,hand=near*.35
  // Geometry carries square-rooted colours; no texture, no transparency.
  const stem=lit(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
  const clumps:[string,number,number][]=[['grass_a',0,1.12],['grass_b',1,1.16],['grass_c',2,1.18],['herb_a',3,1.1]]
- const lattice=compact?270:1560
+ const lattice=compact?700:1900
  for(const [n,[name,i,grow]] of clumps.entries())add(grown(ring(assets.plants.part(name),stem,shared,near,lattice,.24,101+n,`
    ${sward}${elected(i).replace(/float mine=[^;]*;/,'')}
    float keep=step(lot,cover.turf*1.02)*(1.-built)*step(.6,site.x);

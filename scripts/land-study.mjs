@@ -20,7 +20,7 @@ const srv=await createServer({configFile:resolve('lab/vite.config.mjs'),logLevel
   cacheMirror(water.water)`)
 }}]})
 await srv.listen()
-const free=await gpuSlot(),browser=await chromium.launch({channel:'chrome',args:['--ignore-gpu-blocklist']}),errors=[],from=Date.now()
+const free=await gpuSlot(!!process.env.COST),browser=await chromium.launch({channel:'chrome',args:['--ignore-gpu-blocklist']}),errors=[],from=Date.now()
 try{
  const context=await browser.newContext(touch?{viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,reducedMotion:'reduce'}:{viewport:{width:1440,height:810},deviceScaleFactor:1,reducedMotion:'reduce'})
  const page=await context.newPage();page.on('pageerror',e=>errors.push(String(e)));page.on('console',m=>{if(m.type()==='error'||/Shader Error/.test(m.text()))errors.push(m.text().slice(0,1800))})
@@ -48,7 +48,7 @@ try{
     const g=survey.gl,c=g.getContext(),px=new Uint8Array(4),e=survey.cam.position.toArray(),d=new survey.T.Vector3();survey.cam.getWorldDirection(d)
     const to=e.map((q,k)=>q+d.getComponent(k)*9),fov=survey.cam.fov,parts=survey.plains.group.children,bush=parts.filter(o=>o.name==='Shore thickets'),sward=parts.filter(o=>!bush.includes(o))
     g.info.autoReset=false
-    const run=(a,b)=>{bush.forEach(o=>o.visible=a);sward.forEach(o=>o.visible=b);const t=[];for(let i=0;i<14;i++){g.info.reset();const s=performance.now();survey.free(e,to,fov);g.setRenderTarget(null);c.readPixels(0,0,1,1,c.RGBA,c.UNSIGNED_BYTE,px);t.push(performance.now()-s)}return [+t.slice(4).sort((a,b)=>a-b)[4].toFixed(1),g.info.render.calls,+(g.info.render.triangles/1e6).toFixed(2)].join(' ms, ').replace(/, ([^,]*)$/,' calls, $1 M')}
+    const run=(a,b)=>{bush.forEach(o=>o.visible=a);sward.forEach(o=>o.visible=b);const t=[];for(let i=0;i<34;i++){g.info.reset();const s=performance.now();survey.free(e,to,fov);g.setRenderTarget(null);c.readPixels(0,0,1,1,c.RGBA,c.UNSIGNED_BYTE,px);t.push(performance.now()-s)}return [+t.slice(4).sort((a,b)=>a-b)[12].toFixed(1),g.info.render.calls,+(g.info.render.triangles/1e6).toFixed(2)].join(' ms, ').replace(/, ([^,]*)$/,' calls, $1 M')}
     const out=[run(true,true),run(false,true),run(true,false),run(false,false)];run(true,true);return out.join(' | ')})
    console.log(name,'ms',ms)
   }else console.log(name,at.map(q=>+q.toFixed(2)).join(' '))

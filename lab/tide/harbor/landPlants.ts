@@ -4,7 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import modelUrl from './land-plants.glb?url'
 import sheetUrl from './land-plants.webp'
 import sheetSmall from './land-plants-small.webp'
-import {thickets,depthIn,hedgeWall,openView} from './landLayout'
+import {thickets,depthIn,fence,raiseHedge,openView} from './landLayout'
 import {agave} from './gardenSprigs'
 import type {WalkSurface} from './navigation'
 
@@ -88,10 +88,6 @@ function post(nav:WalkSurface,x:number,z:number,y:number,r:number,h:number){
   fence(nav,[x+r*Math.cos(a),z+r*Math.sin(a)],[x+r*Math.cos(b),z+r*Math.sin(b)],y-.1,y-.1,h)
  }
 }
-function fence(nav:WalkSurface,a:[number,number],b:[number,number],ya:number,yb:number,h:number){
- const p={x:a[0],y:ya,z:a[1]},s={x:b[0],y:yb,z:b[1]}
- nav.add(p,s,{...s,y:yb+h});nav.add(p,{...s,y:yb+h},{...p,y:ya+h})
-}
 
 export function landPlants(assets:LandAssets,site:Site,gust:{value:number},compact:boolean){
  const {nav,floor,habitat,shade}=site,group=new T.Group();group.name='Shore thickets'
@@ -121,9 +117,7 @@ export function landPlants(assets:LandAssets,site:Site,gust:{value:number},compa
    const rise=T.MathUtils.smoothstep(d,1,4.5),h=([1.9,2.5,1.5,1.6][k]+[1.25,1.5,.7,1.0][k]*(.35*rand()+.65*patch))*(.68+.38*rise)*t.tall
    add(k,x,z,h,k===1?1.08:1)
   }
-  // A continuous wall just inside the leaves, rounded so that nobody snags.
-  const wall=hedgeWall(t,.42)
-  wall.forEach((a,i)=>{const b=wall[(i+1)%wall.length];fence(nav,a,b,floor(...a)-.6,floor(...b)-.6,3.4)})
+  raiseHedge(nav,t,floor)
  }
 
  // Agaves stand before the belt at the corner of the yard (026, 191).
