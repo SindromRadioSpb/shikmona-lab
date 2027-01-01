@@ -22,9 +22,10 @@ tag=version.replace('.','')
 fresh={'build/lab/'+p.relative_to(root/'build/lab').as_posix():p for p in (root/'build/lab').rglob('*') if p.is_file()}
 fresh['lab/server.mjs']=root/'lab/server.mjs'
 fresh['licenses/Harbor-3D.md']=root/'lab/tide/harbor/CREDITS.md'
-fresh[f'licenses/WORLD-{tag}-RU.md']=root/f'docs/WORLD-{tag}-RU.md'
-fresh[f'licenses/world-{tag}-before-after.jpg']=root/f'docs/world-{tag}-before-after.jpg'
-if preview:
+for file in (root/f'docs/WORLD-{tag}-RU.md', root/f'docs/world-{tag}-before-after.jpg'):
+    if file.is_file():
+        fresh['licenses/'+file.name]=file
+if preview or version=='0.12.0':
     # Keep a self-contained, distinctly labelled local build. Never replace
     # the archived release or drop the older films and teacher's material.
     for name in ['LIVING-COAST','WORLD-LIVING-RU','COASTAL-LAUNCH','TRAIN-MODEL',
@@ -42,8 +43,10 @@ hashes={}
 temp=target.with_suffix('.zip.partial')
 with ZipFile(sys.argv[1]) as old,ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=4) as new:
     before=json.loads(old.read('manifest.json'))
-    if preview:
-        assert before['version']==version and target.resolve()!=Path(sys.argv[1]).resolve()
+    assert target.resolve()!=Path(sys.argv[1]).resolve()
+    if version=='0.12.0':
+        assert before['version']=='0.11.0'
+
     def put(name,data):
         hashes[name]=sha(data)
         new.writestr(name,data,compress_type=ZIP_STORED if Path(name).suffix in packed else ZIP_DEFLATED)
@@ -54,7 +57,7 @@ with ZipFile(sys.argv[1]) as old,ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=4) 
         put(name,data)
     for name,file in sorted(fresh.items()):
         data=file.read_bytes()
-        if preview and name=='licenses/Harbor-3D.md':
+        if name=='licenses/Harbor-3D.md':
             data=data.replace(b'../../../docs/',b'')
         put(name,data)
     info=dict(version=version,kit=before['kit'],runtime=before['runtime'],carriedFrom=before['version'],files=hashes)

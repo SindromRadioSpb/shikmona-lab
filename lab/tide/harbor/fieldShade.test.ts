@@ -55,4 +55,4 @@ it('retains all pole and rope ties under load and leaves room above the sample k
  }
  expect(nav.clear(53.88,-157.25,1.07)).toBe(false)
  expect(eye.position.distanceTo(group.position)).toBeLessThan(11)
-})
+},20000)

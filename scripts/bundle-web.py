@@ -23,6 +23,12 @@ with TemporaryDirectory() as temp:
         copy2(root / 'lab/tide/harbor' / name, credits / name)
     for name in ('WORLD-VEHICLES-RU.md','WORLD-FABRIC-RU.md','WORLD-TERRAIN-RU.md','WORLD-NATURE-RU.md','WORLD-RIDGE-RU.md','WORLD-GARDEN-RU.md','WORLD-BEACH-RU.md'):
         copy2(root / 'docs' / name, credits / name)
+    for name in ['LIVING-COAST','WORLD-LIVING-RU','COASTAL-LAUNCH','TRAIN-MODEL',
+                 'SHORE-DETAIL','TEL-SHIKMONA','CARMEL-HOMES','FIELD-OBSERVER',
+                 'ROAD-TRAFFIC','SEA-DAFFODIL','SHOREBIRDS','SOUTH-SWASH','ANCHORAGE']:
+        copy2(root/'docs'/(name+'.md'),credits/(name+'.md'))
+    (credits/'CREDITS.md').write_text((credits/'CREDITS.md').read_text('utf8').replace('../../../docs/',''), encoding='utf8')
+    copy2(root/'docs/world-living-results.json', credits/'world-living-results.json')
     for name in ['world-process-results.json','world-nature-results.json']:
         copy2(root / 'docs' / name, credits / name)
     copytree(root / 'docs' / 'review-rc4', credits / 'review-rc4')
