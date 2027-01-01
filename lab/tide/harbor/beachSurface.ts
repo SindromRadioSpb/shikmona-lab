@@ -126,7 +126,7 @@ const surface=`
   strand=mix(strand,vec3(.060,.043,.022)*(.45+1.5*bed.height+.5*near.x),weed*.93);
   // Water fills the pores: darker, and richer because light crosses the grains twice.
   float luma=dot(strand,vec3(.25,.62,.13));
-  vec3 moist=mix(vec3(luma),strand,1.22)*mix(.62,.45,soaked);
+  vec3 moist=mix(vec3(luma),strand,1.30)*mix(.62,.43,soaked)*vec3(1.05,1.,.88);
   float rained=1.-strandSun;
   float wetness=max(damp,.80*rained);
   strand=mix(strand,moist,wetness);

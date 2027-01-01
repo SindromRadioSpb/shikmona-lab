@@ -64,6 +64,17 @@ export function refineBreakers(grid:T.PlaneGeometry,compact:boolean,phaseX?:(z:n
    }
    continue
   }
+  // The short breaker of the southern beach rises within a third of a
+  // metre: 12 cm cells on the break, 25 cm where it still shoals.
+  if(phaseX&&z>= -119&&z< -24){
+   const shoreline=phaseX(z)
+   for(let i=0;i<w;i++){
+    const off=(points.getX(i)+points.getX(i+1))*.5-shoreline
+    if(off< -3.5||off>11)continue
+    density[j*w+i]=off<5.5?(compact?2:4):(compact?1:2)
+   }
+   continue
+  }
   if(z< -23||z>15)continue
   for(let i=0;i<w;i++){
    const x=(points.getX(i)+points.getX(i+1))*.5

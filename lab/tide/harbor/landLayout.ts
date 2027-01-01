@@ -41,7 +41,10 @@ export function hedgeWall(t:Thicket,inset:number){
  return points.map((p,i)=>{
   const a=points[(i+n-1)%n],b=points[(i+1)%n],l=Math.hypot(b.x-a.x,b.z-a.z),nx=(b.z-a.z)/l,nz=-(b.x-a.x)/l
   const side=within(t.line,p.x+nx*.8,p.z+nz*.8)>within(t.line,p.x-nx*.8,p.z-nz*.8)?1:-1
-  return [p.x+nx*side*inset,p.z+nz*side*inset] as [number,number]
+  let d=inset
+  // The rounded line swings out at sharp corners: draw the wall back to the outline there.
+  for(let k=0;k<12;k++){const out=-within(t.line,p.x+nx*side*d,p.z+nz*side*d);if(out<=0)break;d+=out+.02}
+  return [p.x+nx*side*d,p.z+nz*side*d] as [number,number]
  })
 }
 export function fence(nav:WalkSurface,a:[number,number],b:[number,number],ya:number,yb:number,h:number){

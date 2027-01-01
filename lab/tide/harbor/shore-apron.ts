@@ -1,10 +1,9 @@
 import * as T from 'three'
-import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
-import {SimplexNoise} from 'three/addons/math/SimplexNoise.js'
+import {groundHeight} from './landscape'
+import {apronStones,StoneField,type StoneModels} from './shoreStones'
 
-// The GLB provides the footprint of each block and its surveyed setting. Its
-// long planar bevels do not survive a close look along the slip. Resample each
-// island on a welded geodesic mesh, spending the vertices on exposed surfaces.
+// The GLB provides the footprint and height of each block and its registered
+// setting. Its smooth shape is not used: see blockApron.
 function stoneBounds(g:T.BufferGeometry){
  const pos=g.getAttribute('position'),ix=g.index!
  const labels=Int32Array.from({length:pos.count},(_,i)=>i)
@@ -46,56 +45,16 @@ export function registerLedge(map:T.DataTexture,x:number,y:number,z:number){
  }
 }
 
-export function sculptApron(original:T.BufferGeometry,map?:T.DataTexture){
- let state=11855
- const random=()=>((state=Math.imul(state,1664525)+1013904223|0)>>>0)/4294967296
- const noise=new SimplexNoise({random})
- const positions:number[]=[],colors:number[]=[],uv:number[]=[],triangles:number[]=[]
- const unit=(detail:number)=>mergeVertices(new T.IcosahedronGeometry(1,detail).deleteAttribute('normal').deleteAttribute('uv'))
- const large=unit(4),medium=unit(3),chip=unit(1)
- const p=new T.Vector3(),size=new T.Vector3(),centre=new T.Vector3()
- function emit(g:T.BufferGeometry,x:number,y:number,z:number,rx:number,ry:number,rz:number,angle:number){
-  const first=positions.length/3,coord=g.getAttribute('position'),index=g.index!
-  const sin=Math.sin(angle),cos=Math.cos(angle),tilt=random()*.29-.145
-  const drift=random()*9.,shade=.73+.40*random(),ochre=random()
-  for(let i=0;i<coord.count;i++){
-   const {x:a,y:b,z:c}=p.fromBufferAttribute(coord,i)
-   const ridge=noise.noise3d(a*1.37+drift,b*2.1,c*1.58)
-   const pit=noise.noise3d(a*3.8+drift,b*4.7,c*4.2)
-   const cleft=Math.max(0,1-7*Math.abs(a+.27*c+.085*ridge-.26))
-   const s=1+.165*ridge+.068*pit-.15*cleft
-   // Kurkar breaks along inclined bedding. Keep low flat lips between the
-   // shoulders, and a dark undercut seaward of the high-water mark.
-   const shoulder=Math.min(b+.26*b*(1-b*b),.84+.10*c)
-   const h=shoulder+tilt*a+.15*ridge+.082*pit-.22*cleft
-   const Y=y+ry*h
-   const cut=.12*Math.max(0,1-6*Math.abs(Y-.09+.054*ridge))
-   const dx=a*rx*(s-cut),dz=c*rz*(s-cut)
-   const X=x+cos*dx-sin*dz,Z=z+sin*dx+cos*dz
-   positions.push(X,Y,Z)
-   uv.push((X+.32*Y)*.72,(Z+.77*Y)*.72)
-   const light=shade*(1-.31*cleft+.09*pit)*(.45+.55*T.MathUtils.smoothstep(b,-.36,.72))
-   colors.push(light*(.94+.06*ochre),light*(.96-.12*ochre),light*(.93-.20*ochre))
-   if(map)registerLedge(map,X,Y,Z)
-  }
-  for(let i=0;i<index.count;i++)triangles.push(first+index.getX(i))
+/** Raise the scanned stones of shoreStones.ts on the registered boxes and
+ * stamp their crowns into the contact map of the water. */
+export function blockApron(original:T.BufferGeometry,models:StoneModels,grain:T.Texture,clear:{value:number},map:T.DataTexture){
+ const cs=Math.cos(38*Math.PI/180),sn=Math.sin(38*Math.PI/180)
+ const stones=apronStones(models,stoneBounds(original),(x,z)=>groundHeight(9+x*cs-z*sn,6+x*sn+z*cs)),p=new T.Vector3()
+ for(const s of stones){
+  if(s.radius<.16)continue
+  const g=models.shapes[s.shape][s.radius>.45?1:2].getAttribute('position')
+  for(let i=0;i<g.count;i++){p.fromBufferAttribute(g,i).applyMatrix4(s.matrix);registerLedge(map,p.x,p.y,p.z)}
  }
- for(const box of stoneBounds(original)){
-  box.getCenter(centre);box.getSize(size).multiplyScalar(.5)
-  const {x,y,z}=centre
-  emit(size.x+size.z>1.6?large:medium,x,y,z,size.x,size.y,size.z,random()*.53-.26)
-  if(box.max.y<.03)continue
-  const bearing=6.28*random(),n=3+Math.floor(random()*4)
-  for(let j=0;j<n;j++){
-   const angle=bearing+1.33*j,r=.09+.49*random()**1.7
-   emit(chip,x+Math.cos(angle)*size.x*1.03,-.024+r*.07,z+Math.sin(angle)*size.z*1.04,r,r*.61,r*.69,angle)
-  }
- }
- const result=new T.BufferGeometry()
- result.setAttribute('position',new T.Float32BufferAttribute(positions,3))
- result.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- result.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- result.setIndex(triangles);result.computeVertexNormals()
- if(map)map.needsUpdate=true
- return result
+ map.needsUpdate=true
+ return new StoneField(stones,models,grain,clear)
 }

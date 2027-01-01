@@ -63,7 +63,11 @@ it('keeps the southern rows monotonic and refines the wet band without cracks',(
   expect(area).toBeCloseTo(52*126,5)
   expect(p.count).toBeGreaterThan(before)
   expect(longest).toBeLessThanOrEqual(compact?1.5:.75)
-  expect([...edges.values()].filter(n=>n===1)).toHaveLength(2*(52+42))
+  // The break also refines the cells at the cut edge of this patch. A crack
+  // is a single edge anywhere but on the outer rectangle.
+  const rim=[...edges].filter(([,n])=>n===1).map(([key])=>[Math.floor(key/p.count),key%p.count])
+  const onRim=rim.filter(([u,v])=>[31,83].some(x=>Math.abs(p.getX(u)-x)+Math.abs(p.getX(v)-x)<1e-6)||[116,242].some(y=>Math.abs(p.getY(u)-y)+Math.abs(p.getY(v)-y)<1e-6))
+  expect(rim.length).toBeGreaterThanOrEqual(2*(52+42));expect(onRim).toHaveLength(rim.length)
   expect([...edges.values()].every(n=>n<=2)).toBe(true)
   mesh.dispose()
  }

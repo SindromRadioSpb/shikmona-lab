@@ -86,7 +86,7 @@ export function seatGrain(map:T.DataTexture,x:number,z:number,r:number){
 export function stoneGrain(shader:Parameters<T.Material['onBeforeCompile']>[0]){
  shader.fragmentShader='varying vec3 grainPoint;\n'+shader.fragmentShader
   .replace('#include <map_fragment>',`
-   vec3 weight=abs(normalize(vNormal*mat3(viewMatrix)));
+   vec3 weight=abs(normalize(vNormal*mat3(viewMatrix)+1e-5));
    weight*=weight;
    vec3 p=grainPoint*5.76;
    vec3 rock=weight.x*texture2D(map,p.zy).rgb+weight.y*texture2D(map,p.xz).rgb+
@@ -105,7 +105,9 @@ export function stoneGrain(shader:Parameters<T.Material['onBeforeCompile']>[0]){
    vec3 U=cross(dy,normal),V=cross(normal,dx);
    float det=dot(dx,U);
    vec3 bump=sign(det)*(U*slope.x+V*slope.y)/max(abs(det),1e-10);
-   normal=normalize(normal-nearStone*clamp(bump,-.42,.42));`)
+   normal=normalize(normal-nearStone*clamp(bump,-.42,.42));
+   // A degenerate facet has no normal. Without this it paints a black pixel.
+   if(!(dot(normal,normal)>.5))normal=vec3(0.,0.,1.);`)
 }
 
 export function shellBank(height:Terrain,rock:T.Texture,contact:T.DataTexture,compact:boolean){
@@ -168,9 +170,9 @@ export function shellBank(height:Terrain,rock:T.Texture,contact:T.DataTexture,co
    const pockets=.5+.5*Math.sin(z*2.15+d*3.64+drifts*3.7)
    const fill=(.42+.53*drifts+.22*pockets)*(1.-T.MathUtils.smoothstep(Math.abs(u),.55,1.26))
    const run=T.MathUtils.smoothstep(-z,29,43)*(1-T.MathUtils.smoothstep(-z,97,112))
-   if(rand()>fill*run||mobile&&j%3===2)continue
+   if(rand()>fill*run*(.16+.62*pockets*drifts)||mobile&&j%3===2)continue
    const X=9+cs*x-sn*z,Z=6+sn*x+cs*z
-   const r=.013+.039*rand()**1.64
+   const r=.009+.050*rand()**3.1
    const rise=r*(.32+.53*rand())
    pos.set(X,height(X,Z)+rise*(.02+.20*drifts),Z).sub(origin)
    spin.setFromEuler(angle.set((rand()-.5)*1.18,6.28*rand(),(rand()-.5)*1.21,'YXZ'))
@@ -185,7 +187,7 @@ export function shellBank(height:Terrain,rock:T.Texture,contact:T.DataTexture,co
    }else rows.push(...matrix.elements)
    const bleached=rand()+.28*(pockets-.5)+.12*u+.045
    const index=Math.min(colours.length-1,Math.max(0,Math.floor(colours.length*bleached)))
-   rgb.setHex(colours[index]).multiplyScalar(.64+.51*rand())
+   rgb.setHex(colours[index]).multiplyScalar(.80+.42*rand())
    if(isShell){
     rgb.lerp(new T.Color(0xffedc9),.64)
     pales.push(rgb.r,rgb.g,rgb.b)
