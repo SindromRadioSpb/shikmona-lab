@@ -45,12 +45,14 @@ export class Body{
 
  step(dt:number,input:Input,yaw:number){
   this.stepped=0
+  const {x,y,z}=this.position
   // Fixed small slices keep a slow frame from changing the jump height.
   for(let left=Math.min(dt,.12);left>1e-6;){
    const h=Math.min(left,1/90);left-=h
    this.slice(h,input,yaw)
   }
-  return this.mode!=='ground'||this.speed>.004
+  // A slow frame can end at rest and still have moved in its first slices.
+  return this.mode!=='ground'||this.speed>.004||this.position.x!==x||this.position.y!==y||this.position.z!==z
  }
  private slice(h:number,input:Input,yaw:number){
   if(this.mode==='climb'){this.climbing(h);return}

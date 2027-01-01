@@ -21,6 +21,14 @@ describe('first-person movement',()=>{
   run(1.5,sprint);expect(body.speed).toBeCloseTo(RUN_SPEED,1)
   const x=body.position.x;run(1);expect(body.speed).toBe(0);expect(body.position.x-x).toBeLessThan(.6)
  })
+ it('reports every change of position, even in a slow frame that ends at rest',()=>{
+  for(const fps of [9,14,25,60]){
+   const {body,run}=world();run(1,ahead,east,fps)
+   let shown=body.position.clone()
+   for(let i=0;i<fps*2;i++)if(body.step(1/fps,still,east))shown=body.position.clone()
+   expect(body.speed).toBe(0);expect(shown.distanceTo(body.position)).toBe(0)
+  }
+ })
  it('jumps to the same height at 30 and 144 frames per second',()=>{
   const peaks=[30,144].map(fps=>{const {body}=world();body.jump();let top=0;for(let i=0;i<fps*1.2;i++){body.step(1/fps,still,east);top=Math.max(top,body.foot)}expect(body.mode).toBe('ground');expect(body.foot).toBeCloseTo(.4,4);return top-.4})
   expect(peaks[0]).toBeGreaterThan(.7);expect(peaks[0]).toBeLessThan(.95);expect(Math.abs(peaks[0]-peaks[1])).toBeLessThan(.05)
