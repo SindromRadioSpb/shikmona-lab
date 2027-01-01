@@ -4,3 +4,4 @@ build/
 *.blend1
 *.log
 release/*/*.zip
+__pycache__/
