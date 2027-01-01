@@ -48,13 +48,43 @@ export class FramePacer{
  * Cache only the planar mirror, never the animated water surface itself.
  * The planar projection reuses the last reflected image for small inland and beach
  * translations. Always refresh when turning, zooming or changing sky. */
-export function cacheMirror(water:T.Mesh){
+export function cacheMirror(water:T.Mesh,ground?:(x:number,z:number)=>number){
+ const only=ground&&reflectedOnly(ground)
  const render=water.onBeforeRender
  let updated=-Infinity,sky:T.Scene['background'],lastCamera:T.Camera|undefined
  const view=new T.Matrix4(),projection=new T.Matrix4()
  water.renderOrder=1 // opaque shell and ledges can reject hidden fragments first
+ // Inland the sea is usually drawn but entirely behind the coast. Ask the
+ // card whether any sample of it survived and, while none does, keep the old
+ // mirror. The answer arrives a frame or two late, when a first sliver shows.
+ let hidden=false,asked:WebGLQuery|undefined,open=false,seenBy:T.Camera|undefined
+ water.onAfterRender=renderer=>{
+  if(!open)return
+  const g=renderer.getContext() as WebGL2RenderingContext
+  g.endQuery(g.ANY_SAMPLES_PASSED);open=false
+ }
+ const ask=(renderer:T.WebGLRenderer,camera:T.Camera)=>{
+  if(!ground)return
+  const g=renderer.getContext() as WebGL2RenderingContext
+  if(camera!==seenBy){hidden=false;seenBy=camera;if(asked){g.deleteQuery(asked);asked=undefined}}
+  if(asked){
+   if(!g.getQueryParameter(asked,g.QUERY_RESULT_AVAILABLE))return
+   hidden=!g.getQueryParameter(asked,g.QUERY_RESULT)
+  }else asked=g.createQuery()??undefined
+  if(asked){g.beginQuery(g.ANY_SAMPLES_PASSED,asked);open=true}
+ }
  water.onBeforeRender=function(renderer,scene,camera,...rest){
+  if(!hidden||camera!==seenBy)reflect.call(this,renderer,scene,camera,...rest)
+  ask(renderer,camera)
+ }
+ const reflect:typeof render=function(this:T.Mesh,renderer,scene,camera,...rest){
   const now=performance.now()
+  // Seen from a moving eye, a reflection slides by the step over the distance
+  // to the water. Below three mirror pixels one old frame is not visible.
+  if(only&&lastCamera===camera&&sky===scene.background&&now-updated<45&&projection.equals(camera.projectionMatrix)){
+   const a=view.elements,b=camera.matrixWorld.elements,step=Math.hypot(a[12]-b[12],a[13]-b[13],a[14]-b[14])
+   if(step*272*projection.elements[5]<3*only.distance()&&a[8]*b[8]+a[9]*b[9]+a[10]*b[10]>1-6e-6)return
+  }
   if(lastCamera===camera&&sky===scene.background&&now-updated<110&&projection.equals(camera.projectionMatrix)){
    if(view.equals(camera.matrixWorld))return
    const a=view.elements,b=camera.matrixWorld.elements
@@ -69,10 +99,91 @@ export function cacheMirror(water:T.Mesh){
    if(fixed&&Math.abs(a[13]-b[13])<.02&&
     ((inland&&translation<.16)||(strand&&now-updated<68&&translation<.099)))return
   }
-  render.call(this,renderer,scene,camera,...rest)
+  const restore=only?.(scene,camera as T.PerspectiveCamera,water)
+  try{render.call(this,renderer,scene,camera,...rest)}finally{restore?.()}
   view.copy(camera.matrixWorld);projection.copy(camera.projectionMatrix)
   lastCamera=camera;sky=scene.background;updated=now
  }
+}
+
+/** What can the sea reflect from here? A mirrored ray touches the water and only
+ * then rises, so anything nearer than the first open water on its bearing is
+ * never in the picture. The library draws it into the mirror all the same.
+ * Keep the distance to the water on 128 bearings and leave those objects out,
+ * together with what is smaller than a pixel of the mirror. */
+export function reflectedOnly(ground:(x:number,z:number)=>number,level=0,half=420,step=4){
+ const n=128,near=new Float32Array(n),wet:number[]=[],from=new T.Vector3(Infinity),p=new T.Vector3(),eye=new T.Vector3()
+ let ahead=0
+ for(let x=-half;x<=half;x+=step)for(let z=-half;z<=half;z+=step)if(ground(x,z)<level+.35)wet.push(x,z)
+ const bearing=(x:number,z:number)=>(Math.atan2(z,x)/(2*Math.PI)+1)*n
+ function look(){
+  near.fill(half)
+  for(let i=0;i<wet.length;i+=2){
+   const x=wet[i]-eye.x,z=wet[i+1]-eye.z,d=Math.hypot(x,z),b=bearing(x,z),w=step/Math.max(d,step)*n/(2*Math.PI)
+   for(let k=Math.floor(b-w);k<=b+w;k++){const q=(k+n)%n;near[q]=Math.min(near[q],d-step)}
+  }
+  from.copy(eye)
+ }
+ /** True when a sphere cannot appear in the water seen from the last eye. */
+ function unseen(centre:T.Vector3,radius:number){
+  const x=centre.x-eye.x,z=centre.z-eye.z,d=Math.hypot(x,z)
+  if(d<=radius*1.05)return d+radius<Math.min(...near)
+  const b=bearing(x,z),w=Math.asin(radius/d)*n/(2*Math.PI)+1.5
+  for(let k=Math.floor(b-w);k<=b+w;k++)if(d+radius>near[((k%n)+n)%n])return false
+  return true
+ }
+ const sizes=new WeakMap<T.InstancedMesh,number>(),matrix=new T.Matrix4()
+ function member(o:T.InstancedMesh){
+  let size=sizes.get(o)
+  if(size===undefined){
+   if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
+   size=0;for(let i=0;i<o.count;i++){o.getMatrixAt(i,matrix);size=Math.max(size,matrix.getMaxScaleOnAxis())}
+   sizes.set(o,size*=o.geometry.boundingSphere!.radius)
+  }
+  return size
+ }
+ const heights=new WeakMap<T.Mesh,number>(),box=new T.Box3()
+ function height(o:T.Mesh){
+  let size=heights.get(o)
+  if(size===undefined){
+   if(o instanceof T.InstancedMesh){if(!o.boundingBox)o.computeBoundingBox();box.copy(o.boundingBox!)}
+   else{if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();box.copy(o.geometry.boundingBox!)}
+   box.applyMatrix4(o.matrixWorld);heights.set(o,size=box.max.y-box.min.y)
+  }
+  return size
+ }
+ /** Triangles per square metre of silhouette. More than one in a mirror pixel
+  * is noise that the ripples average away; the ground below it remains. */
+ function dense(o:T.Mesh,radius:number,tall:number){
+  const g=o.geometry as T.BufferGeometry
+  return (g.index?.count??g.getAttribute('position').count)/3/(2*radius*Math.min(2*radius,tall)+1e-6)
+ }
+ const skip=(scene:T.Scene,camera:T.PerspectiveCamera,water:T.Object3D)=>{
+  eye.setFromMatrixPosition(camera.matrixWorld);if(!wet.length)return
+  if(from.distanceToSquared(eye)>1)look()
+  const e=camera.matrixWorld.elements,fan=Math.ceil(Math.atan(1/camera.projectionMatrix.elements[0])*n/(2*Math.PI))+1,mid=Math.round(bearing(-e[8],-e[10]))
+  ahead=half;for(let k=mid-fan;k<=mid+fan;k++)ahead=Math.min(ahead,near[((k%n)+n)%n])
+  const focal=272*camera.projectionMatrix.elements[5],hidden:[T.Object3D,number][]=[]
+  scene.traverseVisible(o=>{
+   if(!(o instanceof T.Mesh)||!o.frustumCulled&&!(o instanceof T.SkinnedMesh)||o===water||!(o.layers.mask&1)||!o.geometry.getAttribute('position'))return
+   if(o instanceof T.SkinnedMesh){
+    // A figure is where its bones are, whatever its rest geometry says.
+    p.setFromMatrixPosition(o.skeleton.bones[0].matrixWorld)
+    if(2.5*focal<16*p.distanceTo(eye)||unseen(p,2.5)){hidden.push([o,o.layers.mask]);o.layers.mask=0}
+    return
+   }
+   if(o instanceof T.InstancedMesh){if(!o.boundingSphere)o.computeBoundingSphere()}else if(!o.geometry.boundingSphere)o.geometry.computeBoundingSphere()
+   const s=o instanceof T.InstancedMesh?o.boundingSphere!:o.geometry.boundingSphere!
+   // Ripples smear anything finer than this, leaf by leaf or stone by stone.
+   // Crowns stand against the sky and stay longer than what grows on the ground.
+   const scale=o.matrixWorld.getMaxScaleOnAxis(),fine=o instanceof T.InstancedMesh?member(o)*scale:Infinity
+   p.copy(s.center).applyMatrix4(o.matrixWorld);const r=s.radius*scale,d=p.distanceTo(eye)
+   const gap=Math.max(1,d-r),tall=height(o)*focal
+   if(r*focal<d||tall<8*gap||fine*focal<3*gap||(fine*focal<9*gap||dense(o,Math.min(fine,r),tall/focal)*gap*gap>focal*focal)&&p.y-Math.max(level,ground(p.x,p.z))<3||unseen(p,r)){hidden.push([o,o.layers.mask]);o.layers.mask=0}
+  })
+  return ()=>{for(const [o,mask] of hidden)o.layers.mask=mask}
+ }
+ return Object.assign(skip,{distance:()=>ahead,unseen,near,wet,look:(at:T.Vector3)=>{eye.copy(at);look()}})
 }
 
 /** Partition a few hundred garden plants by their actual projected radius.

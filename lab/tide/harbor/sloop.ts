@@ -17,7 +17,8 @@ export function sloop(assets:(GLTF|null)[],compact:boolean){
  const shadows=deckSun(vessel,compact)
  const frame=new T.Vector3(),sphere=new T.Sphere(new T.Vector3(),23)
  const frustum=new T.Frustum(),clip=new T.Matrix4()
- let last=-Infinity
+ const wakeAt=new T.Vector3()
+ let last=-Infinity,lastRig=-Infinity,lastWake=-Infinity
  function update(gl:T.WebGLRenderer,sun:T.Vector3,t:number,time:number,day:boolean,camera:T.PerspectiveCamera){
   const d=passage(t)
   sailingPoint(d,frame)
@@ -34,10 +35,17 @@ export function sloop(assets:(GLTF|null)[],compact:boolean){
   const {tack,gust,lift,pitch,roll}=yachtAttitude(frame,time,day)
   vessel.position.y=lift
   vessel.rotation.set(roll,-frame.z,pitch,'YZX')
-  rig.update(time,tack,gust)
+  // Sailcloth and wake are rebuilt on the processor. Far out a few rebuilds a
+  // second are indistinguishable; the wake is fixed to the water in between.
+  if(time<lastRig||time-lastRig>(size<20?0:size<60?.05:.1)){lastRig=time;rig.update(time,tack,gust)}
   if(close)for(const c of crew)c.update(time,roll)
   shadows.update(gl,sun,day&&close)
-  if(wake.mesh.visible)wake.update(d,time,day,group.position)
+  if(wake.mesh.visible){
+   if(time<lastWake||time-lastWake>(size<20?0:size<60?.066:.12)){
+    lastWake=time;wakeAt.copy(group.position);wake.update(d,time,day,wakeAt)
+   }
+   wake.mesh.position.subVectors(wakeAt,group.position)
+  }
  }
  return {group,update,dispose:shadows.dispose}
 }
