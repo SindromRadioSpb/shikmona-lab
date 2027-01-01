@@ -99,7 +99,7 @@ try{
   for(const [name,request] of Object.entries(views))await capture(name,request)
  }
  if(process.argv.includes('--spots')){
-  for(const name of ['promenade','survey','tell','railway','avenue','district','sanderlings','lily','anchorage','hillside','sea','vessel','strand','headland','aerial']){
+  for(const name of ['promenade','survey','tell','crab','shoal','cycle','weatherstation','yacht','railway','avenue','district','sanderlings','lily','anchorage','hillside','sea','vessel','strand','headland','aerial']){
    await page.selectOption('#visitor-places','observe:'+name)
    await capture('spot-'+name,{})
   }

@@ -39,16 +39,27 @@ function splitHinge(g:T.BufferGeometry,m:T.Matrix4){
  const values:number[]=[],result=new T.BufferGeometry(),indices=g.index
  const groups=g.groups.length?g.groups:[{start:0,count:indices?.count??g.getAttribute('position').count,materialIndex:0}]
  const v=new T.Vector3()
+ const triangle=Array.from({length:3},()=>new Array<number>(1+stride))
+ const emit=(point:number[])=>{for(let n=1;n<=stride;n++)values.push(point[n])}
+ const put=(poly:number[][])=>{
+  for(let j=1;j<poly.length-1;j++){emit(poly[0]);emit(poly[j]);emit(poly[j+1])}
+ }
  for(const group of groups){
   const offset=values.length/stride
   for(let i=group.start;i<group.start+group.count;i+=3){
-   const triangle=[0,1,2].map(j=>{
-    const k=indices?.getX(i+j)??i+j
+   let low=Infinity,high=-Infinity
+   for(let j=0;j<3;j++){
+    const k=indices?.getX(i+j)??i+j,row=triangle[j]
     const x=v.fromBufferAttribute(g.getAttribute('position'),k).applyMatrix4(m).x
-    return [x,...attrs.flatMap(a=>Array.from({length:a.itemSize},(_,n)=>a.getComponent(k,n)))]
-   })
-   const put=(poly:number[][])=>{for(let j=1;j<poly.length-1;j++)for(const q of [poly[0],poly[j],poly[j+1]])values.push(...q.slice(1))}
-   if(triangle.every(p=>p[0]<=start)||triangle.every(p=>p[0]>=start)){put(triangle);continue}
+    low=Math.min(low,x);high=Math.max(high,x)
+    row[0]=x
+    let at=1
+    for(let a=0;a<attrs.length;a++){
+     const source=attrs[a]
+     for(let c=0;c<source.itemSize;c++)row[at++]=source.getComponent(k,c)
+    }
+   }
+   if(high<=start||low>=start){put(triangle);continue}
    const a:number[][]=[],b:number[][]=[]
    for(let j=0;j<3;j++){
     const x=triangle[j],y=triangle[(j+1)%3]

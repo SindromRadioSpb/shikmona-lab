@@ -1,7 +1,7 @@
 import * as T from 'three'
 import castUrl from './campus-cast.jpg'
 import mineralUrl from './campus-mineral.jpg'
-import {glazingState,probeShader,steelLobe} from './glazing'
+import {glazingState,probeShader,steelLobe,filmShader} from './glazing'
 
 type FabricMaps={cast:T.Texture;mineral:T.Texture}
 let loading:Promise<FabricMaps>|undefined
@@ -51,6 +51,7 @@ export function marineFinish(material:T.MeshStandardMaterial,maps:FabricMaps,lay
  const {cast,mineral}=maps
  const old=material.onBeforeCompile,oldKey=material.customProgramCacheKey()
  const glass=layer==='pane'||layer==='screen'
+ const marinePane=layer==='pane'&&!!material.userData.marineAtlas
  material.userData.castSample=cast
  material.userData.mineralSample=mineral
  const windows=glass||layer==='aluminium'?glazingState(material):undefined
@@ -60,7 +61,8 @@ export function marineFinish(material:T.MeshStandardMaterial,maps:FabricMaps,lay
   shader.uniforms.castSample={value:cast}
   shader.uniforms.mineralSample={value:mineral}
   if(windows)Object.assign(shader.uniforms,windows)
-  shader.fragmentShader=resources+(glass?probeShader:layer==='aluminium'?probeShader+steelLobe:'')+shader.fragmentShader
+  shader.fragmentShader=resources+(glass?probeShader:layer==='aluminium'?probeShader+steelLobe:'')+
+   (marinePane?filmShader:'')+shader.fragmentShader
   const wall=`
    // Slightly different offsets at construction breaks keep the texture
    // anchored even where two faces of a deep return are simultaneously visible.
@@ -149,6 +151,14 @@ export function marineFinish(material:T.MeshStandardMaterial,maps:FabricMaps,lay
    float archDust=1.-smoothstep(.08,.47,archStreak.y);
    roughnessFactor=clamp(.125+.17*archDust+.066*archSeed,.105,.37);
    diffuseColor.rgb*=mix(vec3(.62,.69,.69),vec3(1.08,1.04,.97),archSeed);
+   ${marinePane?`
+    float facingBay=step(-7.65,studyP.x)*max(step(20.,studyP.x),step(6.51,studyP.z));
+    float central=step(10.84,studyP.y)*(1.-step(12.49,studyP.y));
+    vec3 droplets=paneFilm(archUV,facingBay*(.43+.38*central));
+    vec3 tilt=mat3(viewMatrix)*vec3(archN.z*droplets.x,droplets.y,-archN.x*droplets.x);
+    normal=normalize(normal+tilt*.42-normal*dot(normal,tilt*.42));
+    roughnessFactor=mix(roughnessFactor,.093+.16*archDust,windowRain*facingBay);
+   `:''}
   `
   shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',
    '#include <normal_fragment_maps>\n'+projection+(glass?glazing:'{'+(layer==='canopy'?enamel:layer==='aluminium'?aluminium:wall)+'}'))
@@ -179,6 +189,25 @@ export function marineFinish(material:T.MeshStandardMaterial,maps:FabricMaps,lay
      localWeight*(.183+.26*graz-.05*archDust)*(.80+.28*archSeed));
    }
    outgoingLight+=vec3(.008,.008,.006)*archDust;
+   ${marinePane?`
+    // A level reflection horizon passes through the actual bent ribbon.
+    // Use the scene's prefiltered sky above it and a desaturated sea
+    // return below, retaining contrast from individual measured panes.
+    if(facingBay>.5){
+     vec3 ray=reflect(normalize(archP-cameraPosition),normalize(normal*mat3(viewMatrix)));
+     float horizon=smoothstep(-.082,.12,ray.y);
+     float awning=1.-smoothstep(.025,.34,abs(archP.y-15.49));
+     vec3 water=mix(vec3(.041,.107,.127),vec3(.066,.083,.089),windowRain);
+     vec3 bounce=water;
+     #if defined(USE_ENVMAP) && defined(RE_IndirectSpecular)
+      bounce=mix(water,clamp(iblRadiance,vec3(.035),vec3(.71)),horizon);
+     #endif
+     float transmission=(.058+.023*central+.108*graz)*(1.-.51*awning-.16*archDust);
+     transmission*=.38+.62*smoothstep(4.4,7.15,archP.y);
+     outgoingLight+=bounce*transmission*vec3(.73,.83,.93);
+     outgoingLight+=diffuseColor.rgb*(.126+.176*central)*(1.-.43*awning);
+    }
+   `:''}
    ${layer==='screen'?`
     outgoingLight*=vec3(.37,.48,.51)*(.81+.31*archSeed);
     outgoingLight+=vec3(.003,.006,.008);

@@ -36,10 +36,14 @@ function seaBounce(mat:T.MeshStandardMaterial,water:T.ShaderMaterial){
  }
 }
 
+export function courtScans(){
+ return Promise.all([new T.TextureLoader().loadAsync(exposureUrl),pavementMaps()] as const)
+}
+
 // One small mirror, following the plane nearest the visitor. The buffer is
 // disconnected for its own draw and when the sea renders its reflection.
-export async function wetCourt(scene:T.Scene,campus:T.Group,yard:T.Group,terrain:T.Group,sea:T.Mesh,mobile:boolean){
- const [exposure,scans]=await Promise.all([new T.TextureLoader().loadAsync(exposureUrl),pavementMaps()])
+export async function wetCourt(scene:T.Scene,campus:T.Group,yard:T.Group,terrain:T.Group,sea:T.Mesh,mobile:boolean,tiles:Awaited<ReturnType<typeof courtScans>>){
+ const [exposure,scans]=tiles
  const noise=scans.relief
  exposure.flipY=false;noise.wrapS=noise.wrapT=T.RepeatWrapping
  const mirror=new Reflector(new T.PlaneGeometry(1,1),{textureWidth:mobile?352:768,textureHeight:mobile?224:432,multisample:0,clipBias:.001})

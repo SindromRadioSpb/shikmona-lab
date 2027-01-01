@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {encrustation} from './littoral'
 import {poolLedges,sillDepth,sillGLSL} from './marineSeaPool'
+import {rockPoolRim,etchedRim} from './rockPoolRim'
 import {outerLedges} from './marineSeaOuter'
 import {tileFaces} from './beachMesh'
 import {groundHeight} from './landscape'
@@ -41,12 +42,13 @@ export const projectPool=`
 
 export async function shelfMaps(){
  const loader=new T.TextureLoader()
- const [relief,poolShape,pool,kurkar,foam,observation,outcrop,capping]=await Promise.all(
-  [reliefUrl,poolShapeUrl,poolUrl,kurkarUrl,foamUrl,observationUrl,outcropUrl,cappingUrl].map(url=>loader.loadAsync(url)))
+ const [[relief,poolShape,pool,kurkar,foam,observation,outcrop,capping],selected]=await Promise.all([
+  Promise.all([reliefUrl,poolShapeUrl,poolUrl,kurkarUrl,foamUrl,observationUrl,outcropUrl,cappingUrl].map(url=>loader.loadAsync(url))),
+  selectedCoastMaps(loader)
+ ])
  for(const tex of [relief,poolShape,pool,observation,outcrop])tex.flipY=false
  for(const tex of [pool,kurkar,capping]){tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8}
  for(const tex of [kurkar,foam,capping]){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8}
- const selected=await selectedCoastMaps(loader)
  return {apron:apronRelief(),capping,relief,poolShape,pool,kurkar,foam,observation,outcrop,shoreTime:{value:0},shoreDay:{value:0},...selected}
 }
 type ShelfMaps=Awaited<ReturnType<typeof shelfMaps>>
@@ -136,11 +138,21 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
    rock*=mix(vec3(.28,.33,.27),vec3(.63,.58,.49),1.-wet);
    rock=mix(rock,rock*vec3(.43,.50,.42),wet*alveoli*.54);
    vec3 surfaceN=normalize(cross(dFdx(ledge),dFdy(ledge)));
+   float tidePool=1.-smoothstep(3.43,4.48,distance(p,vec2(78.55,-113.71)));
+   vec3 rounded=normalize(vNormal*mat3(viewMatrix));
+   surfaceN=normalize(mix(surfaceN,rounded*sign(dot(rounded,surfaceN)),.84*tidePool));
+   // The source photograph resolves faces looking toward its own lens.
+   // On the back of the ledge use rock grain instead of stretching it.
+   vec3 rayToPhoto=normalize(vec3(81.,2.,-119.)-ledge);
+   float fromLens=smoothstep(.64,.97,dot(normalize(cameraPosition-ledge),rayToPhoto));
+   float transfer=smoothstep(.08,.55,abs(dot(surfaceN,rayToPhoto)))*(.14+.86*fromLens);
+   blend*=mix(1.,transfer,tidePool);
    float cut=1.-smoothstep(.18,.78,abs(surfaceN.y));
    rock*=1.-cut*.31;photograph*=1.-cut*.25;
    diffuseColor.rgb=mix(rock,photograph*mix(vec3(.32,.39,.32),vec3(.62,.57,.51),1.-wet),blend*.95);
    vec2 middle=(p-vec2(51.,-114.))/vec2(37.,27.);
    float visibleRock=texture2D(outcrop,middle).g*step(0.,min(min(middle.x,middle.y),min(1.-middle.x,1.-middle.y)));
+   visibleRock*=mix(1.,transfer*smoothstep(.0,.015,middle.y),tidePool);
    vec3 delta=vec3(ledge.x,.094,ledge.z)-vec3(81.,2.,-119.);
    float axis=max(.05,dot(delta,vec3(-.56220184,.04164458,.82595086)));
    vec2 px=vec2(928.83,396.03)+1179.88*vec2(dot(delta,vec3(-.826668,0.,-.56268998)),-dot(delta,vec3(.02343299,.99913249,-.03442624)))/axis;
@@ -234,6 +246,7 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
    diffuseColor.rgb*=1.-visibleRock*(.15+.37*dampRim);
    diffuseColor.rgb*=mix(vec3(1.),toast*pitted,rim);
    roughnessFactor=mix(roughnessFactor,.82-.42*dampRim+.08*bite,rim);
+   ${etchedRim}
    gritNormal+=mat3(viewMatrix)*rough*rim*1.46;
    normal=normalize(normal+gritNormal-normal*dot(gritNormal,normal));`)
  }
@@ -311,6 +324,7 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.setIndex(tri);g.computeVertexNormals()
   const mesh=new T.Mesh(g,mat);mesh.receiveShadow=true;root.add(mesh)
+  if(pool)root.add(rockPoolRim(g,!refine))
  }
  // Use the original UV metres on the new closed shoulders as well.
  const channel=maps.specimens.channel

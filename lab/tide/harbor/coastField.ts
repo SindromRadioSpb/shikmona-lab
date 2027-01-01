@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {seedWindow} from './fieldView'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import modelUrl from './coast-field.glb?url'
@@ -239,10 +240,10 @@ const placement=`
  vec4 siteAt(vec2 p){return texture2D(siteMap,vec2((p.x-(${field.minX.toFixed(1)}))/${SPAN.toFixed(1)},1.-(p.y-(${field.minZ.toFixed(1)}))/${SPAN.toFixed(1)}));}
  mat2 fieldTurn(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 `
-type Ring={mesh:T.Mesh,span:number,ahead:number,centre:{value:T.Vector2}}
+type Ring={mesh:T.Mesh,span:number,ahead:number,centre:{value:T.Vector2},select?:ReturnType<typeof seedWindow>}
 type Shared={siteMap:{value:T.Texture},fieldEye:{value:T.Vector3},fieldGust:{value:number}}
 /** Instances sit on a fixed world lattice. Only the window onto it moves. */
-function ring(source:T.BufferGeometry,material:T.Material,shared:Shared,span:number,count:number,ahead:number,seed:number,vertex:string,fragment=''):Ring{
+function ring(source:T.BufferGeometry,material:T.Material,shared:Shared,span:number,count:number,ahead:number,seed:number,vertex:string,fragment='',growth?:number|'stone'):Ring{
  const g=new T.InstancedBufferGeometry()
  g.index=source.index;for(const name of ['position','normal','uv'])if(source.attributes[name])g.setAttribute(name,source.attributes[name])
  const n=Math.floor(Math.sqrt(count)),seeds=new Float32Array(n*n*3)
@@ -272,7 +273,7 @@ function ring(source:T.BufferGeometry,material:T.Material,shared:Shared,span:num
   if(fragment)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
  }
  const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.layers.set(3);mesh.matrixAutoUpdate=false
- return {mesh,span,ahead,centre}
+ return {mesh,span,ahead,centre,select:growth?seedWindow(g,span,growth):undefined}
 }
 
 // Dry-season colour of the stand, shared by blades, cards and the far ground.
@@ -330,7 +331,7 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
    float keep=step(lot,cover.turf*.93+.05*cover.open)*(1.-built)*step(.6,site.x);
    float size=${grow.toFixed(2)}*(.52+.68*turnLot)*(.70+.5*cover.turf)*fade*keep;
    fieldRise=clamp(position.y/.2,0.,1.);transformed.xz=turn*transformed.xz;transformed*=size;${bladeMotion}${bladeTint}
-   transformed+=vec3(home.x,site.x-.012,home.y);`,bladeFragment))
+   transformed+=vec3(home.x,site.x-.012,home.y);`,bladeFragment,grow))
  })
  const tuftCards=[[8,12,.239],[9,13,.235],[10,14,.365],[11,15,.161]]
  const spans=compact?[[34,3400,2.9,.30]]:[[40,21000,2.7,.30],[136,24000,4.6,.34]]
@@ -355,7 +356,7 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
   const r=ring(geometry,m,shared,compact?10:19,(compact?160:900),.24,301+i,`
    float keep=step(lot,.13+.62*cover.stone+.16*cover.open*(1.-cover.turf))*(1.-built)*step(5.,site.w)*step(.5,site.x);
    float size=(.16+.52*turnLot*turnLot+1.75*pow(fieldSeed.z,7.))*fade*keep;
-   transformed.xz=turn*transformed.xz;transformed*=size;transformed+=vec3(home.x,site.x-.011*size,home.y);`)
+   transformed.xz=turn*transformed.xz;transformed*=size;transformed+=vec3(home.x,site.x-.011*size,home.y);`,'','stone')
   const own=r.mesh.material as T.Material,place=own.onBeforeCompile
   own.onBeforeCompile=function(s,g){place.call(this,s,g);base.call(this,s,g);s.vertexShader=s.vertexShader.replace('vec3 objectNormal=vec3(0.,1.,0.);','vec3 objectNormal=normal;objectNormal.xz=turn*objectNormal.xz;')}
   add(r)
@@ -449,13 +450,21 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
  })
  hulls.forEach(g=>g.dispose())
 
+ const frustum=new T.Frustum(),clip=new T.Matrix4()
  const last=new T.Vector3(Infinity,0,0),view=new T.Vector3(),range=compact?7:15
  return {group,counts:{shrubs:stands.map(s=>s.length),rocks:rocks.map(r=>r.length)},
   update(camera:T.Camera){
    const eye=shared.fieldEye.value.setFromMatrixPosition(camera.matrixWorld)
    const close=eye.y<30&&eye.z>field.minZ&&eye.z<field.maxZ&&eye.x>field.minX+4&&eye.x<field.maxX
    camera.getWorldDirection(view);const flat=Math.hypot(view.x,view.z)||1
-   for(const r of rings){r.mesh.visible=close;const k=r.span*r.ahead/flat;r.centre.value.set(eye.x+view.x*k,eye.z+view.z*k)}
+   if(close)frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+   for(const r of rings){
+    r.mesh.visible=close
+    if(!close)continue
+    const k=r.span*r.ahead/flat
+    r.centre.value.set(eye.x+view.x*k,eye.z+view.z*k)
+    r.select?.(frustum,clip,r.centre.value,eye)
+   }
    if(last.distanceToSquared(eye)<1.2)return
    last.copy(eye)
    for(const {plants,near,far,limit} of crowds){

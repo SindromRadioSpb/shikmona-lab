@@ -1,0 +1,480 @@
+{
+  "edition": "От рифа до парусов · локальная пробная сборка",
+  "date": "2027-01-01",
+  "base": "v0.12.0",
+  "buildID": "metrology-21f0a68fc671015cad43",
+  "automatedChecks": {
+    "unit": 206,
+    "files": 48
+  },
+  "activeControlCounts": {
+    "observation": 32,
+    "walk": 8,
+    "posterCount": 120
+  },
+  "engineRuns": [
+    {
+      "target": "chrome",
+      "version": "159.0.8154.113",
+      "phone": false,
+      "context": {
+        "units": 16,
+        "maxSize": 16384,
+        "dimensions": [
+          1296,
+          648
+        ]
+      },
+      "errors": [],
+      "external": [],
+      "placeSkyCombinations": 120,
+      "transitions": [
+        "bench",
+        "detail",
+        "room",
+        "orbit"
+      ]
+    },
+    {
+      "target": "webkit",
+      "version": "27.2",
+      "phone": true,
+      "context": {
+        "units": 16,
+        "maxSize": 16384,
+        "dimensions": [
+          502,
+          529
+        ]
+      },
+      "errors": [],
+      "external": [],
+      "placeSkyCombinations": 120,
+      "transitions": [
+        "bench",
+        "detail",
+        "room",
+        "orbit"
+      ]
+    },
+    {
+      "target": "firefox",
+      "version": "162.0.1",
+      "phone": false,
+      "context": {
+        "units": 16,
+        "maxSize": 16384,
+        "dimensions": [
+          1296,
+          648
+        ]
+      },
+      "errors": [],
+      "external": [],
+      "placeSkyCombinations": 120,
+      "transitions": [
+        "bench",
+        "detail",
+        "room",
+        "orbit"
+      ]
+    }
+  ],
+  "scope": "Проверка всех ракурсов предшествовала финальной настройке капель дождя. Обновлённая сцена с каплями дополнительно проверена в тех же трёх браузерах. Мобильные размеры эмулированы.",
+  "finalMacro": [
+    {
+      "name": "webkit",
+      "version": "27.2",
+      "mobile": true,
+      "errors": []
+    },
+    {
+      "name": "firefox",
+      "version": "162.0.1",
+      "mobile": false,
+      "errors": []
+    },
+    {
+      "name": "chrome",
+      "version": "159.0.8154.113",
+      "mobile": false,
+      "errors": []
+    }
+  ],
+  "controls": {
+    "reports": [
+      {
+        "lang": "ru",
+        "ready": 15583,
+        "fps": "56",
+        "views": 32
+      },
+      {
+        "lang": "he",
+        "ready": 13173,
+        "fps": "30",
+        "views": 32
+      },
+      {
+        "lang": "en",
+        "ready": 12072,
+        "fps": "30",
+        "views": 32
+      }
+    ],
+    "errors": [],
+    "scope": "Управление, наведение, пауза и возврат на тропу. В этом прогоне параллельно шли другие проверки. Для оценки частоты кадров используйте отдельный раздел endurance."
+  },
+  "earlyPreview": [
+    {
+      "lang": "ru",
+      "mobile": false,
+      "previewMillis": 394,
+      "result": "observe:survey",
+      "errors": []
+    },
+    {
+      "lang": "he",
+      "mobile": true,
+      "previewMillis": 274,
+      "result": "observe:shoal",
+      "errors": []
+    }
+  ],
+  "earlyPreviewScope": "Адрес localhost. 3D-модуль задержан для проверки переключения между снимками. Измерено до доступности снимка и списка мест.",
+  "noWebGL": {
+    "count": 120,
+    "errors": []
+  },
+  "performanceComparison": {
+    "scope": "Изолированная отрисовка растительности в Chrome. Сравнение до и после отбрасывания закадровых трав и камней в одном сеансе.",
+    "frames": 15,
+    "maxAbsolute8bitDifference": 1
+  },
+  "publish": "Предыдущий выпуск 0.12.0 размещён на сайте. Текущий вариант проверялся локально.",
+  "film": {
+    "fps": 30,
+    "total": 1800,
+    "errors": [],
+    "size": [
+      1920,
+      960
+    ],
+    "seconds": 60,
+    "audio": "AAC · прибой",
+    "sha256": "9be10dca9cd515a44ef1dc3cbff4f48e79c724d46a9d1fa90a3d288a52873415"
+  },
+  "photos": {
+    "size": [
+      3840,
+      1920
+    ],
+    "count": 10
+  },
+  "comparison": {
+    "version": "0.12.0",
+    "pairedViews": 13,
+    "lights": [
+      "day",
+      "sunset"
+    ],
+    "testedWidths": [
+      1440,
+      390,
+      320
+    ],
+    "sha256": "9d1d788f3baf58e498517117bc344e0e7193f78b0f68613691526334612f3cf3"
+  },
+  "windows": {
+    "version": "0.13.0-preview",
+    "files": 556,
+    "sha256": "2ee37653ea127c2a5f93da5789e5ced60e81f0709bfac924b7c54fc1af81b26a",
+    "bytes": 757306507,
+    "preservedPDFs": 6
+  },
+  "endurance": {
+    "scope": "Локальный Chrome. Частота кадров из счётчика приложения, интервалы браузера из requestAnimationFrame. Программная эмуляция касаний использует ту же видеокарту, что и ПК.",
+    "secondsPerView": 39,
+    "sessions": [
+      {
+        "profile": "desktop",
+        "readyMs": 13019,
+        "views": [
+          {
+            "name": "cycle-day",
+            "duration": 39001,
+            "appMedian": 60,
+            "appLow": 35,
+            "rafP50": 16.7,
+            "rafP95": 33.4,
+            "over100": 0,
+            "lost": false,
+            "finalResolution": [
+              1296,
+              648
+            ],
+            "minBuffer": [
+              1101,
+              550
+            ],
+            "rafCount": 2065
+          },
+          {
+            "name": "crab-rain",
+            "duration": 39001,
+            "appMedian": 60,
+            "appLow": 60,
+            "rafP50": 16.7,
+            "rafP95": 16.8,
+            "over100": 0,
+            "lost": false,
+            "finalResolution": [
+              1296,
+              648
+            ],
+            "minBuffer": [
+              1296,
+              648
+            ],
+            "rafCount": 2340
+          },
+          {
+            "name": "shoal-day",
+            "duration": 39001,
+            "appMedian": 60,
+            "appLow": 60,
+            "rafP50": 16.7,
+            "rafP95": 16.8,
+            "over100": 0,
+            "lost": false,
+            "finalResolution": [
+              1296,
+              648
+            ],
+            "minBuffer": [
+              1296,
+              648
+            ],
+            "rafCount": 2340
+          },
+          {
+            "name": "yacht-sunset",
+            "duration": 39001,
+            "appMedian": 60,
+            "appLow": 60,
+            "rafP50": 16.7,
+            "rafP95": 16.8,
+            "over100": 0,
+            "lost": false,
+            "finalResolution": [
+              1296,
+              648
+            ],
+            "minBuffer": [
+              1296,
+              648
+            ],
+            "rafCount": 2340
+          },
+          {
+            "name": "weatherstation-sunset",
+            "duration": 39001,
+            "appMedian": 60,
+            "appLow": 60,
+            "rafP50": 16.7,
+            "rafP95": 16.8,
+            "over100": 0,
+            "lost": false,
+            "finalResolution": [
+              1296,
+              648
+            ],
+            "minBuffer": [
+              1296,
+              648
+            ],
+            "rafCount": 2340
+          },
+          {
+            "name": "pools-day",
+            "duration": 39001,
+            "appMedian": 60,
+            "appLow": 60,
+            "rafP50": 16.7,
+            "rafP95": 16.8,
+            "over100": 0,
+            "lost": false,
+            "finalResolution": [
+              1296,
+              648
+            ],
+            "minBuffer": [
+              1296,
+              648
+            ],
+            "rafCount": 2340
+          },
+          {
+            "name": "promenade-day",
+            "duration": 39001,
+            "appMedian": 60,
+            "appLow": 60,
+            "rafP50": 16.7,
+            "rafP95": 16.8,
+            "over100": 0,
+            "lost": false,
+            "finalResolution": [
+              1296,
+              648
+            ],
+            "minBuffer": [
+              1296,
+              648
+            ],
+            "rafCount": 2338
+          }
+        ]
+      },
+      {
+        "profile": "touch",
+        "readyMs": 12011,
+        "views": [
+          {
+            "name": "cycle-day",
+            "duration": 39001,
+            "appMedian": 30,
+            "appLow": 30,
+            "rafP50": 16.7,
+            "rafP95": 16.8,
+            "over100": 1,
+            "lost": false,
+            "finalResolution": [
+              502,
+              529
+            ],
+            "minBuffer": [
+              502,
+              529
+            ],
+            "rafCount": 2301
+          },
+          {
+            "name": "crab-rain",
+            "duration": 39001,
+            "appMedian": 30,
+            "appLow": 30,
+            "rafP50": 16.7,
+            "rafP95": 16.8,
+            "over100": 0,
+            "lost": false,
+            "finalResolution": [
+              502,
+              529
+            ],
+            "minBuffer": [
+              502,
+              529
+            ],
+            "rafCount": 2340
+          },
+          {
+            "name": "shoal-day",
+            "duration": 39001,
+            "appMedian": 30,
+            "appLow": 30,
+            "rafP50": 16.7,
+            "rafP95": 16.8,
+            "over100": 0,
+            "lost": false,
+            "finalResolution": [
+              502,
+              529
+            ],
+            "minBuffer": [
+              502,
+              529
+            ],
+            "rafCount": 2339
+          },
+          {
+            "name": "yacht-sunset",
+            "duration": 39001,
+            "appMedian": 30,
+            "appLow": 30,
+            "rafP50": 16.7,
+            "rafP95": 16.8,
+            "over100": 0,
+            "lost": false,
+            "finalResolution": [
+              502,
+              529
+            ],
+            "minBuffer": [
+              502,
+              529
+            ],
+            "rafCount": 2339
+          },
+          {
+            "name": "weatherstation-sunset",
+            "duration": 39001,
+            "appMedian": 30,
+            "appLow": 30,
+            "rafP50": 16.7,
+            "rafP95": 16.8,
+            "over100": 0,
+            "lost": false,
+            "finalResolution": [
+              502,
+              529
+            ],
+            "minBuffer": [
+              502,
+              529
+            ],
+            "rafCount": 2336
+          },
+          {
+            "name": "pools-day",
+            "duration": 39001,
+            "appMedian": 30,
+            "appLow": 30,
+            "rafP50": 16.7,
+            "rafP95": 16.8,
+            "over100": 0,
+            "lost": false,
+            "finalResolution": [
+              502,
+              529
+            ],
+            "minBuffer": [
+              502,
+              529
+            ],
+            "rafCount": 2318
+          },
+          {
+            "name": "promenade-day",
+            "duration": 39001,
+            "appMedian": 30,
+            "appLow": 30,
+            "rafP50": 16.7,
+            "rafP95": 16.8,
+            "over100": 0,
+            "lost": false,
+            "finalResolution": [
+              502,
+              529
+            ],
+            "minBuffer": [
+              502,
+              529
+            ],
+            "rafCount": 2338
+          }
+        ]
+      }
+    ],
+    "errors": []
+  }
+}

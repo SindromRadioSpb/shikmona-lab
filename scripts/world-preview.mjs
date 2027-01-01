@@ -1,6 +1,7 @@
 import {chromium} from 'playwright'
 import {mkdirSync,writeFileSync} from 'node:fs'
 // Use an already built version. No DOM or artwork is composited over the model.
+const only=process.argv.slice(3)
 const dir='lab/tide/harbor/preview'
 mkdirSync(dir,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',args:['--ignore-gpu-blocklist']})
@@ -14,10 +15,11 @@ try{
  const errors=[]
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,420))})
  const places=await page.locator('#visitor-places option').evaluateAll(options=>options.map(o=>o.value))
+ if(only.some(p=>!places.includes(p)))throw Error('Unknown camera in request')
  for(const light of ['day','sunset','rain']){
   if(light!=='day')await page.click('#harbor-'+light)
   if(await page.getAttribute('#harbor-'+light,'aria-pressed')!=='true')throw Error('Unexpected lighting '+light)
-  for(const key of places){
+  for(const key of only.length?only:places){
    await page.selectOption('#visitor-places',key)
    await page.waitForTimeout(250)
    const png=await canvas.screenshot()

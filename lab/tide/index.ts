@@ -50,7 +50,7 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  if(mode==='orbit'&&(hashParts.includes('day')||sunset))day=true
  if(mode==='orbit'&&hashParts.includes('rain'))day=false
  let lampOn=true,observing=hashParts.includes('photo')||!['passage','yard','gallery','lane','strand','promenade','survey'].includes(selected)&&!(selected==='facade'&&hashParts.includes('walk'))||!!hashParts[3]&&selected!=='passage'&&!hashParts.includes('walk')
- const resumeInitial=!hashParts[3]||performance.getEntriesByType('navigation').some(e=>(e as PerformanceNavigationTiming).type==='reload')&&!observing
+ let resumeInitial=!hashParts[3]||performance.getEntriesByType('navigation').some(e=>(e as PerformanceNavigationTiming).type==='reload')&&!observing
  const preview=()=>mode==='orbit'?
   previews['./harbor/preview/'+(sunset?'sunset':day?'day':'rain')+'-'+(observing?'observe':'walk')+'-'+selected+'.webp']??institute:shots[mode].poster
  let app:Awaited<ReturnType<typeof import('./exterior').openSiteView>>=null
@@ -76,13 +76,13 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  <p>Для реконструкции использованы 23 избранные фотографии. Их номера указаны в окне сравнения.</p>
  <p>Берег, остекление южного фасада и участок неба — <a href="https://commons.wikimedia.org/wiki/File:Israeli_national_institute_of_oceanography_at_Tel_Shikmona.jpg">Ор Бялик, 2025</a> (CC0).</p>
  <p>Фрагменты двора, кровли, воды и растительности адаптированы из <a href="https://commons.wikimedia.org/wiki/File:Haifa_Oceanographic_Institute_air_dec_2021.jpg">аэрофотографии Элдара Эльдади, 2021</a>. Для этих текстур действует <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
- <p>Земная поверхность <a href="https://registry.opendata.aws/sentinel-2-l2a-cogs/">Contains modified Copernicus Sentinel data (2023)</a> · Рельеф <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> · Картография <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> · <a href="#" id="harbor-data" download="shikmona-geography.json">Данные карты</a> · Текстуры <a href="https://polyhaven.com/">Poly Haven</a> (CC0).</p></details></footer></article>`
+ <p>Земная поверхность <a href="https://registry.opendata.aws/sentinel-2-l2a-cogs/">Contains modified Copernicus Sentinel data (2023)</a> · Рельеф <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> · Картография <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a> · <a href="https://www.openstreetmap.org/way/1067745652">OSM 1067745652</a> · <a href="#" id="harbor-data" download="shikmona-geography.json">Данные карты</a> · Текстуры <a href="https://polyhaven.com/">Poly Haven</a> (CC0).</p></details></footer></article>`
  const get=<T extends HTMLElement=HTMLElement>(id:string)=>host.querySelector<T>('#'+id)!
  try{const route=sessionStorage.getItem('shikmona.visitor.lesson')??'';const match=route.match(/^#\/([A-Za-z][A-Za-z0-9]*)(?:\/(explore|study|check))?$/);if(match&&catalog.some(d=>d.id===match[1])){const link=get<HTMLAnchorElement>('visitor-lesson');link.href=route;link.hidden=false}}catch{}
  get('harbor-data').onclick=async e=>{
   e.preventDefault()
-  const [map,city,plants,transit]=await Promise.all([import('./harbor/geography.json'),import('./harbor/landscapeCity.json'),import('./harbor/landscapePlants.json'),import('./harbor/yardSurveyTransit.json')])
-  const data={...map.default,detailedBuildings:city.default,plantCover:plants.default,coastalTransit:transit.default,attribution:'© OpenStreetMap contributors, ODbL 1.0. Contains modified Copernicus Sentinel data (2023).'}
+  const [map,city,plants,transit,cycle]=await Promise.all([import('./harbor/geography.json'),import('./harbor/landscapeCity.json'),import('./harbor/landscapePlants.json'),import('./harbor/yardSurveyTransit.json'),import('./harbor/cycleRoute.json')])
+  const data={...map.default,detailedBuildings:city.default,plantCover:plants.default,coastalTransit:transit.default,coastalCycleRoute:cycle.default,attribution:'© OpenStreetMap contributors, ODbL 1.0. Contains modified Copernicus Sentinel data (2023).'}
   const url=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}))
   const link=document.createElement('a');link.href=url;link.download='shikmona-geography.json';link.click()
   setTimeout(()=>URL.revokeObjectURL(url),1000)
@@ -130,7 +130,7 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
   get('visitor-kind').textContent=observing?'Наблюдение':'Прогулка'
   get('visitor-place').textContent=!observing&&selected==='gallery'?'Подход с суши':!observing&&selected==='facade'?'Входная лестница':point.title
   get<HTMLSelectElement>('visitor-places').value=(observing?'observe:':'walk:')+selected
-  get('visitor-return').hidden=!observing
+  get('visitor-return').hidden=!observing||!app
   get('visitor-pad').hidden=get('visitor-actions').hidden=get('visitor-hint').hidden=mode!=='orbit'||observing||!app
   get('harbor-plus').hidden=mode==='orbit'&&!observing
   get('harbor-minus').hidden=mode==='orbit'&&!observing
@@ -141,8 +141,11 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
   mode=v;updateAddress();mark('[data-view]','view',v);if(!app){poster.src=preview();poster.alt=v==='orbit'?shot(selected).title:shots[v].name}
   get('tide-description').textContent=shots[v].notes
   get('harbor-compare').hidden=true;get('visitor-pad').hidden=get('visitor-actions').hidden=get('visitor-hint').hidden=true;get('harbor-plus').hidden=false;get('harbor-minus').hidden=false;get('visitor-notice').hidden=true
-  get('harbor-light').hidden=v!=='orbit'||!app
-  get('harbor-spots').hidden=v!=='orbit'||!app
+  // The stills are exact exports of each place in each sky. They are
+  // independently usable even before the 3D module has downloaded.
+  get('harbor-light').hidden=v!=='orbit'
+  get('harbor-spots').hidden=v!=='orbit'
+  host.querySelector<HTMLElement>('.harbor-zoom')!.hidden=!app
   turn.hidden=v!=='bench'||!app
   get('harbor-bench-spots').hidden=v!=='bench'||!app
   get('harbor-lamp').hidden=!app||v==='orbit'||v==='detail'
@@ -155,7 +158,15 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  host.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(b=>b.onclick=()=>{const next=b.dataset.view as SiteView;if(next!==mode)view(next)})
  live.addEventListener('visitor-mode',e=>{const detail=(e as CustomEvent<{mode:'walk'|'observe',spot:Landmark}>).detail;selected=detail.spot;observing=detail.mode==='observe';if(mode==='orbit'){describeSpot();updateAddress()}},{signal})
  live.addEventListener('visitor-unavailable',()=>{get('visitor-notice').hidden=false},{signal})
- get<HTMLSelectElement>('visitor-places').onchange=e=>{const [kind,place]=(e.target as HTMLSelectElement).value.split(':');get('visitor-notice').hidden=true;if(kind==='walk')app?.walkTo(place as Landmark);else app?.observeAt(place as Landmark)}
+ get<HTMLSelectElement>('visitor-places').onchange=e=>{
+  const [kind,place]=(e.target as HTMLSelectElement).value.split(':')
+  get('visitor-notice').hidden=true
+  if(!app){
+   selected=place as Landmark;observing=kind==='observe';resumeInitial=false
+   view('orbit',true)
+  }else if(kind==='walk')app.walkTo(place as Landmark)
+  else app.observeAt(place as Landmark)
+ }
  get('visitor-return').onclick=()=>{get('visitor-notice').hidden=true;app?.resumeWalk()}
  host.querySelectorAll<HTMLButtonElement>('[data-move]').forEach(b=>{const direction=b.dataset.move!;b.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();app?.holdMove(direction,true)}};b.onkeyup=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();app?.holdMove(direction,false)}};b.onblur=()=>app?.holdMove(direction,false)})
  // The arrows sit inside one analogue stick. Pushing past its rim runs.
@@ -204,7 +215,9 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  function setLight(clear:boolean,golden:boolean){
   day=clear;sunset=golden
   try{localStorage.setItem('marine.daylight',day?'on':'off')}catch{}
-  app?.daylight(day,sunset);updateAddress();labels();showLight()
+  if(app)app.daylight(day,sunset)
+  else poster.src=preview()
+  updateAddress();labels();showLight()
  }
  get('harbor-day').onclick=()=>setLight(sunset||!day,false)
  get('harbor-sunset').onclick=()=>setLight(true,!sunset)
@@ -255,9 +268,9 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
     const fade=poster.animate([{opacity:1},{opacity:0}],{duration:320,easing:'ease-out',fill:'forwards'})
     fade.onfinish=()=>poster.hidden=true
    }else poster.hidden=true
-   status.hidden=true;view(mode,live.dataset.mode===mode&&(!day||live.dataset.currentSpot===selected));app.weather(!paused)}
+   status.hidden=true;view(mode,true);app.weather(!paused)}
  }catch(e){
-  if(!signal.aborted){console.warn('Marine 3D',e);live.hidden=true;status.textContent='Доступны статичные ракурсы. Для вращения требуется WebGL 2.';waves.hidden=true;host.querySelector<HTMLElement>('.harbor-zoom')!.hidden=true;host.querySelector<HTMLButtonElement>('[data-view=orbit]')!.disabled=true}
+  if(!signal.aborted){console.warn('Marine 3D',e);live.hidden=true;status.textContent='Доступны статичные ракурсы. Для вращения требуется WebGL 2.';waves.hidden=true;host.querySelector<HTMLElement>('.harbor-zoom')!.hidden=true;get('harbor-load').style.setProperty('--loaded','0')}
  }
  return ()=>app?.dispose()
 }

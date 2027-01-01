@@ -60,7 +60,7 @@ try{
    assert.equal(await c.getAttribute('data-lost'),null)
    assert(page.url().endsWith('/'+light))
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),phone?390:1440)
-   if(['observe:survey','observe:lily','observe:avenue','observe:tell','observe:sea','walk:promenade','observe:anchorage','observe:district','observe:sanderlings'].includes(key))
+   if(['observe:cycle','observe:crab','observe:shoal','observe:yacht','observe:weatherstation','observe:survey','observe:lily','observe:avenue','observe:tell','observe:sea','walk:promenade','observe:anchorage','observe:district','observe:sanderlings'].includes(key))
     await c.screenshot({path:out+'/'+name+'-'+light+'.jpg',quality:91})
    report.seen.push([key,light])
    if(errors.length)break

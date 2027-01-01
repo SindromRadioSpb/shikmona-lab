@@ -12,6 +12,7 @@ import aerialReference from './campus-aerial-roof.jpg'
 import wholeRoofReference from './campus-registered-roof.jpg'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {fabricMaps,marineFinish} from './campusFabric'
+import {surveyedPoint} from './campusSurvey'
 import wingGlassUrl from './facadeStudyWingGlass.jpg'
 import concreteNormal from './concrete_wall_006-nor_gl.jpg'
 import membraneColor from './campus-bitumen-diff.jpg'
@@ -23,6 +24,17 @@ import galleryReference from './facadeStudyLoggia.jpg'
 
 const point=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
 const vertical=point(0,1,0)
+
+// The upper return now ends at X ≈ −0.67 at the nameplate. The previous
+// 14.59 m panel started at −3.295, hiding the end of the Hebrew name
+// inside the next wing. Place the plan hinge in the existing space
+// between words and compensate the sloping half for the survey transform.
+const signHinge=4.6,wordSpace=(.29610+.33506)*.5,signLength=12.18
+const pivot=point(signHinge,16.31,10.467)
+const scaleOnReturn=surveyedPoint(pivot.clone().add(point(1,0,0))).distanceTo(pivot)
+export function marineLetterX(u:number){
+ return signHinge+(u-wordSpace)*signLength/(u<=wordSpace?1:scaleOnReturn)
+}
 
 /** Keep metric texture coordinates across sloped soffits, copings and adjoining wall panels. */
 class Fabric {
@@ -559,21 +571,38 @@ export async function campusArchitecture(){
  }
  // 006 and 046 show a pale fascia with raised blue letters. The GLB
  // decal was coplanar with the cladding and broke up on the plan hinge.
- box(fascia,4,16.31,10.38,14.59,.991,.168)
- box(coping,4,16.828,10.38,14.71,.046,.228)
- const indigo=finish('Seaward raised name',0x123f63,.54,.17)
+ const signPanel=finish('Seaward enamel nameplate',0xece8da,.66,.06)
+ signPanel.onBeforeCompile=s=>{
+  s.uniforms.signWear={value:maps.cast}
+  s.vertexShader='varying vec2 labelPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlabelPoint=position.xy;')
+  s.fragmentShader='varying vec2 labelPoint;uniform sampler2D signWear;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   float grit=texture2D(signWear,labelPoint*vec2(.35,.49)).g;
+   float run=texture2D(signWear,labelPoint*vec2(1.07,.12)).g;
+   float rim=smoothstep(.39,.491,abs(labelPoint.y-16.31)+.031*run);
+   diffuseColor.rgb*=clamp(.84+.41*grit+.21*run-rim*.29,.59,1.17);`)
+ }
+ const signLeft=marineLetterX(-.027),signRight=marineLetterX(1.027),signCenter=(signLeft+signRight)*.5
+ box(signPanel,signCenter,16.31,10.38,signRight-signLeft,.991,.168)
+ box(coping,signCenter,16.828,10.38,signRight-signLeft+.12,.046,.228)
+ box(coping,signCenter,15.799,10.38,signRight-signLeft+.04,.035,.187)
+ const indigo=finish('Seaward raised name',0x194768,.54,.17)
+ for(const x of [signLeft+.066,signHinge,signRight-.106]){
+  box(sill,x,16.31,10.472,.038,.974,.027)
+  for(const y of [15.936,16.685])box(seal,x,y,10.492,.047,.046,.018)
+ }
  for(const [outline,...holes] of lettering){
-  const vertices=(path:number[][])=>path.map(([u,v])=>new T.Vector2((u-.5)*13.76,(v-.5)*.76))
+  const vertices=(path:number[][])=>path.map(([u,v])=>new T.Vector2(marineLetterX(u),(v-.5)*.716))
   const shape=new T.Shape(vertices(outline))
   for(const h of holes)shape.holes.push(new T.Path(vertices(h)))
   const letters=new T.ExtrudeGeometry(shape,{depth:.07,bevelEnabled:false})
-  f.place(indigo,letters.translate(4,16.31,10.467))
+  f.place(indigo,letters.translate(0,16.31,10.467))
  }
  // Inclined lamps above the inscription can be seen on the Academy's close photograph.
  for(let j=0;j<7;j++){
-  const x=-2.0+j*2.04
+  const x=marineLetterX((j+.5)/7)
   tube(sill,point(x,16.96,10.19),point(x,17.58,10.65),.027)
   box(seal,x,17.58,10.67,.29,.105,.23,-.48)
+  box(signPanel,x,17.524,10.692,.239,.016,.19,-.48)
  }
  // Walk pads between the service roof and its step down to the maintenance passage.
  for(let i=0;i<12;i++)box(coping,-14.05+i*.74,16.913,-6.61,.71,.055,.79)

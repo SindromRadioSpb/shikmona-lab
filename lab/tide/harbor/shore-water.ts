@@ -114,6 +114,7 @@ export async function surf(){
  mat.uniforms.warmLight={value:0}
  Object.assign(mat.uniforms,{reefMask:{value:maps.relief},poolShape:{value:maps.poolShape},poolColor:{value:maps.pool},seabed:{value:bed},foamAtlas:{value:maps.foam},offshore:{value:offshore},spindrift:{value:spindrift},observation:{value:observation}})
  mat.uniforms.terrainDepth={value:terrainDepth}
+ mat.uniforms.poolVisible={value:0};mat.uniforms.poolLife={value:null};mat.uniforms.poolClip={value:new T.Matrix4()}
  mat.uniforms.apronMask={value:maps.apron}
  Object.assign(mat.userData,maps,{offshore,spindrift,observation,terrainDepth})
  const reflectedMap=mat.uniforms.mirrorSampler.value as T.Texture
@@ -219,7 +220,7 @@ export async function surf(){
    displaced.z=crest*(1.-.965*shelter);
    mirrorCoord=modelMatrix*vec4(displaced,1.);`)
   .replace('modelViewMatrix * vec4( position, 1.0 )','modelViewMatrix * vec4(displaced,1.)')
- mat.fragmentShader=waves+projectPool+outerGLSL+rainOptics+'\nuniform sampler2D seabed,foamAtlas,poolColor,offshore,spindrift,observation,fieldRipple,apronMask;\n'+mat.fragmentShader.replace('vec4 noise = getNoise( worldPosition.xz * size );','').replace(
+ mat.fragmentShader=waves+projectPool+outerGLSL+rainOptics+'\nuniform sampler2D poolLife;uniform mat4 poolClip;uniform float poolVisible;\nuniform sampler2D seabed,foamAtlas,poolColor,offshore,spindrift,observation,fieldRipple,apronMask;\n'+mat.fragmentShader.replace('vec4 noise = getNoise( worldPosition.xz * size );','').replace(
   'vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );',`vec2 p=worldPosition.xz;
   float wing=wingOcclusion(p);
   vec3 shelf=mix(readShelf(p),vec3(.03,0.,0.),wing);
@@ -309,6 +310,20 @@ export async function surf(){
   // waves still vary the refracted image and the sky at its boundary.
   slope+=shelf.b*(windA*.089+windB*.052)*rippleLife*(1.-.63*channelCalm);
   slope*=1.-.38*closeRock;
+  float exchangePulse=0.;
+  if(poolVisible>.001&&distance(p,vec2(78.55,-113.71))<3.25){
+   // The same incident pulse that disperses the shoal enters through
+   // two surveyed notches. Ringlets cross the shallow basin at about
+   // 2 m/s before decaying. Only their short slopes remain visible.
+   vec2 A=p-vec2(78.94,-110.8),B=p-vec2(77.05,-111.05);
+   float ra=length(A),rb=length(B);
+   float arrival=incomingPhase(vec2(78.94,-110.8),t)-.575*ra;
+   exchangePulse=pow(.5+.5*sin(arrival),4.);
+   float pocket=poolVisible*shelf.b*(1.-smoothstep(2.71,3.2,distance(p,vec2(78.55,-113.71))));
+   float va=sin(17.1*ra-6.22*t+2.8*windA.x)*exp(-ra*.98);
+   float vb=sin(24.5*rb-7.28*t+2.3*windB.y)*exp(-rb*1.28);
+   slope+=pocket*(.018+.084*exchangePulse)*(A*va/max(.07,ra)+B*vb/max(.07,rb));
+  }
   vec2 footprintX=dFdx(p),footprintY=dFdy(p);
   float pixelWidth=max(length(footprintX),length(footprintY));
   if(clearDay<.5)slope+=rainSurface(p,quay,t,pixelWidth);
@@ -389,12 +404,46 @@ export async function surf(){
   base=mix(base,transparentBed,band*.96);
   vec3 registeredBed=captured*mix(vec3(.46,.62,.66),vec3(.64,.83,.76),clearDay);
   float rimShade=(.54+.46*smoothstep(.02,.53,depth))*(1.-.24*smoothstep(1.88,2.72,length(poolDelta)));
-  registeredBed=mix(registeredBed,transparentBed,.21)*rimShade;
+  // Away from the survey eye the original near lip can project across
+  // submerged gravel. Hand the occluded edge back to the wet substrate.
+  float parallax=smoothstep(.08,.48,length(underTravel-sourceRay.xz/max(.49,-sourceRay.y)));
+  float lostRim=smoothstep(1.56,2.48,length(poolDelta))*parallax;
+  registeredBed=mix(registeredBed,transparentBed,mix(.21,.94,lostRim))*rimShade;
   base=mix(base,registeredBed,localConfidence*(.76+.24*shallow));
   base*=1.+sunlight*max(localConfidence,shallow)*lens*1.88;
   base=mix(base,stones*vec3(.26,.32,.25),closeRock*.59);
   float exposedShelf=smoothstep(.0,.63,lowRidge*(1.-.85*dz));
   base=mix(base,stones*vec3(.115,.119,.098),exposedShelf*.79);
+  // The mesh pass already refracts every vertex through a level film.
+  // Sample the residual slope and moving height here, in the same world
+  // frame as the pool floor. Keep Fresnel reflection and foam above it.
+  vec2 poolDx=dFdx(bedAt),poolDy=dFdy(bedAt);
+  if(poolVisible>.001&&basin.g>.01&&depth>.07){
+   vec3 planeRay=refract(-eyeDirection,vec3(0.,1.,0.),1./1.333);
+   vec2 deviation=underTravel-planeRay.xz/max(.5,-planeRay.y);
+   vec2 tap=p+deviation*.213+underTravel*dz;
+   vec4 ndc=poolClip*vec4(tap.x,0.,tap.y,1.);
+   vec2 st=.5+.455*ndc.xy/max(.001,ndc.w);
+   vec4 shoal=textureLod(poolLife,vec2(st.x,st.y*.5),0.);
+   float shelter=smoothstep(.14,.97,basin.g)*smoothstep(.07,.26,depth)*poolVisible;
+   vec2 bedTap=p+deviation*column+underTravel*dz;
+   vec4 receiver=poolClip*vec4(bedTap.x,0.,bedTap.y,1.);
+   vec2 atBed=.5+.455*receiver.xy/max(.001,receiver.w);
+   vec4 shadows=textureLod(poolLife,vec2(atBed.x,.5+.5*atBed.y),0.);
+   float closePool=shelter*(1.-smoothstep(2.5,6.,length(cameraPosition-worldPosition.xyz)));
+   // Keep the colour registration of the original observation, then
+   // bring out small shell fragments as the observer leans in.
+   vec3 chips=textureGrad(seabed,bedAt*1.67,poolDx*1.67,poolDy*1.67).rgb;
+   mat2 turn=mat2(.6,.8,-.8,.6);
+   vec3 sand=textureGrad(seabed,turn*bedAt*3.72,turn*poolDx*3.72,turn*poolDy*3.72).rgb;
+   vec3 stoneColour=.81*chips+.19*sand;
+   vec3 gravel=stoneColour*vec3(.65,1.,1.24)*throughput+coastalLight*(1.-throughput);
+   gravel*=1.+sunlight*2.16*lens;
+   base=mix(base,gravel,.54*closePool);
+   float bedBlend=mix(.48,1.,1.-smoothstep(2.,6.1,length(cameraPosition-worldPosition.xyz)));
+   base=mix(base,base*(1.-shadows.a)+shadows.rgb,shelter*validUV(atBed)*bedBlend);
+   base=mix(base,base*(1.-shoal.a)+shoal.rgb,shelter*validUV(st));
+  }
   // Limit near-eye displacement at glancing angles along the passage.
   vec2 planar=mirrorCoord.xy/mirrorCoord.w;
   vec2 guardBand=min(planar,1.-planar);
@@ -658,6 +707,20 @@ export async function surf(){
   float quiet=smoothstep(.38,.96,basin.b);
   float fringe=(1.-smoothstep(.012,.10,abs(zbed-dz)))*laceEdge*(.023+.074*broken);
   foam=mix(foam,foam*.029+fringe,quiet);
+  // Light is absorbed near vertical cuts in the tidal pool. Probe
+  // around the incoming ray on the same height tile as the rock mesh.
+  if(basin.b>.01&&distance(p,vec2(78.55,-113.71))<3.15){
+   vec2 outward=normalize(p-vec2(78.56,-113.72)+vec2(.0001));
+   float nearLip=textureLod(poolShape,local+outward*(.115/24.),0.).r*2.4-1.6;
+   float backWall=textureLod(poolShape,local+outward*(.31/24.),0.).r*2.4-1.6;
+   float ring=smoothstep(-.31,.13,nearLip+.047*warp.x);
+   float ledgeShade=smoothstep(-.37,.20,backWall+.064*warp.y);
+   float shadedWall=basin.b*(.24*ledgeShade+.33*ring);
+   waterTone*=1.-shadedWall*vec3(.83,.71,.68);
+   float inletTrace=smoothstep(.27,.71,.31*sprayFilm.r+.39*froth.r+.32*smallSpray);
+   float exchange=smoothstep(.01,.16,sillDepth(p));
+   foam=clamp(foam+basin.b*inletTrace*(.016*ring+.21*exchange*exchangePulse),.0,.94);
+  }
   waterTone=mix(waterTone,stones*vec3(.57,.57,.49),strandFilm*(.71-.48*shoreInside));
   // Expose real grain through the last centimetres of water. Whitewater
   // remains visible longer on the advancing front than in the backwash.

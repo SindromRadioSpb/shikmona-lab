@@ -5,6 +5,7 @@ import plants from './landscapePlants.json'
 import {insideFence} from './telCut'
 import {telGrade,isPromenade} from './telPath'
 import {rails,railCut,nearRail} from './railProfile'
+import {cycleGrade,cycleStreetOverlap,nearCycle} from './cycleProfile'
 import {carmelHeight} from './carmelHeight'
 import {RidgeContact} from './ridgeContact'
 import {RidgePlants} from './ridgePlants'
@@ -111,7 +112,7 @@ function elevation(x:number,z:number){
   const merge=inland*cut*(1-T.MathUtils.smoothstep(-pz,24,30))*(1-T.MathUtils.smoothstep(px,21,24))
   ground=mix(ground,Math.max(ground,depth),merge)
  }
- return telGrade(px,pz,setback,roadGrade(x,z,railCut(x,z,carmelHeight(x,z,ground))))
+ return cycleGrade(x,z,telGrade(px,pz,setback,roadGrade(x,z,railCut(x,z,carmelHeight(x,z,ground)))))
 }
 let sampleTriangles:ReturnType<typeof triangleSurface>|undefined
 // The water can load before the geometry is built, so keep the calibrated
@@ -225,7 +226,7 @@ async function topography(signal:AbortSignal){
   else if(south&&edge.pz> -107&&edge.setback>0&&edge.setback<41)refined[j*cols+i]=8
   else if(south&&edge.setback>0&&edge.setback<45)refined[j*cols+i]=4
   else if(edge.pz< -31&&edge.pz> -185&&edge.px> -127&&edge.setback>0)refined[j*cols+i]=2
-  else if(nearRail(x,z)||roadCells(x,z))refined[j*cols+i]=xs[i+1]-xs[i]>10||zs[j+1]-zs[j]>10?8:2
+  else if(nearRail(x,z)||roadCells(x,z)||nearCycle(x,z,21))refined[j*cols+i]=xs[i+1]-xs[i]>10||zs[j+1]-zs[j]>10?8:2
   else if(x< -180&&x> -1150&&z> -1200&&z<800&&xs[i+1]-xs[i]>10)refined[j*cols+i]=2
  }
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
@@ -359,6 +360,7 @@ function streets(court:T.Texture){
    const pieces=Math.ceil(len/(Math.hypot(a[0],a[1])<510?3.8:7.2))
    for(let j=0;j<pieces;j++){
     const t=j/pieces,u=(j+1)/pieces,xx=a[0]+dx*(t+u)*.5,zz=a[1]+dz*(t+u)*.5
+    if(row===data.roads[63]&&cycleStreetOverlap(xx,zz))continue
     if(meshFloor(xx,zz)<0||Math.hypot(xx,zz)<27)continue
     for(const [at,side] of [[t,-1],[t,1],[u,1],[t,-1],[u,1],[u,-1]]){
      const x=a[0]+at*dx+sx*side,z=a[1]+at*dz+sz*side

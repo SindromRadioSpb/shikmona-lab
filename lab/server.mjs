@@ -6,6 +6,7 @@ import {spawn} from 'node:child_process'
 import {createHash} from 'node:crypto'
 const tide=process.argv.includes('--tide')
 const coast=process.argv.includes('--coast')
+const reef=process.argv.includes('--reef')
 const site=fileURLToPath(new URL(tide?'../build/tide-review/':'../build/lab/',import.meta.url))
 const entry=resolve(site,'index.html')
 const verify=process.argv.includes('--verify')
@@ -50,7 +51,7 @@ const address=()=> 'http://'+ip+':'+port+'/'
 function launch(){
  console.log(address(),ident())
  if(process.platform==='win32'&&!process.argv.includes('--silent')){
-  spawn('rundll32.exe',['url.dll,FileProtocolHandler',address()+(coast?'#/tide/orbit/promenade/walk/day':tide?'#/tide':'')],{detached:true,windowsHide:true,stdio:'ignore'}).unref()
+  spawn('rundll32.exe',['url.dll,FileProtocolHandler',address()+(reef?'?lang=ru#/tide/orbit/cycle/photo/day':coast?'#/tide/orbit/promenade/walk/day':tide?'#/tide':'')],{detached:true,windowsHide:true,stdio:'ignore'}).unref()
  }
 }
 server.on('listening',async()=>{

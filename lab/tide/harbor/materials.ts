@@ -4,7 +4,6 @@ import {fabricMaps,marineFinish} from './campusFabric'
 import {cutLandwardGallery,cutServiceLights} from './campusCourt'
 import {applyFacadeStudy,marineAtlas,rememberFacadeFrame} from './facadeStudy'
 import {beachScrub,shelfMaps,tidalShelf} from './shore-shelf'
-import stoneUrl from './shore-kurkar.jpg'
 import reefNormalUrl from './rock_face_03-nor_gl.jpg'
 export {surf} from './shore-water'
 const maps=import.meta.glob('./{concrete_wall_006,coast_sand_rocks_02}-*.jpg',{eager:true,query:'?url',import:'default'}) as Record<string,string>
@@ -15,8 +14,15 @@ async function surfaces(name:string){
  for(const tex of [albedo,normal,roughness]){tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=8}
  return {albedo,normal,roughness}
 }
-export async function inspectMaterials(model:T.Object3D,gust:{value:number},coast?:Awaited<ReturnType<typeof shelfMaps>>){
- const [fabric,concrete,stone,study]=await Promise.all([fabricMaps(),surfaces('concrete_wall_006'),coast?.capping??new T.TextureLoader().loadAsync(stoneUrl),marineAtlas()])
+// Fetch the facade and beach scans with the model. Applying the scans
+// still waits for the surveyed apertures and the common shelf textures.
+export function siteScans(){
+ return Promise.all([fabricMaps(),surfaces('concrete_wall_006'),marineAtlas(),
+  new T.TextureLoader().loadAsync(reefNormalUrl),surfaces('coast_sand_rocks_02')] as const)
+}
+type Scans=Awaited<ReturnType<typeof siteScans>>
+export async function inspectMaterials(model:T.Object3D,gust:{value:number},coast:Awaited<ReturnType<typeof shelfMaps>>,scans:Scans){
+ const [fabric,concrete,study]=scans,stone=coast.capping
  cutLandwardGallery(model)
  cutServiceLights(model)
  model.updateWorldMatrix(true,true)
@@ -168,8 +174,8 @@ export async function inspectMaterials(model:T.Object3D,gust:{value:number},coas
   }
  })
 }
-export async function coastMaterials(model:T.Object3D,sharedMaps?:Awaited<ReturnType<typeof shelfMaps>>){
- const [normal,beach,maps]=await Promise.all([new T.TextureLoader().loadAsync(reefNormalUrl),surfaces('coast_sand_rocks_02'),sharedMaps??shelfMaps()])
+export async function coastMaterials(model:T.Object3D,maps:Awaited<ReturnType<typeof shelfMaps>>,scans:Scans){
+ const [,,,normal,beach]=scans
  normal.wrapS=normal.wrapT=T.RepeatWrapping;normal.anisotropy=8
  const old=new Set<T.Material>()
  const original:T.Mesh[]=[]

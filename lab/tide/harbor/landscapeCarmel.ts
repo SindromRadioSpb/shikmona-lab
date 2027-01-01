@@ -1,4 +1,5 @@
 import {inAvenue} from './distantTerrain'
+import {nearCycle} from './cycleProfile'
 import data from './geography.json'
 import buildings from './landscapeCity.json'
 import transit from './yardSurveyTransit.json'
@@ -48,7 +49,7 @@ export function exclusion(){
  for(const row of data.roads)trace(row[1] as number[][],(row[0] as number)*.52+.25,2)
  for(const tr of transit.tracks)trace(tr,3.8,3)
  return (x:number,z:number)=>{
-  if(inAvenue(x,z))return 2
+  if(inAvenue(x,z)||nearCycle(x,z))return 2
   const i=Math.floor((x+2400)/2),j=Math.floor((z+2000)/2)
   return i<0||i>=W||j<0||j>=H?0:grid[i+W*j]
  }

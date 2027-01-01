@@ -36,8 +36,9 @@ try{
    const [spot,light='day']=entry.split(':')
    const option=(['strand','lane','yard','promenade'].includes(spot)?'walk:':'observe:')+spot
    await pad.selectOption(option)
-   const day=page.locator('#harbor-day')
-   if((await day.getAttribute('aria-pressed')==='true')!==(light==='day'))await day.click()
+   const sky=page.locator('#harbor-'+light)
+   if(await sky.getAttribute('aria-pressed')!=='true')await sky.click()
+   assert.equal(await sky.getAttribute('aria-pressed'),'true')
    await canvas.scrollIntoViewIfNeeded()
    await page.waitForTimeout(2300)
    const sample=await scene.evaluate(async (root,duration)=>{
@@ -45,13 +46,14 @@ try{
     const next=()=>new Promise(requestAnimationFrame)
     const begin=await next()
     let last=begin,t=begin,stamp=begin
-    const frames=[],timings=[],memory=[]
+    const frames=[],timings=[],memory=[],cameras=[]
     let lost=false
     while(t-begin<duration*1000){
      t=await next()
      const delta=t-last
      if(t-stamp>1200){
       timings.push([Math.round(t-begin),Number(root.dataset.visitorFps??0),c.width,c.height])
+      cameras.push({at:Math.round(t-begin),position:root.dataset.visitorPosition,heading:root.dataset.visitorHeading})
       if(performance.memory)memory.push(+(performance.memory.usedJSHeapSize/1048576).toFixed(1))
       stamp=t
      }
@@ -63,7 +65,7 @@ try{
     const fps=timings.map(t=>t[1])
     return {duration:Math.round(last-begin),frames:frames.length,appMedian:q(fps,.5),appLow:q(fps,.1),
      rafP50:+q(frames,.5).toFixed(2),rafP95:+q(frames,.95).toFixed(2),over100:frames.filter(v=>v>100).length,
-     lost,memory,timings}
+     lost,memory,timings,cameras}
    },Number(seconds))
    const name=spot+'-'+light
    await canvas.screenshot({path:folder+'/'+profile+'-'+name+'.jpg',quality:88})

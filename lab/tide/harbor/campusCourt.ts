@@ -38,24 +38,47 @@ export function cutSiteVolume(object:T.Object3D,bounds:T.Box3,planes:number[][],
   if(!g.boundingBox.clone().applyMatrix4(mesh.matrixWorld).intersectsBox(bounds))return
   mesh.userData[mark]=true
   const keys=Object.keys(g.attributes),attrs=keys.map(k=>g.getAttribute(k)),step=attrs.reduce((v,a)=>v+a.itemSize,0)
-  const vertex=(i:number)=>{
-   const world=new T.Vector3().fromBufferAttribute(g.attributes.position,i).applyMatrix4(mesh.matrixWorld)
-   return [world.x,world.y,world.z,...attrs.flatMap(a=>Array.from({length:a.itemSize},(_,j)=>a.getComponent(i,j)))]
-  }
+  // Reuse one source triangle and one distance vector. Only an actual
+  // intersection needs new attribute rows. Interpolate in double precision
+  // and retain the original plane order, winding and submaterial offsets.
+  const world=new T.Vector3()
+  const triangle=[new Array<number>(3+step),new Array<number>(3+step),new Array<number>(3+step)]
+  const distances:number[]=[]
   const values:number[]=[]
   const result=new T.BufferGeometry()
+  const emit=(row:number[])=>{
+   for(let j=3;j<row.length;j++)values.push(row[j])
+  }
   const push=(polygon:number[][])=>{
-   for(let i=1;i<polygon.length-1;i++)for(const v of [polygon[0],polygon[i],polygon[i+1]])values.push(...v.slice(3))
+   for(let i=1;i<polygon.length-1;i++){
+    emit(polygon[0]);emit(polygon[i]);emit(polygon[i+1])
+   }
   }
   const idx=g.index,groups=g.groups.length?g.groups:[{start:0,count:idx?.count??g.attributes.position.count,materialIndex:0}]
   for(const group of groups){
    const offset=values.length/step
    for(let i=group.start;i<group.start+group.count;i+=3){
-    let poly=[0,1,2].map(j=>vertex(idx?.getX(i+j)??i+j))
+    for(let j=0;j<3;j++){
+     const k=idx?.getX(i+j)??i+j,v=triangle[j]
+     world.fromBufferAttribute(g.attributes.position,k).applyMatrix4(mesh.matrixWorld)
+     v[0]=world.x;v[1]=world.y;v[2]=world.z
+     let at=3
+     for(let a=0;a<attrs.length;a++){
+      const source=attrs[a]
+      for(let c=0;c<source.itemSize;c++)v[at++]=source.getComponent(k,c)
+     }
+    }
+    let poly=triangle
     for(const p of planes){
-     const d=poly.map(v=>v[0]*p[0]+v[1]*p[1]+v[2]*p[2]+p[3])
-     if(d.every(n=>n<0)){push(poly);break}
-     if(d.every(n=>n>=0))continue
+     const d=distances
+     let count=0
+     for(let j=0;j<poly.length;j++){
+      const v=poly[j]
+      d[j]=v[0]*p[0]+v[1]*p[1]+v[2]*p[2]+p[3]
+      if(d[j]<0)count++
+     }
+     if(count===poly.length){push(poly);break}
+     if(count===0)continue
      const inside:number[][]=[],outside:number[][]=[]
      for(let j=0;j<poly.length;j++){
       const k=(j+1)%poly.length,a=poly[j],b=poly[k],first=d[j]>=0,second=d[k]>=0

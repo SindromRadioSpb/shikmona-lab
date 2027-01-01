@@ -1,5 +1,5 @@
 """Carry a verified Windows kit to the current version.
-Usage: python scripts/windows-kit.py PREVIOUS.zip [--coast-preview]
+Usage: python scripts/windows-kit.py PREVIOUS.zip [--coast-preview | --reef-preview]
 
 The optional preview keeps its own directory, launcher, credits and media.
 
@@ -14,10 +14,11 @@ import hashlib, json, subprocess, sys
 
 root=Path(__file__).resolve().parents[1]
 version=json.loads((root/'package.json').read_text('utf8'))['version']
-preview='--coast-preview' in sys.argv
-out=root/'release'/('living-2027-01-01' if preview else version)
+reef='--reef-preview' in sys.argv
+preview=reef or '--coast-preview' in sys.argv
+out=root/'release'/('tide-0130' if reef else 'living-2027-01-01' if preview else version)
 out.mkdir(parents=True,exist_ok=True)
-target=out/('Shikmona-Coast-Preview-Windows-x64.zip' if preview else f'Metrology-Lab-{version}-Windows-x64.zip')
+target=out/('Shikmona-Reef-Preview-Windows-x64.zip' if reef else 'Shikmona-Coast-Preview-Windows-x64.zip' if preview else f'Metrology-Lab-{version}-Windows-x64.zip')
 tag=version.replace('.','')
 fresh={'build/lab/'+p.relative_to(root/'build/lab').as_posix():p for p in (root/'build/lab').rglob('*') if p.is_file()}
 fresh['lab/server.mjs']=root/'lab/server.mjs'
@@ -37,6 +38,17 @@ if preview or version=='0.12.0':
     fresh['Начните здесь.txt']=root/'lab/start-coast.txt'
     fresh['Shikmona.mp4']=out/'Shikmona.mp4'
     fresh['licenses/world-living-results.json']=root/'docs/world-living-results.json'
+if reef:
+    fresh['Start Reef.cmd']=root/'Start Reef.cmd'
+    pictures=sorted((out/'4K').glob('*.jpg'))
+    assert len(pictures)==10
+    for photo in pictures:
+        fresh['4K/'+photo.name]=photo
+    fresh['Начните здесь.txt']=root/'lab/start-reef.txt'
+    for name in ['SHORE-LIFE','ROCK-POOL','COAST-CYCLE','INSTITUTE-EXTERIOR','WORLD-FABRIC-RU']:
+        fresh[f'licenses/{name}.md']=root/f'docs/{name}.md'
+    for name in ['cycleRoute.json','field-sources.md','facadeStudySources.md']:
+        fresh[f'licenses/{name}']=root/f'lab/tide/harbor/{name}'
 packed={'.mp4','.mp3','.jpg','.png','.webp','.woff2','.glb','.pdf'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 hashes={}
@@ -44,12 +56,20 @@ temp=target.with_suffix('.zip.partial')
 with ZipFile(sys.argv[1]) as old,ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=4) as new:
     before=json.loads(old.read('manifest.json'))
     assert target.resolve()!=Path(sys.argv[1]).resolve()
-    if version=='0.12.0':
+    if reef:
+        assert before['version']=='0.12.0'
+    elif version=='0.12.0':
         assert before['version']=='0.11.0'
 
     def put(name,data):
         hashes[name]=sha(data)
         new.writestr(name,data,compress_type=ZIP_STORED if Path(name).suffix in packed else ZIP_DEFLATED)
+    if reef:
+        # Preserve both links between the old gallery and its own film.
+        for name in ['Shikmona.mp4','Сравнение.html','Начните здесь.txt']:
+            data=old.read(name)
+            assert sha(data)==before['files'][name]
+            put('archive/0.12.0/'+name,data)
     for name,digest in before['files'].items():
         if name in fresh or name.startswith('build/lab/'):continue
         data=old.read(name)
@@ -59,9 +79,14 @@ with ZipFile(sys.argv[1]) as old,ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=4) 
         data=file.read_bytes()
         if name=='licenses/Harbor-3D.md':
             data=data.replace(b'../../../docs/',b'')
+        if reef and name=='licenses/INSTITUTE-EXTERIOR.md':
+            data=data.replace(b'../lab/tide/harbor/',b'')
         put(name,data)
     info=dict(version=version,kit=before['kit'],runtime=before['runtime'],carriedFrom=before['version'],files=hashes)
-    if preview:
+    if reef:
+        info['version']='0.13.0-preview'
+        info['edition']='Shikmona / reef and sails / local preview'
+    elif preview:
         info['edition']='Living coast / local preview'
     new.writestr('manifest.json',json.dumps(info,ensure_ascii=False,indent=2))
 with TemporaryDirectory(prefix='Проверка комплекта ',dir=root/'build') as dest:

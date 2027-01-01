@@ -177,8 +177,16 @@ export function surveyWings(f:Structure,m:Surfaces){
  gallery(inner(upper,.42),10.31,1.94,true);precast(upper,14.05,1.83)
  gallery(inner(upper,.28),14.05,1.29,true);precast(upper,16.89,1.56)
  paving(upper,16.94,true)
- // Broad panels over the upper frontal gallery make a continuous blind core.
- band(upper[1],upper[2],13.655,6.46,.13,m.concrete)
+ // The solid stair-core wall covers the old gallery. Record its exact
+ // outer plane for the contact pass, whose atlas still sees the gallery.
+ const wallY=13.655,wallH=6.46,wallD=.13
+ band(upper[1],upper[2],wallY,wallH,wallD,m.concrete)
+ const start=new T.Vector2(...upper[1]),end=new T.Vector2(...upper[2])
+ const axis=end.clone().sub(start).normalize()
+ m.concrete.userData.stairCore={
+  edge:new T.Vector4(start.x,start.y,axis.x,axis.y),
+  extent:new T.Vector4(start.distanceTo(end),wallY-wallH/2,wallY+wallH/2,wallD/2)
+ }
  for(let k=1;k<7;k++){
   const s=lerp(upper[1],upper[2],k/7)
   f.box(m.metal,s[0],13.65,s[1]+.074,.012,6.40,.018)
