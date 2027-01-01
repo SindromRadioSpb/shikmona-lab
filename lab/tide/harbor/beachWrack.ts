@@ -1,12 +1,11 @@
 import * as T from 'three'
 import shoreline from './landscapeShoreline.json'
-import type {Specimens} from './littoral'
 import type {Terrain} from './landscapeHabitat'
 import {stoneGrain} from './beachClasts'
 
 /** Loose storm deposits on the actual terrain triangles. The low strand is
  * kept visually separate from the gravel along the path above. */
-export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[],models:Specimens,pores:T.Texture){
+export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[]){
  const group=new T.Group()
  group.name='Foreshore storm deposits'
  const cs=Math.cos(38*Math.PI/180),sn=Math.sin(38*Math.PI/180)
@@ -27,37 +26,19 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
  function seat(transform:T.Matrix4){
   transform.decompose(at,spin,scale)
   const {x,z}=at
-  const along=cs*(z-6)-sn*(x-9),cross=cs*(x-9)+sn*(z-6)
-  const close=along> -66&&along< -47&&cross>25&&cross<34
-  if(scale.x<(close?.023:.063)||at.y<.024)return
+  const r=Math.max(scale.x,scale.z);if(r<.045||floor(x,z)<-.02)return
   const k=alpha.length
-  bases.push(x,floor(x,z)+.002,z);alpha.push(.85)
+  bases.push(x,floor(x,z)+.003,z);alpha.push(.9)
   const n=8
   for(let i=0;i<n;i++){
    const angle=i*2*Math.PI/n
-   at.set(scale.x*1.51*Math.cos(angle),0,scale.z*1.55*Math.sin(angle)).applyQuaternion(spin)
+   at.set(scale.x*1.34*Math.cos(angle),0,scale.z*1.34*Math.sin(angle)).applyQuaternion(spin)
    const X=x+at.x,Z=z+at.z
-   bases.push(X,floor(X,Z)+.002,Z);alpha.push(0)
+   bases.push(X,floor(X,Z)+.003,Z);alpha.push(0)
    shadows.push(k,k+1+(i+1)%n,k+1+i)
   }
  }
  for(const matrix of smaller)seat(matrix)
-
- const capMatrices:T.Matrix4[]=[],capTints:T.Color[]=[]
- const light=new T.Color(0xeee4ce),slate=new T.Color(0x857562)
- function block(x:number,z:number,r:number){
-  const p=anchor(x,z)
-  if(p.y<-.09||p.y>1.59)return
-  const humidity=T.MathUtils.smoothstep(p.y,.06,.56)
-  const yaw=rand()*Math.PI*2
-  spin.setFromEuler(euler.set((rand()-.5)*.56,yaw,(rand()-.5)*.42,'YXZ'))
-  scale.set(r,Math.min(.31,r*(.39+.37*rand())),r*(.48+.40*rand()))
-  p.y-=.04*r
-  const mat=new T.Matrix4().compose(p,spin,scale)
-  capMatrices.push(mat)
-  capTints.push(slate.clone().lerp(light,.24+.76*rand()).multiplyScalar(.64+.52*humidity))
-  seat(mat)
- }
 
  // Broken shell flakes and dried wrack. Folded surfaces in one opaque batch.
  const xyz:number[]=[],colour:number[]=[],faces:number[]=[]
@@ -100,12 +81,6 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
   const z=-32-rand()*88
   const strand=i%4===0?.42+rand()*1.22:3.8+1.44*Math.sin(.23*z)+rand()*3.04
   const length=1.1+rand()*3.56,scatter=.22+.74*rand()
-  if(i%3===0){
-   const r=.12+.34*rand()**1.43
-   const x=edge(z)-strand
-   block(x,z,r)
-   for(let j=0;j<4;j++)block(x+(rand()-.5)*1.96*r,z+(rand()-.5)*r*2.18,r*(.10+rand()*.48))
-  }
   const count=8+Math.floor(41*rand())
   for(let j=0;j<count;j++){
    const dz=(rand()-.5)*length
@@ -118,29 +93,12 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
   const z=-37-rand()*64,x=edge(z)-8.2-rand()*9.4
   for(let k=0;k<20;k++)chip(x+(rand()-.5)*.82,z+(rand()-.5)*3.9,.024+.135*rand()**2,rand()<.71,1.41)
  }
- // Eroded strata near the foreshore, partly buried as in 140 and 162.
- // Large pieces are limited to the submerged fringe. The walking apron
- // receives only low fragments.
- for(let i=0;i<38;i++){
-  const z=-35-rand()*67
-  const x=edge(z)-.15+rand()*.62
-  if(Math.sin(.51*z+.42*Math.sin(z))<-.27)continue
-  for(let j=0;j<7;j++){
-   const r=.12+rand()**1.3*.52
-   block(x+rand()*.76-.38,z+rand()*2.3-1.1,r)
-  }
- }
  // Dense pockets on the convex part of the southern bay. Two rows
  // follow the winter and the older drying ledges, with gaps between them.
  for(let i=0;i<74;i++){
   const z=-34-rand()*51
   const d=i%2?2.83+.9*Math.sin(.21*z)+rand()*.84:8.28+2.18*Math.cos(.17*z)+rand()*2.6
   const bend=rand()-.5,l=.45+rand()*2.78
-  if(i%4===0){
-   const size=.18+rand()*.38
-   block(edge(z)-d,z,size)
-   for(let k=0;k<6;k++)block(edge(z)-d+(rand()-.5)*1.98,z+(rand()-.5)*1.14,size*(.06+.44*rand()))
-  }
   for(let k=0;k<42;k++){
    const t=(rand()-.5)*l
    const x=edge(z+t)-d+t*bend+(rand()-.5)*.78
@@ -192,20 +150,6 @@ export function stormDeposits(floor:Terrain,capping:T.Texture,smaller:T.Matrix4[
  }
  shells.name='Broken shell and dry wrack';shells.receiveShadow=true
  group.add(shells)
- const rock=coastalRock(capping,pores)
- // Contact uses the same matrices as the render. Keep larger stones
- // rounded and irregular at eye level, reduce triangle count on small chips.
- const bins=[models.flake,models.notch,models.bed]
- const selections=bins.map(()=>[] as number[])
- capMatrices.forEach((m,i)=>selections[m.getMaxScaleOnAxis()<(small?.32:.19)?0:1+i%2].push(i))
- bins.forEach((geometry,j)=>{
-  const ids=selections[j]
-  const blocks=new T.InstancedMesh(geometry,rock,ids.length)
-  ids.forEach((i,k)=>{blocks.setMatrixAt(k,capMatrices[i]);blocks.setColorAt(k,capTints[i])})
-  blocks.name='Shoreline limestone fragments'
-  blocks.receiveShadow=blocks.castShadow=true
-  group.add(blocks)
- })
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(bases,3))
  g.setAttribute('weight',new T.Float32BufferAttribute(alpha,1))
