@@ -69,7 +69,7 @@ export async function coastalAir(compact:boolean,clock:{value:number}){
     float blue=smoothstep(.12,.55,(radiance.b-radiance.r)/max(.001,radiance.b));
     // Close to the sun the panorama is white haze. Keep its own hue there.
     blue*=1.-smoothstep(.45,.9,mu);
-    radiance*=mix(vec3(.87,.99,1.085),mix(vec3(1.1),vec3(1.62,1.74,1.46),blue),clearSky)*scale;
+    radiance*=mix(vec3(.87,.99,1.085),mix(vec3(1.1),vec3(1.52,1.60,1.46),blue),clearSky)*scale;
     // Sunlit cloud tops reach twenty times the blue. Fold them under the
     // white point of the film so that they keep their relief.
     float crest=max(radiance.r,max(radiance.g,radiance.b));

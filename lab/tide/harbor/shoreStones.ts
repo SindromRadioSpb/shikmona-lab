@@ -180,7 +180,7 @@ export function apronStones(models:StoneModels,boxes:Iterable<T.Box3>,ground:(x:
    spin.setFromEuler(euler.set((rand()-.5)*.34,(swap?Math.PI/2:0)+(rand()<.5?Math.PI:0)+(rand()-.5)*.6,(rand()-.5)*.34,'YXZ'))
    // Where the sand lies above the registered box, the crown still clears it.
    const at=new T.Vector3(x,Math.max(box.min.y+h,ground(x,z)-h*.12),z)
-   out.push({matrix:new T.Matrix4().compose(at,spin,size),at,radius:reach,top:at.y+h,shape,tint:stoneTone(.30+.70*rand(),rand(),rand(),new T.Color()),seat:plane(x,z,reach)})
+   out.push({matrix:new T.Matrix4().compose(at,spin,size),at,radius:reach,top:at.y+h,shape,tint:stoneTone(.30+.70*rand(),rand(),rand(),new T.Color()).multiplyScalar(.74),seat:plane(x,z,reach)})
   }
   for(let i=0;i<8+8*rand();i++){
    const a=rand()*6.283,r=.05+.24*rand()**2.2,x=centre.x+Math.cos(a)*(half.x+r*.6+rand()*.35),z=centre.z+Math.sin(a)*(half.z+r*.6+rand()*.35),y=ground(x,z)

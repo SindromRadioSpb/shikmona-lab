@@ -199,7 +199,7 @@ export const filmGLSL=`
   colour=max(vec3(0.),colour);
   // Cameras on this coast print a full stop more contrast below sunlit
   // concrete than above it. Measured on the building in 026, 046, 031, 205.
-  colour*=pow(min(vec3(1.),colour/.8+1e-4),vec3(.24));
+  colour*=pow(min(vec3(1.),colour/.8+1e-4),vec3(.17));
   float y=dot(colour,vec3(.2126,.7152,.0722));
   vec3 mapped=coastalCurve(colour*2.05)/coastalCurve(vec3(7.)).x;
   float ly=coastalCurve(vec3(y*2.05)).x/coastalCurve(vec3(7.)).x;

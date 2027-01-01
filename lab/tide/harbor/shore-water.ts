@@ -405,7 +405,7 @@ export async function surf(){
   float ledges=texture2D(normalSampler,fetch/92.+vec2(.41,.17)).b*.62+texture2D(normalSampler,fetch.yx/31.+.27).b*.38;
   float weedy=smoothstep(.46,.58,ledges);
   float showBed=exp(-.10*shelfDepth)*smoothstep(1.,7.,shoreD);
-  deep=mix(deep,mix(shoalLight*vec3(1.05,1.18,1.12),vec3(.016,.046,.044),weedy),showBed*mix(.45,.95,clearDay));
+  deep=mix(deep,mix(shoalLight*vec3(1.05,1.06,.99),vec3(.016,.046,.044),weedy),showBed*mix(.45,.95,clearDay));
   vec3 base=mix(deep,vec3(.050,.12,.124)+stones*vec3(.28,.31,.20),shallow);
   // Remove the reference camera's own refracted displacement from
   // the rectified pool sample, keeping the traced rim in its survey frame.

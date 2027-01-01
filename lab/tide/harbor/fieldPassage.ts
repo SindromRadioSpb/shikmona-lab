@@ -100,8 +100,8 @@ export async function fieldPassage(){
  const walkway=surface(tread,.36,0xbdbbb1),form=surface(concrete,.79,0xccccbd)
  walkway.envMapIntensity=1.10
  const ballast=surface(gravel,.82,0xcbbfab)
- const render=surface(concrete,.82);render.color.setRGB(3.05,3.42,3.72)
- const wetPost=surface(pier,.72),chalk=surface(concrete,.84);chalk.color.setRGB(3.35,3.70,3.95)
+ const render=surface(concrete,.82);render.color.setRGB(2.95,3.20,3.20)
+ const wetPost=surface(pier,.72),chalk=surface(concrete,.84);chalk.color.setRGB(3.05,3.20,3.02)
  const trim=surface(concrete,.79);trim.color.setRGB(2.05,2.27,2.35)
  const mortar=surface(concrete,.86);mortar.color.setRGB(2.02,2.32,2.48)
  mortar.name='Passage / mortar'
