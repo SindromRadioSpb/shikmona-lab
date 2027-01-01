@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {aerialGLSL} from './coastalLight'
 import summer from './air-day.webp'
 import winter from './air-rain.webp'
 import summerTouch from './air-day-touch.webp'
@@ -30,6 +31,7 @@ export async function coastalAir(compact:boolean,clock:{value:number}){
    }`,
   fragmentShader:`#include <common>
    #include <dithering_pars_fragment>
+   ${aerialGLSL}
    varying vec3 look;
    uniform sampler2D hemisphere;
    uniform float skyYaw,clearSky,skyTime,scale,lowSun;
@@ -56,13 +58,17 @@ export async function coastalAir(compact:boolean,clock:{value:number}){
     vec2 dx=dFdx(st),dy=dFdy(st);
     dx.x-=round(dx.x);dy.x-=round(dy.x);
     vec3 radiance=(exp2(8.*textureGrad(hemisphere,st,dx,dy).rgb)-1.)/12.;
-    vec3 haze=mix(vec3(.422,.448,.47),vec3(.45,.521,.606),clearSky);
-    float horizon=1.-smoothstep(-.034,.079,d.y);
+    // The sea and Carmel fade into exactly this colour at the horizon.
+    vec3 haze=coastalHorizon(normalize(vec3(d.x,max(d.y,0.),d.z)),clearSky,lowSun);
+    float horizon=1.-smoothstep(-.02,.085,d.y);
     float air=pow(1.-max(.0,d.y),6.);
-    radiance=mix(radiance,haze,horizon*.62+.087*air);
     // Very small blue loss through moist air near the sun.
     radiance+=clearSky*vec3(.11,.086,.056)*pow(mu,10.);
-    radiance*=mix(vec3(.94,.989,1.03),vec3(.96,1.,1.061),clearSky)*scale;
+    // Summer sky over this coast photographs towards cyan. Shift the clear
+    // blue only; clouds stay neutral.
+    float blue=smoothstep(.12,.55,(radiance.b-radiance.r)/max(.001,radiance.b));
+    radiance*=mix(vec3(.87,.99,1.085),mix(vec3(1.),vec3(.97,1.17,1.05),blue),clearSky)*scale;
+    radiance=mix(radiance,haze,horizon*.72+.06*air);
     if(lowSun>.5){
      vec3 source=(exp2(8.*textureGrad(hemisphere,st,dx,dy).rgb)-1.)/12.;
      // The warm horizon is balanced independently of the cool zenith.
@@ -71,10 +77,8 @@ export async function coastalAir(compact:boolean,clock:{value:number}){
      float glow=exp(-max(0.,1.-mu)*681.);
      vec3 twilight=mix(vec3(.69,.67,.76),vec3(1.11,.75,.49),gold);
      twilight*=mix(vec3(.89,.94,1.05),vec3(1.20,.80,.63),air);
-     vec3 mist=mix(vec3(.34,.32,.37),vec3(1.54,.61,.227),broad);
-     radiance=mix(source*twilight,mist,horizon*.56);
-     radiance+=glow*vec3(1.92,.54,.077)+gold*vec3(.15,.045,.01);
-     radiance*=scale;
+     radiance=mix(source*twilight*scale,haze,horizon*.62);
+     radiance+=(glow*vec3(1.92,.54,.077)+gold*vec3(.15,.045,.01))*scale;
     }
     gl_FragColor=vec4(radiance,1.);
     #include <tonemapping_fragment>

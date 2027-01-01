@@ -24,7 +24,6 @@ import {withinRails} from './harbor/railProfile'
 import {loadFieldObserver,fieldObserver} from './harbor/fieldObserver'
 import {seaDaffodils} from './harbor/seaDaffodil'
 import {loadShade,fieldShade} from './harbor/fieldShade'
-import {walkerShadows} from './harbor/walkerShadows'
 import {loadVisitors,visitors} from './harbor/promenadePeople'
 import {shoreCrab} from './harbor/shoreCrab'
 import {rockPool,rockPoolAim} from './harbor/rockPool'
@@ -52,6 +51,8 @@ import {cacheMirror,FramePacer,shoreDetail,sceneRatio} from './harbor/performanc
 import {bindGlazing} from './harbor/glazing'
 import {shelter} from './harbor/shelter'
 import {marineLight} from './harbor/marineLight'
+import {installCoastalLight} from './harbor/coastalLight'
+import {sunShadow,subjectWindow} from './harbor/sunShadow'
 import {fieldCamera,warmHarbor} from './harbor/fieldCamera'
 import {dockModels,placeDock} from './harbor/dockside'
 import dockGrain from './harbor/entry-weather.jpg'
@@ -78,8 +79,9 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  const canvas=document.createElement('canvas')
  const context=canvas.getContext('webgl2',{antialias:true,powerPreference:'high-performance',alpha:false})
  if(!context)throw new Error('WebGL 2 unavailable')
- const gl=new T.WebGLRenderer({canvas,context,antialias:true})
  const compact=matchMedia('(pointer: coarse)').matches||innerWidth<650
+ const restoreShaders=installCoastalLight(compact)
+ const gl=new T.WebGLRenderer({canvas,context,antialias:true})
  const pacer=new FramePacer(compact,devicePixelRatio)
  let wetSurface:Awaited<ReturnType<typeof wetCourt>>|undefined
  let detailLevel:ReturnType<typeof shoreDetail>|undefined
@@ -106,10 +108,9 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  studio.add(cabin);cabin.updateMatrixWorld()
  const inside=(p:Point)=>cabin.localToWorld(V(...p))
  const sun=new T.DirectionalLight(0xffefd9,1.78)
- sun.position.set(-50,75,48);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048)
- Object.assign(sun.shadow.camera,{left:-65,right:65,top:62,bottom:-62,near:1,far:200})
- sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00018;sun.shadow.normalBias=.035
+ sun.position.set(-50,75,48);sun.castShadow=true
  const hemisphere=new T.HemisphereLight(0xf8fcff,0x8f806d,.78);scene.add(sun,hemisphere)
+ const sunMap=sunShadow(gl,scene,sun,compact)
  const taskLamp=new T.PointLight(0xffcc8e,10,3.8,2)
  taskLamp.position.set(-.61,.65,-.88);cabin.add(taskLamp)
  const fill=new T.PointLight(0xebf3ff,3.2,3.2,2);fill.position.set(.62,.86,.69);cabin.add(fill)
@@ -119,7 +120,6 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  const reflection=new T.PMREMGenerator(gl)
  const gust={value:0}
  let air:Awaited<ReturnType<typeof coastalAir>>|undefined
- let dynamicShade:ReturnType<typeof walkerShadows>|undefined
  let crab:ReturnType<typeof shoreCrab>|undefined
  let pool:ReturnType<typeof rockPool>|undefined
  let southern:ReturnType<typeof southLedge>|undefined
@@ -290,28 +290,33 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  let shadowState=''
  const fieldRain={value:0}
  let plains:ReturnType<typeof coastField>|undefined
- // The sun map covers 130 m. It follows a visitor who leaves the campus.
+ // Shadow windows follow the visitor, or the subject of an observation.
  const sunRay=new T.Vector3(),sunSpot=new T.Vector3()
- function aimSun(force=false){
-  const away=walking()&&walker&&Math.hypot(walker.position.x+8,walker.position.z)>40
-  const trackside=mode==='orbit'&&spot==='railway'
-  const park=mode==='orbit'&&!walking()&&(spot==='promenade'||spot==='tell')
-  const camp=mode==='orbit'&&!walking()&&(spot==='survey'||spot==='lily'||spot==='crab'||spot==='shoal'||spot==='cycle')
-  const x=trackside?-164:park?16:camp?cam.position.x:away?walker!.position.x:0,z=trackside?24:park?-128:camp?cam.position.z:away?walker!.position.z:0
-  if(!force&&Math.hypot(x-sunSpot.x,z-sunSpot.z)<(away||spot==='cycle'?17:.01))return
-  sunSpot.set(Math.round(x/4)*4,0,Math.round(z/4)*4)
-  sun.target.position.copy(sunSpot);sun.position.copy(sunRay).add(sunSpot);sun.target.updateMatrixWorld();sun.updateMatrixWorld();gl.shadowMap.needsUpdate=true
+ function aimSun(camera:T.PerspectiveCamera,which:Landmark,visitor:boolean){
+  let half=16
+  sunSpot.copy(camera.position)
+  if(!visitor&&which!=='cycle'&&which!=='yacht'){
+   sunSpot.fromArray(shot(which).target)
+   const reach=camera.position.distanceTo(sunSpot)
+   half=subjectWindow(reach,camera.fov,camera.aspect)
+   // Near lookouts keep their own foreground inside the sharp window.
+   sunSpot.lerpVectors(camera.position,sunSpot,Math.min(1,Math.max(.5,1-half*.6/Math.max(1,reach))))
+  }
+  sunMap.windows.elements[12]=visitor&&walker?Math.max(.1,walker.foot):1.1
+  sunMap.update(sunSpot,half,sunRay,day,clock,shadowPending||!!shadowView&&shadowView!==camera)
+  shadowView=camera;shadowPending=false
  }
+ let shadowPending=true,shadowView:T.Camera|undefined
  let rainFilm:{value:number}|undefined
  function lighting(){
   if(!skyMap||!dayMap)return
-  const clear=day&&mode==='orbit',far=mode==='orbit'&&(spot==='aerial'||spot==='hillside'||spot==='anchorage')
+  const clear=day&&mode==='orbit'
   const warm=clear&&sunset&&!!eveningMap
   scene.background=warm?eveningMap!:clear?dayMap:skyMap
   // Build the specular environment for the active sky only. Cache it on first use.
   scene.environment=warm?(eveningEnv??=reflection.fromEquirectangular(eveningMap!)).texture:clear?(dayEnv??=reflection.fromEquirectangular(dayMap)).texture
     :(skyEnv??=reflection.fromEquirectangular(skyMap)).texture
-  marineLight(scene,sun,hemisphere,gl,mode==='orbit',clear,far,compact,warm)
+  marineLight(scene,sun,hemisphere,gl,sunMap.windows.elements,mode==='orbit',clear,warm)
   if(mode!=='orbit'||!studio.environment){
    studio.environment=scene.environment
    studio.environmentRotation.y=1.74;studio.environmentIntensity=.75
@@ -325,11 +330,11 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   rain.lines.visible=mode==='orbit'&&!clear
   if(rainFilm)rainFilm.value=clear?0:1
   fieldRain.value=clear?0:1
-  sunRay.copy(sun.position);aimSun(true)
+  sunRay.copy(sun.position)
   sea?.day(clear)
   launch?.update(clock,clear)
   const key=(mode==='orbit'?'outside':'inside')+(warm?'sunset':clear?'sun':'cloud')
-  if(key!==shadowState){shadowState=key;gl.shadowMap.needsUpdate=true}
+  if(key!==shadowState){shadowState=key;shadowPending=true}
  }
  let visit:ReturnType<typeof travel>|undefined
  const pointer=new T.Vector2(),ray=new T.Raycaster()
@@ -353,7 +358,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   pool?.update(gl,camera,clock,day,sunset)
   waders?.update(clock,day,camera,visitor)
   people?.update(clock-parkStart,day,camera,visitor)
-  dynamicShade?.update(camera,clock,day,sunRay)
+  aimSun(camera,which,visitor)
   wetSurface?.update(gl,camera,!day)
   if(which==='lily'||which==='crab'){
    const lens=shot(which)
@@ -362,7 +367,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    const iris=(1-T.MathUtils.smoothstep(offAxis,.53,1.13))*T.MathUtils.clamp(33/camera.fov,.56,1.25)
    if(iris>.01){optics.render(scene,camera,which==='crab'?.161:.212,iris);return}
   }
-  if(cameraFinish)cameraFinish.paint(scene,camera,day,sunset)
+  if(cameraFinish)cameraFinish.paint(scene,camera)
   else gl.render(scene,camera)
  }
  function paint(){
@@ -370,7 +375,6 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   dirty=false
   detailLevel?.update(cam,view.height)
   if(mode==='orbit'){
-   if(walking()||spot==='cycle')aimSun()
    outdoorPass(cam,spot,walking())
    trafficAudio?.update(clock,cam,weather,!day)
    return
@@ -646,7 +650,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   view.removeEventListener('wheel',onWheel);view.removeEventListener('dblclick',picks);control.dispose()
   const geo=new Set<T.BufferGeometry>(),mats=new Set<T.Material>(),textures=new Set<T.Texture>()
   for(const rootScene of [studio,scene])rootScene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.LineSegments||o instanceof T.Points){if(o instanceof T.InstancedMesh)o.dispose();if(o instanceof T.SkinnedMesh)o.skeleton.dispose();geo.add(o.geometry);for(const m of ([] as T.Material[]).concat(o.material)){mats.add(m);for(const v of [...Object.values(m),...Object.values(m.userData)])if(v instanceof T.Texture)textures.add(v)}}})
-  yacht?.dispose();crab?.dispose();pool?.dispose();trafficAudio?.dispose();dynamicShade?.dispose();people?.dispose();plains?.dispose();air?.dispose();cameraFinish?.dispose();wetSurface?.dispose();detailLevel?.dispose();sea?.water.dispose();sea?.nm.dispose();sea?.shallows.dispose();sea?.bed.dispose();outgoing?.remove()
+  yacht?.dispose();crab?.dispose();pool?.dispose();trafficAudio?.dispose();sunMap.dispose();restoreShaders();people?.dispose();plains?.dispose();air?.dispose();cameraFinish?.dispose();wetSurface?.dispose();detailLevel?.dispose();sea?.water.dispose();sea?.nm.dispose();sea?.shallows.dispose();sea?.bed.dispose();outgoing?.remove()
   geo.forEach(x=>x.dispose());mats.forEach(x=>x.dispose());textures.forEach(x=>x.dispose())
   eveningEnv?.dispose();eveningMap?.dispose();dayEnv?.dispose();dayMap?.dispose();lampEnv?.dispose();skyEnv?.dispose();skyMap?.dispose();reflection.dispose();optics.dispose();sun.shadow.dispose();key.shadow.dispose();gl.dispose();gl.forceContextLoss();view.remove()
  }
@@ -780,8 +784,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   ;(land.material.userData.rootContact as T.Texture).needsUpdate=true
   scene.add(plains.group)
   people=visitors(actors,walkGround);scene.add(people.group)
-  dynamicShade=walkerShadows(gl,land,path,[people.group,surveyor.group],compact)
-  scene.add(dynamicShade.group)
+  sunMap.actors([people.group,surveyor.group])
   yacht=sloop(passengers,compact);scene.add(yacht.group)
   cycling=coastalCycle(passengers[1],terrain,groundHeight,fieldRain,paving.slab,plainAssets.model,yard)
   waiting=waitingPassengers(passengers,terrain,groundHeight)
@@ -789,7 +792,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   trafficAudio=transportSound(terrain)
   cacheMirror(water.water)
   detailLevel=shoreDetail(shore,terrain,gardens)
-  gl.shadowMap.needsUpdate=true
+  sunMap.refresh();shadowPending=true
   if(signal.aborted){dispose();return null}
   observer=new ResizeObserver(resize);observer.observe(root);visibility=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting});visibility.observe(root)
   const entry=initial();day=entry.day;sunset=!!entry.sunset;resize();switchTo(entry.mode,false,entry.spot,entry.resume,entry.observe)
@@ -808,6 +811,9 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   onProgress(preparing,100)
   // Measuring tools (scripts/recon) read the assembled scene from the development server only.
   if(import.meta.env.DEV)(globalThis as unknown as {shikmona:unknown}).shikmona={T,scene,cam,gl,campus,yard,draw}
+  // Diagnostic builds only (VITE_PROBE=1). Removed from normal bundles.
+  if(import.meta.env.VITE_PROBE)Object.assign(globalThis,{shikmonaProbe:{T,gl,scene,cam,sun,hemisphere,water:sea?.water,cameraFinish,draw,paint,
+   place(x:number,z:number,aim:Point,height=3){const eye=nav!.position(x,z,height-EYE_HEIGHT)??nav!.spawn(x,z,walkGround(x,z),3);if(!eye)return false;walker!.place(eye);rig.reset();({yaw,pitch}=orientation(eye,V(...aim)));visitorLook();return eye.toArray()}}})
   root.dataset.ready='true';raf=requestAnimationFrame(animate)
   signal.addEventListener('abort',dispose,{once:true})
   return {switchTo,focusAt,walkTo,observeAt,resumeWalk,holdMove,holdStick,jump,captureLook,walkPassage,passageStop,captureView,daylight(value:boolean,golden=false){day=value;sunset=value&&golden;lighting();if(mode==='orbit')workshopSound(shoreSound());draw()},benchFocus,lightBench,zoom,weather(value:boolean){weather=value;draw()},shaft(value:boolean){spin=value},dispose}
