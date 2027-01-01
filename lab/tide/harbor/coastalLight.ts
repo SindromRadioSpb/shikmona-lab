@@ -23,69 +23,71 @@ const visibility=(compact:boolean)=>`
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
  #define COAST_LIGHT
  uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
+ // ANGLE turns textureLod of a shadow map into SampleCmp, which takes
+ // derivatives and forces Direct3D to flatten every branch and unroll every
+ // loop around it. Zero gradients give SampleCmpLevelZero. Lengths of loops
+ // are only known at run time for the same reason: each tap is written once.
+ float coastTap(sampler2DShadow map,vec3 at){return textureGrad(map,at,vec2(0.),vec2(0.));}
  float coastBox(sampler2DShadow map,vec2 uv,vec2 tile,float z,float spread){
   float texel=1./float(textureSize(map,0).x);
   uv=clamp(uv,vec2(spread*texel*4.),vec2(1.-spread*texel*4.))*.5+tile;
   float sum=0.;
-  ${compact?`
-  sum+=textureLod(map,vec3(uv+texel*spread*vec2(-.5,-.5),z),0.)+textureLod(map,vec3(uv+texel*spread*vec2(.5,-.5),z),0.);
-  sum+=textureLod(map,vec3(uv+texel*spread*vec2(-.5,.5),z),0.)+textureLod(map,vec3(uv+texel*spread*vec2(.5,.5),z),0.);
-  return sum*.25;`:`
-  for(int i=0;i<16;i++){
-   vec2 o=vec2(float(i&3),float(i>>2))-1.5;
-   sum+=textureLod(map,vec3(uv+texel*spread*o,z),0.);
+  int taps=texel>0.?${compact?4:16}:0;
+  for(int i=0;i<taps;i++){
+   vec2 o=${compact?'vec2(float(i&1),float(i>>1))-.5':'vec2(float(i&3),float(i>>2))-1.5'};
+   sum+=coastTap(map,vec3(uv+texel*spread*o,z));
   }
-  return sum*.0625;`}
+  return sum*${compact?'.25':'.0625'};
  }
  // Height of the caster without reading depth: a receiver lifted towards the
  // sun by d metres is still dark when its caster is further off than that.
  // The solar disc spreads an edge by 9 mm per metre, which is the width of
  // the same 4x4 kernel in the next coarser window. Spacing the taps wider
  // than one texel instead would print the grid into the penumbra.
- float coastWindow(sampler2DShadow map,vec2 c,vec2 tile,float z,float halfWidth,out float wide){
-  wide=0.;float spread=1.;
-  float bias=halfWidth*${compact?'.0000062':'.0000031'};
-  z-=bias;
-  ${compact?'spread=1.3;':`
+ float coastWide(sampler2DShadow map,vec2 c,float z){
+  ${compact?'return 0.;':`
   float texel=1./float(textureSize(map,0).x);
-  vec2 uv=clamp((c+.5)*.5,vec2(.002),vec2(.498))+tile;
-  vec2 o=vec2(2.2,.8)*texel;
+  vec2 uv=clamp((c+.5)*.5,vec2(.002),vec2(.498));
+  // Three heights, two taps each, a quarter turn apart.
   vec3 lift=vec3(1.5,5.,14.)/${f(2*sunReach)};
   float away=0.;
-  away+=1.-.5*(textureLod(map,vec3(uv+o,z-lift.x),0.)+textureLod(map,vec3(uv-o,z-lift.x),0.));
-  away+=1.-.5*(textureLod(map,vec3(uv+o.yx*vec2(-1.,1.),z-lift.y),0.)+textureLod(map,vec3(uv+o.yx*vec2(1.,-1.),z-lift.y),0.));
-  away+=1.-.5*(textureLod(map,vec3(uv+o.yx,z-lift.z),0.)+textureLod(map,vec3(uv-o.yx,z-lift.z),0.));
-  wide=away/3.;`}
-  return coastBox(map,c+.5,tile,z,spread);
+  int taps=texel>0.?6:0;
+  for(int i=0;i<taps;i++){
+   vec2 o=i<2?vec2(2.2,.8):i<4?vec2(-.8,2.2):vec2(.8,2.2);
+   away+=1.-coastTap(map,vec3(uv+o*(float(i&1)*2.-1.)*texel,z-(i<2?lift.x:i<4?lift.y:lift.z)));
+  }
+  away*=.5;
+  return away/3.;`}
  }
  float getShadow(sampler2DShadow map,mat4 windows,float shadowIntensity,float shadowBias,float shadowRadius,vec4 coord){
   vec2 c=coord.xy-.5;
-  vec2 a=c*windows[0].x+windows[0].yz,b=c*windows[1].x+windows[1].yz;
-  float ea=max(abs(a.x),abs(a.y)),eb=max(abs(b.x),abs(b.y)),ec=max(abs(c.x),abs(c.y));
-  // Dissolve each window into the next over its outer tenth.
-  float wa=1.-smoothstep(.43,.49,ea),wb=1.-smoothstep(.44,.49,eb);
-  float lit=0.;
-  float wide=0.,unused;
-  if(wa>0.)lit=coastWindow(map,a,vec2(0.,0.),coord.z,windows[0].w,wide);
-  float other=1.-wa*(1.-wide);
-  if(other>.01){
-   float rest=0.;
-   if(wb>0.)rest+=wb*coastWindow(map,b,vec2(.5,0.),coord.z,windows[1].w,unused);
-   if(wb<1.)rest+=(1.-wb)*(ec<.495?coastBox(map,c+.5,vec2(0.,.5),coord.z-windows[2].w*.000006,1.):1.);
-   lit=mix(lit,rest,other);
+  float lit=0.,left=1.;
+  int count=windows[0].x>0.?3:0;
+  // One call site for the three windows: near, middle, far.
+  for(int i=0;i<count;i++){
+   vec2 q=i==0?c*windows[0].x+windows[0].yz:i==1?c*windows[1].x+windows[1].yz:c;
+   float e=max(abs(q.x),abs(q.y));
+   // Dissolve each window into the next over its outer tenth.
+   float take=i==2?1.:1.-smoothstep(i==0?.43:.44,.49,e);
+   if(take<=0.)continue;
+   float z=coord.z-(i==2?windows[2].w*.000006:windows[i].w*${compact?'.0000062':'.0000031'});
+   if(i==0)take*=1.-coastWide(map,q,z);
+   lit+=left*take*(i==2&&e>=.495?1.:coastBox(map,q+.5,vec2(i==1?.5:0.,i==2?.5:0.),z,${compact?'i==2?1.:1.3':'1.'}));
+   left*=1.-take;
+   if(left<=.01)break;
   }
-  return mix(1.,lit,shadowIntensity);
+  return mix(1.,lit+left,shadowIntensity);
  }
  // A single filtered tap of the sun at any world position.
  float coastSunAt(mat4 windows,vec3 world){
   vec3 q=(directionalShadowMatrix[0]*vec4(world,1.)).xyz;
   if(max(abs(q.x-.5),abs(q.y-.5))>.49)return 1.;
-  return textureLod(directionalShadowMap[0],vec3(q.xy*.5+vec2(0.,.5),q.z-.0003),0.);
+  return coastTap(directionalShadowMap[0],vec3(q.xy*.5+vec2(0.,.5),q.z-.0003));
  }
  // Is the sky open above a point r metres aside and h metres higher?
  float coastSky(vec3 at,vec2 centre,float scale){
   vec2 uv=clamp(.5-(at.xz-centre)*scale,vec2(.003),vec2(.997))*.5+.5;
-  return textureLod(directionalShadowMap[0],vec3(uv,(${f(skyTop)}-at.y)/${f(skyRange)}),0.);
+  return coastTap(directionalShadowMap[0],vec3(uv,(${f(skyTop)}-at.y)/${f(skyRange)}));
  }
  /** x: visible share of the sky, y: near-ground contact, zero to one. */
  float coastOpen(mat4 windows,vec3 world,vec3 n){
@@ -95,23 +97,25 @@ const visibility=(compact:boolean)=>`
   if(inside<=0.||world.y>${f(skyTop-2)})return 1.;
   vec3 p=world+n*.03;
   float sum=0.,total=0.;
-  ${compact?`
-  const int count=6;
-  vec4 ring[6]=vec4[6](vec4(.94,.34,.34,.30),vec4(-.77,.64,.34,.30),vec4(-.17,-.98,.34,.30),vec4(.5,.87,2.2,1.9),vec4(-1.,.05,2.2,1.9),vec4(.5,-.87,2.2,1.9));`:`
-  const int count=12;
-  vec4 ring[12]=vec4[12](vec4(.94,.34,.42,.33),vec4(-.34,.94,.42,.33),vec4(-.94,-.34,.42,.33),vec4(.34,-.94,.42,.33),
-   vec4(.71,.71,1.5,1.25),vec4(-.71,.71,1.5,1.25),vec4(-.71,-.71,1.5,1.25),vec4(.71,-.71,1.5,1.25),
-   vec4(.98,-.17,5.2,4.),vec4(.17,.98,5.2,4.),vec4(-.98,.17,5.2,4.),vec4(-.17,-.98,5.2,4.));`}
+  // Rings of ${compact?'three at .34 and 2.2':'four at .42, 1.5 and 5.2'} metres, and one look straight up: a slab, a
+  // canopy or a crown right overhead.
+  int count=scale>0.?${compact?7:13}:0;
+  vec2 d=vec2(.94,.34);
   for(int i=0;i<count;i++){
-   vec4 r=ring[i];
-   vec3 step3=vec3(r.x*r.z,r.w,r.y*r.z);
-   float w=max(0.,dot(normalize(step3),n)+.08);
-   if(w<=.0)continue;
-   sum+=w*coastSky(p+step3,centre,scale);total+=w;
+   vec3 aside;float w;
+   if(i==count-1){aside=vec3(0.,.35,0.);w=max(0.,n.y+.15)*${compact?'1.6':'2.6'};}
+   else{
+    ${compact?`if(i==3)d=vec2(.5,.87);
+    aside=i<3?vec3(d.x*.34,.30,d.y*.34):vec3(d.x*2.2,1.9,d.y*2.2);
+    d=mat2(-.5,.866,-.866,-.5)*d;`:`if(i==4)d=vec2(.71);
+    if(i==8)d=vec2(.98,-.17);
+    aside=i<4?vec3(d.x*.42,.33,d.y*.42):i<8?vec3(d.x*1.5,1.25,d.y*1.5):vec3(d.x*5.2,4.,d.y*5.2);
+    d=vec2(-d.y,d.x);`}
+    w=max(0.,dot(normalize(aside),n)+.08);
+   }
+   if(w<=0.)continue;
+   sum+=w*coastSky(p+aside,centre,scale);total+=w;
   }
-  // Straight up: a slab, a canopy or a crown right overhead.
-  float over=max(0.,n.y+.15)*${compact?'1.6':'2.6'};
-  sum+=over*coastSky(p+vec3(0.,.35,0.),centre,scale);total+=over;
   return mix(1.,total>0.?sum/total:.5,inside);
  }
  /** Sunlight returned by the ground in front of and below a surface. */
@@ -127,7 +131,8 @@ const visibility=(compact:boolean)=>`
   ${compact?`
   lit+=coastSunAt(windows,foot+vec3(d.x,0.,d.y)*r*.6)+coastSunAt(windows,foot-vec3(d.x,0.,d.y)*r*.6);
   return lit*.5;`:`
-  for(int i=0;i<6;i++){
+  int count=r>0.?6:0;
+  for(int i=0;i<count;i++){
    float k=r*(.35+.17*float(i));
    lit+=coastSunAt(windows,foot+vec3(d.x*k,0.,d.y*k));
    d=mat2(-.737369,.67549,-.67549,-.737369)*d;
@@ -140,12 +145,14 @@ const visibility=(compact:boolean)=>`
  * and the albedo of the coast; the sun colour is the live key light. */
 const ambientModel=`
 	float coastVisible = 1.;
+	float coastDusk = 0.;
 	vec3 coastBounce = vec3( 0. );
 	#ifdef COAST_LIGHT
 	{
 		vec3 coastN = normalize( geometryNormal * mat3( viewMatrix ) );
 		vec3 coastP = cameraPosition + geometryPosition * mat3( viewMatrix );
 		mat4 coastWindows = directionalLightShadows[ 0 ].shadowMapSize;
+		coastDusk = 1. - smoothstep( .10, .30, coastWindows[ 3 ].z );
 		// COAST_OWN_SKY: the part brings baked sky visibility, sampling it again would count it twice.
 		#ifndef COAST_OWN_SKY
 		coastVisible = coastOpen( coastWindows, coastP, coastN );
@@ -225,7 +232,9 @@ export function installCoastalLight(compact:boolean){
  edit('lights_fragment_begin','irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );','irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ) * coastVisible;')
  edit('lights_fragment_begin','vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );',`${ambientModel}
 	vec3 irradiance = getAmbientLightIrradiance( ambientLightColor ) + coastBounce;`)
- edit('lights_fragment_maps','irradiance += getIBLIrradiance( geometryNormal );','irradiance += getIBLIrradiance( geometryNormal ) * coastVisible;')
+ edit('lights_fragment_maps','irradiance += getIBLIrradiance( geometryNormal );',`// A camera balances the blue of an evening sky: shade keeps about half of it.
+		vec3 coastSkylight = getIBLIrradiance( geometryNormal );
+		irradiance += mix( coastSkylight, vec3( dot( coastSkylight, vec3( .2126, .7152, .0722 ) ) ) * vec3( 1.03, 1., .97 ), .55 * coastDusk ) * coastVisible;`)
  edit('lights_fragment_maps','radiance += iblRadiance;','radiance += iblRadiance * mix( 1., coastVisible, .55 * material.roughness + .35 );')
  // Opaque lit surfaces store how much of their light arrived directly.
  // The desktop pass applies contact shade to the remainder only.
