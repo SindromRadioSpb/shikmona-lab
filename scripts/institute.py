@@ -201,10 +201,26 @@ box('concrete',Qu[0]+.9,Qu[1]-.9,Qv[0]+.9,Qv[1]-.9,.2,3.64,BEV)                 
 box('concrete',4.45,11.2,4.54,8.60,16.9,19.35,BEV);box('door',4.38,4.46,5.2,6.05,17.1,18.9)
 for u,v,y,rr,h in ((6.4,4.9,19.35,.72,.75),(6.9,.8,17.62,1.02,1.05),(9.3,-4.2,17.64,.78,.66),(-7.4,8.2,19.45,.62,.55),(-.6,18.9,17.02,.8,1.25),(3.9,20.4,17.02,.66,1.1)):
     drum('board',u,v,y,y+h,rr);drum('board',u,v,y+h,y+h+.05,rr+.06)
-for k,(u,v) in enumerate([(a,b) for a in (-6.5,-3.6,-.7,2.3) for b in (12.6,15.2)]):box('galv',u,u+1.5,v,v+1.1,17.02,17.95)
+def cooler(u,v,y,w=1.5,d=1.0,h=.85):
+    """Roof condenser on rails: coil slots on the long sides, one or two fan rings on top."""
+    for a in (.12,d-.18):box('galv',u-.15,u+w+.15,v+a,v+a+.06,y,y+.12)
+    box('board',u,u+w,v,v+d,y+.12,y+.12+h)
+    for q,t in ((v-.006,v),(v+d,v+d+.006)):box('dark',u+.06,u+w-.06,q,t,y+.2,y+h-.02)
+    for k in range(6):
+        z=y+.24+(h-.28)*k/5
+        for q in (v-.012,v+d+.002):box('galv',u+.05,u+w-.05,q,q+.01,z,z+.045)
+    for k in range(2 if w>1.2 else 1):
+        c=u+w*((.27,.73)[k] if w>1.2 else .5);drum('galv',c,v+d/2,y+.12+h,y+.17+h,.36*min(1,d),16);drum('dark',c,v+d/2,y+.17+h,y+.175+h,.31*min(1,d),16)
+# S: two staggered rows on the aerial photograph
+for u,v in ((3.2,12.6),(4.1,14.4),(4.9,16.1),(-.9,11.6),(-.5,13.3),(0,15.2),(.9,16.6),(1.4,18.1)):cooler(u,v,17.02)
+for v in (11.0,13.0,14.9,16.7):pipe('galv',[(2.4,v,17.12),(2.4,v+1.7,17.12)],.03);pipe('cable',[(2.55,v,17.1),(2.55,v+1.7,17.1)],.025)
+pipe('galv',[(2.4,11.0,17.12),(2.4,9.2,17.12),(4.4,9.2,17.12),(4.4,8.7,17.12)],.05);box('board',-3.2,-2.2,7.6,8.6,17.02,17.5)
+for u in (-8.2,-5.4,-2.6):box('galv',u,u+2.5,10.35,10.8,17.02,17.05)   # A: walking pads
+for u,v in ((-4.5,20.6),(6.9,10.4),(-8.6,16.5)):drum('galv',u,v,17.02,17.5,.09,10);drum('galv',u,v,17.5,17.56,.17,10)
 for v in (5.3,6.1):drum('board',-7.0,v,19.45,20.95,.17,12);drum('board',-7.0,v,20.95,21.05,.24,12)
-for v in (-11.6,-10.3):drum('board',9.0,v,10.0,11.35,.28,14);box('galv',7.4,8.5,v-.5,v+.5,10.0,11.1)
-for u,v0 in ((7.1,-12.9),(5.6,-12.9)):box('galv',u,u+1.1,v0,v0+.55,10.0,11.25)
+for v in (-11.6,-10.3):drum('board',9.0,v,10.0,11.35,.28,14)
+for u,v0 in ((7.1,-12.9),(5.6,-12.9),(4.1,-12.9)):cooler(u,v0,9.98,1.15,.6,1.05)
+for u,v in ((15.6,-4.2),(15.6,-1.2),(18.0,-4.2)):cooler(u,v,15.2)
 def duct(side,s,bottom,top,w=.17):
     side.box('board',s-w,s+w,bottom,top,.06,.06+2*w);side.box('board',s-w-.02,s+w+.02,top,top+.3,-.55,.06+2*w)
     for y in range(int(bottom)+1,int(top),3):side.box('galv',s-w-.02,s+w+.02,y,y+.05,.0,.08+2*w)
@@ -238,7 +254,11 @@ for name,(V,F) in MESH.items():
     me=bpy.data.meshes.new(name);me.from_pydata(V,[],F);me.validate()
     m=bpy.data.materials.new('Institute / '+name);m.use_nodes=True;b=m.node_tree.nodes['Principled BSDF'];b.inputs['Base Color'].default_value=(*ALB[name],1);b.inputs['Roughness'].default_value=.8
     me.materials.append(m);o=bpy.data.objects.new('Institute '+name,me);scene.collection.objects.link(o);objs[name]=o
-    bm=bmesh.new();bm.from_mesh(me);bmesh.ops.recalc_face_normals(bm,faces=[f for f in bm.faces]) if name not in('glass',) else None;bm.to_mesh(me);bm.free()
+    bm=bmesh.new();bm.from_mesh(me)
+    if name=='roof':                                        # single sheets: turn every one of them up
+        bm.normal_update();bmesh.ops.reverse_faces(bm,faces=[f for f in bm.faces if f.normal.z<0])
+    elif name!='glass':bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:])
+    bm.to_mesh(me);bm.free()
 def select(o):
     bpy.ops.object.select_all(action='DESELECT')
     for q in o:q.select_set(True)

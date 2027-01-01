@@ -92,6 +92,7 @@ const sheet=(rgb:string,rust:string)=>`
 const membrane=`
  float gravel=texture2D(hallCast,hallP.xz*1.7).g,pond=hallTwo(hallMineral,hallP.xz,.083);
  diffuseColor.rgb=vec3(.235,.222,.195)*(.70+.9*gravel)*(.75+.7*pond);
+ {float lap=abs(fract(hallP.z/1.02)-.5)*1.02;diffuseColor.rgb*=1.-.28*(1.-smoothstep(.0,.03+fwidth(hallP.z),.51-lap));}
  roughnessFactor=mix(.93,.25,hallRain*smoothstep(.34,.22,pond));
 `
 // Each pane looks into a box room: floor, ceiling, walls, blinds. Nothing is
@@ -114,7 +115,7 @@ const glass=`
  vec3 inside=mix(vec3(.50,.49,.44),vec3(.40,.45,.46),seed)*.62;
  if(tHit==t1.y)inside=dir.y<0.?vec3(.22,.20,.17):vec3(.55)+.9*step(.44,fract(at.x/1.22))*step(.40,fract(at.z/1.22))*step(.55,seed);
  else if(tHit==t1.z){float shelf=step(at.y-floorY,.95+.9*step(.5,fract(at.x*.41+seed)))*step(.35,seed2);inside=mix(inside,vec3(.20,.16,.11)*(.5+hallHash(floor(vec2(at.x*5.,at.y*3.)))),shelf);}
- inside*=mix(.60,.13,smoothstep(.0,.9,deepness))*vec3(.90,1.,1.02);
+ inside*=mix(.34,.05,smoothstep(.0,.8,deepness))*vec3(.88,1.,1.03);
  // Furniture at the sill and blinds dropped to a height of their own.
  float bay=floor(hallUV.x/1.22),own=hallHash(vec2(bay,storey+40.*seed));
  float hang=own>.38?(own-.30)*1.9:0.,drop=(floorY+2.75-hallP.y)/1.75;
@@ -123,7 +124,7 @@ const glass=`
  vec3 cloth=mix(vec3(.50,.47,.40),vec3(.42,.47,.47),step(.5,fract(own*9.)))*slat;
  vec3 behind=mix(inside,cloth,blind*.9);
  float salt=smoothstep(.20,.52,hallTwo(hallMineral,hallUV+own,.61)),edge=texture2D(hallCast,hallUV*.9+own).g;
- diffuseColor.rgb=behind*.95+vec3(.020,.023,.022)*salt;
+ diffuseColor.rgb=behind*.95+vec3(.012,.014,.013)*salt;
  roughnessFactor=.045+.10*salt+.05*edge;
  // Old sheets are not flat: each one throws the sky in a slightly different place.
  vec2 warp=(vec2(own,fract(own*31.))-.5)*.030+(vec2(texture2D(hallMineral,hallUV*.17+own).g,texture2D(hallMineral,hallUV.yx*.13+own).g)-.32)*.05;
@@ -133,7 +134,9 @@ const glass=`
 const paneLight=`
  reflectedLight.directDiffuse*=.55;
  float facing=abs(dot(normal,normalize(vViewPosition)));
- reflectedLight.indirectSpecular*=mix(vec3(2.9,3.5,3.6),vec3(1.1),pow(1.-facing,3.));
+ // Films and different batches of glass: neighbouring panes do not mirror equally.
+ float batch=.55+1.1*hallHash(vec2(floor(hallUV.x/1.22)+3.,floor(hallP.y/1.73)));
+ reflectedLight.indirectSpecular*=mix(vec3(2.6,3.3,3.5)*batch,vec3(1.1),pow(1.-facing,3.));
 `
 type Recipe={code:string;lit?:boolean;color?:number;rough?:number;metal?:number;env?:number;walk?:boolean}
 const recipes:Record<string,Recipe>={

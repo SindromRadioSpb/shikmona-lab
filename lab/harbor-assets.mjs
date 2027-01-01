@@ -13,9 +13,20 @@ const originals={
 function pack(src){
  const end=20+src.readUInt32LE(12)
  const doc=JSON.parse(src.toString('utf8',20,end))
- doc.nodes=doc.nodes.filter(n=>!['Shore palms','Littoral shelf & stone apron','Kurkar ledges shore'].includes(n.name))
+ doc.nodes=doc.nodes.filter(n=>!['Shore palms','Littoral shelf & stone apron','Kurkar ledges shore',
+  // Replaced by institute.glb; exterior.ts drops the same parts on the development server.
+  'Main laboratory','Stair core & landward wing','Octagonal tower and roof equipment'].includes(n.name)&&!n.name.startsWith('Raised letters'))
  doc.meshes=doc.nodes.map(n=>doc.meshes[n.mesh])
  doc.scenes[0].nodes=doc.nodes.map((n,i)=>n.mesh=i)
+ const keep=(list,ids)=>{const used=[...new Set(ids)].filter(i=>i!=null).sort((a,b)=>a-b);return [used.map(i=>list[i]),new Map(used.map((i,k)=>[i,k]))]}
+ const parts=doc.meshes.flatMap(m=>m.primitives),slots=m=>[m.normalTexture,m.occlusionTexture,m.emissiveTexture,m.pbrMetallicRoughness?.baseColorTexture,m.pbrMetallicRoughness?.metallicRoughnessTexture].filter(Boolean)
+ const [materials,mat]=keep(doc.materials,parts.map(p=>p.material));doc.materials=materials
+ for(const p of parts)if(p.material!=null)p.material=mat.get(p.material)
+ const [textures,tex]=keep(doc.textures??[],doc.materials.flatMap(slots).map(t=>t.index));doc.textures=textures
+ for(const t of new Set(doc.materials.flatMap(slots)))t.index=tex.get(t.index)
+ const [images,img]=keep(doc.images??[],textures.map(t=>t.source));doc.images=images
+ for(const t of textures)t.source=img.get(t.source)
+ for(const k of ['textures','images','materials'])if(!doc[k].length)delete doc[k]
  const accessors=[],views=[],data=[]
  let size=0
  function view(index){
