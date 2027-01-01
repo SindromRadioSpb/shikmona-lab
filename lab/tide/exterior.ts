@@ -48,7 +48,8 @@ import {anchorage} from './harbor/anchorage'
 import lampUrl from './world/task-light.hdr?url'
 import {inspectMaterials,coastMaterials,surf,siteScans} from './harbor/materials'
 import {macroLens} from './harbor/optics'
-import {cacheMirror,FramePacer,shoreDetail,sceneRatio} from './harbor/performance'
+import {sceneCells} from './harbor/sceneCells'
+import {reflectedOnly,cacheMirror,FramePacer,shoreDetail,sceneRatio} from './harbor/performance'
 import {bindGlazing} from './harbor/glazing'
 import {shelter} from './harbor/shelter'
 import {marineLight} from './harbor/marineLight'
@@ -86,6 +87,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  const pacer=new FramePacer(compact,devicePixelRatio)
  let wetSurface:Awaited<ReturnType<typeof wetCourt>>|undefined
  let detailLevel:ReturnType<typeof shoreDetail>|undefined
+ let cells:ReturnType<typeof sceneCells>|undefined
  gl.setPixelRatio(pacer.quality)
  gl.toneMapping=T.ACESFilmicToneMapping;gl.toneMappingExposure=1.05
  gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFShadowMap
@@ -374,7 +376,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  function paint(){
   if(disposed||!root.clientWidth)return
   dirty=false
-  detailLevel?.update(cam,view.height)
+  detailLevel?.update(cam,view.height);cells?.update(cam,view.height)
   if(mode==='orbit'){
    outdoorPass(cam,spot,walking())
    trafficAudio?.update(clock,cam,weather,!day)
@@ -402,7 +404,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   if(point.shift)photo.setViewOffset(width,height,point.shift[0]*width,point.shift[1]*height,width,height)
   const size=gl.getSize(new T.Vector2()),ratio=gl.getPixelRatio()
   try{
-   gl.setPixelRatio(1);gl.setSize(width,height,false);rain.update(clock,photo.position);photo.updateMatrixWorld();detailLevel?.update(photo,height);outdoorPass(photo,key,false)
+   gl.setPixelRatio(1);gl.setSize(width,height,false);rain.update(clock,photo.position);photo.updateMatrixWorld();detailLevel?.update(photo,height);cells?.update(photo,height);outdoorPass(photo,key,false)
    return view.toDataURL('image/jpeg',.94)
   }finally{
    gl.setPixelRatio(ratio);gl.setSize(size.x,size.y);rain.update(clock,cam.position);paint()
@@ -651,7 +653,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   view.removeEventListener('wheel',onWheel);view.removeEventListener('dblclick',picks);control.dispose()
   const geo=new Set<T.BufferGeometry>(),mats=new Set<T.Material>(),textures=new Set<T.Texture>()
   for(const rootScene of [studio,scene])rootScene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.LineSegments||o instanceof T.Points){if(o instanceof T.InstancedMesh)o.dispose();if(o instanceof T.SkinnedMesh)o.skeleton.dispose();geo.add(o.geometry);for(const m of ([] as T.Material[]).concat(o.material)){mats.add(m);for(const v of [...Object.values(m),...Object.values(m.userData)])if(v instanceof T.Texture)textures.add(v)}}})
-  yacht?.dispose();crab?.dispose();pool?.dispose();trafficAudio?.dispose();sunMap.dispose();restoreShaders();people?.dispose();plains?.dispose();air?.dispose();cameraFinish?.dispose();wetSurface?.dispose();detailLevel?.dispose();sea?.water.dispose();sea?.nm.dispose();sea?.shallows.dispose();sea?.bed.dispose();outgoing?.remove()
+  yacht?.dispose();crab?.dispose();pool?.dispose();trafficAudio?.dispose();sunMap.dispose();restoreShaders();people?.dispose();plains?.dispose();air?.dispose();cameraFinish?.dispose();wetSurface?.dispose();detailLevel?.dispose();cells?.dispose();sea?.water.dispose();sea?.nm.dispose();sea?.shallows.dispose();sea?.bed.dispose();outgoing?.remove()
   geo.forEach(x=>x.dispose());mats.forEach(x=>x.dispose());textures.forEach(x=>x.dispose())
   eveningEnv?.dispose();eveningMap?.dispose();dayEnv?.dispose();dayMap?.dispose();lampEnv?.dispose();skyEnv?.dispose();skyMap?.dispose();reflection.dispose();optics.dispose();sun.shadow.dispose();key.shadow.dispose();gl.dispose();gl.forceContextLoss();view.remove()
  }
@@ -792,8 +794,9 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   waiting=waitingPassengers(passengers,terrain,groundHeight)
   moveTrain=coastalRail(terrain)
   trafficAudio=transportSound(terrain)
-  cacheMirror(water.water)
+  cacheMirror(water.water,walkGround)
   detailLevel=shoreDetail(shore,terrain,gardens)
+  if(!new URLSearchParams(location.search).has('nocells'))cells=sceneCells(scene)
   sunMap.refresh();shadowPending=true
   if(signal.aborted){dispose();return null}
   observer=new ResizeObserver(resize);observer.observe(root);visibility=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting});visibility.observe(root)
@@ -814,7 +817,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   // Measuring tools (scripts/recon) read the assembled scene from the development server only.
   if(import.meta.env.DEV)(globalThis as unknown as {shikmona:unknown}).shikmona={T,scene,cam,gl,campus,yard,draw}
   // Diagnostic builds only (VITE_PROBE=1). Removed from normal bundles.
-  if(import.meta.env.VITE_PROBE)Object.assign(globalThis,{shikmonaProbe:{T,gl,scene,cam,sun,hemisphere,water:sea?.water,cameraFinish,draw,paint,
+  if(import.meta.env.VITE_PROBE)Object.assign(globalThis,{shikmonaProbe:{T,gl,scene,cam,sun,hemisphere,water:sea?.water,cameraFinish,cells,draw,paint,walkGround,reflectedOnly,
    place(x:number,z:number,aim:Point,height=3){const eye=nav!.position(x,z,height-EYE_HEIGHT)??nav!.spawn(x,z,walkGround(x,z),3);if(!eye)return false;walker!.place(eye);rig.reset();({yaw,pitch}=orientation(eye,V(...aim)));visitorLook();return eye.toArray()}}})
   root.dataset.ready='true';raf=requestAnimationFrame(animate)
   signal.addEventListener('abort',dispose,{once:true})

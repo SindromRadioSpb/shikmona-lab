@@ -1,7 +1,7 @@
 import {describe,expect,it} from 'vitest'
 import * as T from 'three'
 import {shrub} from './gardenSprigs'
-import {cacheMirror,FramePacer,shoreDetail,sceneRatio} from './performance'
+import {cacheMirror,reflectedOnly,FramePacer,shoreDetail,sceneRatio} from './performance'
 
 describe('harbor rendering',()=>{
  it('keeps the same camera pipeline while changing screen size and DPR',()=>{
@@ -60,6 +60,15 @@ describe('harbor rendering',()=>{
   move(24,-62.89);expect(renders).toBe(2)
   camera.rotation.y=.002;move(24,-62.88);expect(renders).toBe(3)
   move(12,-6);move(12,-6.01);expect(renders).toBe(5)
+ })
+ it('leaves out of the sea mirror only what stands before the first water',()=>{
+  const mirror=reflectedOnly(x=>x>50?-2:3)
+  mirror.look(new T.Vector3(0,2,0))
+  expect(mirror.unseen(new T.Vector3(20,4,0),5)).toBe(true)   // on the land, before the water
+  expect(mirror.unseen(new T.Vector3(70,4,0),5)).toBe(false)  // out at sea
+  expect(mirror.unseen(new T.Vector3(48,4,0),8)).toBe(false)  // overhangs the shoreline
+  expect(mirror.unseen(new T.Vector3(2,4,0),60)).toBe(false)  // surrounds the visitor and the shore
+  expect(mirror.unseen(new T.Vector3(-90,4,0),9)).toBe(true)  // inland, no water on that side
  })
  it('keeps every shrub in one visible batch with matching pigment and tip positions',()=>{
   const gardens=new T.Group(),tree=shrub(345)
