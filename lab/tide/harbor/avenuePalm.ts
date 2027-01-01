@@ -32,7 +32,7 @@ export function avenuePalm(compact:boolean){
   const length=(.243+.062*random())*(dry?.81:1)
   const elevation=1.54-1.84*rank+.27*(random()-.5)
   const bend=1.15+.52*random()+rank*.59
-  const color=dry?0x967343:rank<.21?0x899344:random()<.54?0x556733:0x43552b
+  const color=dry?0x80664a:rank<.21?0x6a7046:random()<.54?0x4c563a:0x3e4931
   const origin=new T.Vector3(.013,.87-.048*rank,0)
   function point(t:number,side=0,drop=0){
    const theta=elevation-bend*t
@@ -87,7 +87,7 @@ export function avenuePalmMaterial(wind:{value:number}){
     diffuseColor.rgb*=1.-.48*stem*cut*(1.-smoothstep(.16,.65,fwidth(ring)));
     diffuseColor.rgb*=.64+.36*smoothstep(.02,.145,length(frond.xz))+.36*stem;
    `)
-   .replace('#include <opaque_fragment>',`outgoingLight+=diffuseColor.rgb*.24*(1.-stem);
+   .replace('#include <opaque_fragment>',`outgoingLight+=diffuseColor.rgb*.13*(1.-stem);
     #include <opaque_fragment>`)
  }
  return material

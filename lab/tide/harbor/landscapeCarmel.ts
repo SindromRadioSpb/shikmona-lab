@@ -73,11 +73,11 @@ export function carmelGroves(height:Terrain,blocked:ReturnType<typeof exclusion>
   const hollow=T.MathUtils.clamp((e+w+n+south-4*y)/11,-1,1)
   const orientation=Math.atan2(a,-b)+.39*(random()-.5)
   const c=Math.cos(orientation),s=Math.sin(orientation)
-  const cover=.48+noise.noise(x*.007,z*.009)*.43+.22*hollow
+  const cover=.60+noise.noise(x*.007,z*.009)*.43+.22*hollow
   const forest=cover>.64&&y>12
   const length=23+random()*93,width=9+random()*29
-  const samples=8+Math.floor(smooth(cover,.16,.83)*28)
-  if(cover<.20)continue
+  const samples=8+Math.floor(smooth(cover,.16,.83)*32)
+  if(cover<.16)continue
   for(let j=0;j<samples;j++){
    const u=(random()-.5)*length,v=(random()-.5)*width
    const X=x+c*u-s*v,Z=z+s*u+c*v
@@ -89,7 +89,7 @@ export function carmelGroves(height:Terrain,blocked:ReturnType<typeof exclusion>
    const ridge=smooth(floor,98,148)
    const h=(tall?4.1+random()*6.1:1.05+random()**.7*3.8)*(.65+.35*fade)*(1-.41*ridge)
    const tile=tall?(random()<.09?4:random()<.5?1:0):random()<.54?2:3
-   add(X,Z,floor,h,tile,.46+.42*cover+.36*random())
+   add(X,Z,floor,h,tile,.34+.34*cover+.30*random())
   }
  }
  // The first row of streets needs shorter trees and shrub fringes below

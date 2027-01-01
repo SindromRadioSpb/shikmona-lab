@@ -19,7 +19,9 @@ export function columnVisible(planes:T.Plane[],x:number,z:number,reach:number){
 /** Compact only the costly foreground meshes. The cheap two-plane
  * impostors farther out keep their fixed GPU buffers. The position of
  * a root in the shader always comes from the original unmodified seed. */
-export function seedWindow(g:T.InstancedBufferGeometry,span:number,growth:number|'stone'){
+export function seedWindow(g:T.InstancedBufferGeometry,span:number,growth:number|'stone',sight=Infinity,chosen?:(x:number,z:number,lot:number)=>boolean){
+ // The choice per root is kept until the lattice window wraps that root.
+ const roots=chosen?new Float64Array(g.getAttribute('fieldSeed').count*2).fill(Infinity):undefined,grows=new Uint8Array(roots?roots.length/2:0)
  const source=g.getAttribute('fieldSeed').array.slice() as Float32Array
  const output=g.getAttribute('fieldSeed') as T.InstancedBufferAttribute
  output.setUsage(T.DynamicDrawUsage)
@@ -48,6 +50,12 @@ export function seedWindow(g:T.InstancedBufferGeometry,span:number,growth:number
    const x=span*(u+Math.floor(centre.x/span-u+.5))
    const z=span*(v+Math.floor(centre.y/span-v+.5))
    if(Math.max(Math.abs(x-centre.x),Math.abs(z-centre.y))>span*.491)continue
+   if((x-eye.x)**2+(z-eye.z)**2>sight*sight)continue
+   if(roots){
+    const k=i/3
+    if(roots[2*k]!==x||roots[2*k+1]!==z){roots[2*k]=x;roots[2*k+1]=z;grows[k]=+chosen!(x,z,source[i+2])}
+    if(!grows[k])continue
+   }
    const reach=Math.abs(x-eye.x)<.63&&Math.abs(z-eye.z)<.63?pressed:free
    if(!columnVisible(frustum.planes,x,z,reach))continue
    const at=used++*3

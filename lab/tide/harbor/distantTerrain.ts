@@ -130,7 +130,15 @@ export function districtMaterial(mat:T.MeshStandardMaterial,survey:T.Texture){
     slopeTint=mix(slopeTint,vec3(.080,.092,.046)*salt,.81*(1.-dryRoads));
     slopeTint*=mix(1.,clamp(.33+2.64*rubble+1.71*debris,.49,1.54),exposure);
     slopeTint=mix(slopeTint,vec3(.276,.234,.166)*salt,lip*exposure*.43);
-    diffuseColor.rgb=mix(diffuseColor.rgb,slopeTint,pasture*(.56+.33*hillside));
+    // Closed evergreen maquis of the western Carmel (011, 087, 119, 138): crowns
+    // two to six metres wide with pale limestone showing in the gaps.
+    float texel=length(fwidth(land)),fineCrown=1.-smoothstep(.5,2.6,texel);
+    float heath=.36*fieldNoise(land*.021+5.)+.34*fieldNoise(land*.083+17.)+.30*mix(.5,fieldNoise(land*.29+41.),fineCrown);
+    float growth=smoothstep(.31,.41,heath+.10*(wetGully-.42)-.05*rockFace)*smoothstep(4.,10.,hillAltitude)*dryRoads;
+    float dome=fieldNoise(land*.36+3.)-fieldNoise(land*.36+vec2(3.34,2.72));
+    vec3 canopy=mix(vec3(.004,.008,.003),vec3(.017,.024,.009),fieldNoise(land*.047+71.))*mix(1.,clamp(1.+1.7*dome,.45,1.7),fineCrown);
+    slopeTint=mix(slopeTint*mix(vec3(1.),vec3(.56,.58,.60),smoothstep(5.,18.,hillAltitude)),canopy,.95*growth);
+    diffuseColor.rgb=mix(diffuseColor.rgb,slopeTint,pasture*max(.56+.33*hillside,.97*growth));
     vec3 pavement=mix(vec3(.141,.134,.118),vec3(.049,.053,.057),smoothstep(.56,.88,survey.g));
     pavement*=.53+.38*grit+.31*groundPatch+.67*debris;
     diffuseColor.rgb=mix(diffuseColor.rgb,pavement,settlement*.92);
@@ -175,7 +183,7 @@ export function districtMaterial(mat:T.MeshStandardMaterial,survey:T.Texture){
      lane=mix(lane,vec3(.482,.309,.057),outside*pigment);
      lane*=1.-.23*(1.-smoothstep(.014,.15+aa,abs(shoulder-4.626)));
      lane*=1.-.21*(1.-smoothstep(.12,.8,abs(shoulder-8.32)));
-     vec3 vergeBase=mix(vec3(.107,.114,.056),vec3(.231,.207,.157),.65*mottled);
+     vec3 vergeBase=mix(vec3(.107,.114,.056),vec3(.172,.150,.112),.65*mottled);
      vergeBase*=.41+.41*aggregate+.55*dryStone+1.19*debris;
      vec3 roadBase=mix(vergeBase,lane,tarmac);
      roadBase=mix(roadBase,vec3(.065,.071,.036)*aggregate*mottled,median);

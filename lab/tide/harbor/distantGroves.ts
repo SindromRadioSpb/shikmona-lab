@@ -61,7 +61,7 @@ export function districtGroves(studies:Awaited<ReturnType<typeof groveStudies>>,
   p.set(x,y-.031*h,z)
   q.setFromEuler(angle.set(.085*rand()-.035,rand()*Math.PI*2,.09*rand()-.048,'YXZ'))
   scale.set(w,h,w*(.73+.33*rand()))
-  const color=new T.Color(.68,.91,.74).lerp(new T.Color(1.33,1.07,.81),Math.min(1,salt+.66*rand()))
+  const color=new T.Color(.68,.91,.74).lerp(palm?new T.Color(.98,.95,.84):new T.Color(1.12,1.0,.80),Math.min(1,salt+.66*rand()))
   instance(kind,color.multiplyScalar(.64+.53*rand()))
   const width=w*(palm?.24:slender?.21:.58)
   shade.plant(x,z,width*.79,width*.67,.74)

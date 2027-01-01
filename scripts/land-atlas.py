@@ -23,6 +23,8 @@ sheet = np.zeros((2048, 2048, 4), np.float32)
 for i, k in enumerate(twigs): sheet[i // 4 * 512:i // 4 * 512 + 512, i % 4 * 512:i % 4 * 512 + 512] = np.asarray(Image.open(SRC / f"tiles/{k}.png").convert("RGBA"), np.float32) / 255
 sheet[512:1024, 1536:, :3] = np.asarray(solid, np.float32) / 255; sheet[512:1024, 1536:, 3] = 1
 for i, k in enumerate(grass): sheet[1024 + i // 2 * 512:1536 + i // 2 * 512, i % 2 * 1024:i % 2 * 1024 + 1024] = np.asarray(Image.open(SRC / f"tiles/grass-{k}.png").convert("RGBA"), np.float32) / 255
+# The thistles of the herb tile came out slate grey; dead ones are straw brown.
+tile = sheet[1536:2048, 1024:, :3]; slate = np.clip((tile[..., 2:] / np.maximum(tile[..., :1], .02) - .78) * 6, 0, 1); tile[:] = tile * (1 - slate) + tile.mean(2, keepdims=True) * np.array([1.06, .90, .68], np.float32) * .82 * slate
 def bleed(im):
     """Carry the plant colour outwards, so that mipmaps keep no dark fringe."""
     a = im[..., 3:]; out = np.where(a > .35, im[..., :3], 0); done = a[..., 0] > .35
