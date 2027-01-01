@@ -16,46 +16,45 @@ export async function warmHarbor(renderer:T.WebGLRenderer,scene:T.Scene,camera:T
  if(displayPass&&!signal.aborted)await renderer.compileAsync(scene,camera)
 }
 
-/** One linear-light negative for the main camera. The sky, glass and
- * translucent parts all receive the same display transform. Reflections
- * are rendered first in scene-linear space and never invoke this pass. */
+/** One linear-light negative for the main camera. Contact shade is traced in
+ * its depth and taken from ambient light only: every opaque lit material
+ * leaves the share of direct light in alpha (coastalLight.ts). The display
+ * transform is the one the touch path applies inside its materials. */
 export function fieldCamera(renderer:T.WebGLRenderer){
  const gl=renderer.getContext()
  if(!gl.getExtension('EXT_color_buffer_float')||matchMedia('(pointer: coarse)').matches)return
  const depth=new T.DepthTexture(1,1,T.UnsignedIntType)
  const frame=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthTexture:depth,samples:Math.min(4,renderer.capabilities.maxSamples)})
- const contacts=new T.WebGLRenderTarget(1,1,{format:T.RedFormat,depthBuffer:false})
+ const plate=()=>new T.WebGLRenderTarget(1,1,{format:T.RGFormat,type:T.HalfFloatType,depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+ const raw=plate(),soft=plate()
  const size=new T.Vector2()
  const globals={
-  tDepth:{value:depth},tScene:{value:frame.texture},tContact:{value:contacts.texture},
-  projection:{value:new T.Vector4()},clipRange:{value:new T.Vector2()},pixel:{value:new T.Vector2()},
-  sunlit:{value:0},goldenHour:{value:0},worldRotation:{value:new T.Matrix3()},eyeY:{value:0},lightRay:{value:new T.Vector3(35,78,-53).normalize()}
+  tDepth:{value:depth},tScene:{value:frame.texture},tShade:{value:raw.texture as T.Texture},
+  projection:{value:new T.Vector4()},clipRange:{value:new T.Vector2()},pixel:{value:new T.Vector2()},axis:{value:new T.Vector2()}
  }
  const vertexShader=`varying vec2 uvFrame;
  void main(){uvFrame=uv;gl_Position=vec4(position.xy,0.,1.);}`
  const common=`
  varying vec2 uvFrame;
- uniform sampler2D tDepth,tScene,tContact;
- uniform vec2 clipRange,pixel;
+ uniform sampler2D tDepth,tScene,tShade;
+ uniform vec2 clipRange,pixel,axis;
  uniform vec4 projection;
- uniform float sunlit,eyeY,goldenHour;
- uniform mat3 worldRotation;
- uniform vec3 lightRay;
  float distanceZ(vec2 uv){
   // Screen buffers have one level. Explicit LOD avoids implicit gradients
   // inside the depth-dependent sampling loop on ANGLE/D3D11.
   float z=textureLod(tDepth,uv,0.).x;
   return clipRange.x/(1.-z*(1.-clipRange.x/clipRange.y));
  }
- // The contact buffer is half size, so its pixel centres fall on the edge
+ // The shade buffer is half size, so its pixel centres fall on the edge
  // between two depth texels. Without snapping, whole rows read a neighbour's
  // depth and draw thin horizontal bands across open ground.
  vec2 texel(vec2 uv){return (floor(uv/pixel-.25)+.5)*pixel;}
  vec3 unprojectPoint(vec2 uv,float z){return vec3(((2.*uv-1.)+projection.zw)*projection.xy,-1.)*z;}
  `
+ // Ground-truth AO: the two horizons of a slice through the view ray,
+ // weighted by the cosine around the projected normal.
  const occlusion=new T.ShaderMaterial({uniforms:globals,depthTest:false,depthWrite:false,vertexShader,
   fragmentShader:common+`
-   // At a silhouette use whichever neighbouring pixel belongs to our surface.
    vec3 gradientAt(vec2 uv,vec3 p,vec2 axis){
     vec3 a=unprojectPoint(uv+axis,distanceZ(uv+axis))-p;
     vec3 b=p-unprojectPoint(uv-axis,distanceZ(uv-axis));
@@ -63,120 +62,130 @@ export function fieldCamera(renderer:T.WebGLRenderer){
    }
    void main(){
     vec2 uv=texel(uvFrame);float z=distanceZ(uv);
-    if(z>85.){gl_FragColor=vec4(0.);return;}
-    vec3 p=unprojectPoint(uv,z);
+    if(z>90.){gl_FragColor=vec4(1.,z,0.,1.);return;}
+    vec3 p=unprojectPoint(uv,z),v=normalize(-p);
     vec3 n=normalize(cross(gradientAt(uv,p,vec2(pixel.x,0.)),gradientAt(uv,p,vec2(0.,pixel.y))));
-    float radius=min(1.54,.25+.045*z);
-    vec2 span=min(vec2(.12),radius*.5/(projection.xy*z));
-    float angle=6.2831853*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-    vec2 dir=vec2(cos(angle),sin(angle));
-    float sum=0.;
-    for(int i=0;i<18;i++){
-     float f=(float(i)+.85)/18.;
-     vec2 v=texel(uv+dir*(span*f*f+1.5*pixel));
-     vec3 delta=unprojectPoint(v,distanceZ(v))-p;
-     float dist=max(.0005,length(delta));
-     sum+=max(0.,dot(delta,n)/dist-.078-.0022/dist)*(1.-smoothstep(.18*radius,radius,dist));
-     dir=mat2(-.737369,.67549,-.67549,-.737369)*dir;
+    float radius=min(1.9,.42+.05*z);
+    vec2 span=min(vec2(.16),radius*.5/(projection.xy*z));
+    vec2 cell=mod(floor(gl_FragCoord.xy),4.);
+    float turn=fract((cell.x*4.+mod(cell.x*3.+cell.y*5.,4.)*1.+cell.y)*.0625+.03);
+    float start=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    float open=0.;
+    for(int k=0;k<2;k++){
+     float phi=3.14159265*(float(k)+turn)*.5;
+     vec2 dir=vec2(cos(phi),sin(phi));
+     vec3 along=vec3(dir,0.),ortho=along-dot(along,v)*v,axis=normalize(cross(ortho,v));
+     vec3 flatN=n-axis*dot(n,axis);
+     float weight=length(flatN);
+     float side=sign(dot(ortho,flatN));
+     float gamma=side*acos(clamp(dot(flatN,v)/max(.0001,weight),-1.,1.));
+     vec2 horizon=vec2(-1.);
+     for(int s=0;s<2;s++){
+      float way=s==0?-1.:1.,best=cos(gamma+way*1.5707963);
+      for(int i=0;i<5;i++){
+       float t=(float(i)+start+.12)/5.;
+       vec2 at=texel(uv+way*dir*(span*t*t+1.6*pixel));
+       vec3 d=unprojectPoint(at,distanceZ(at))-p;
+       float l=length(d);
+       // A thin blade or rail must not shade like an endless wall.
+       float fall=1.-smoothstep(.35*radius,radius,l);
+       best=max(best,mix(cos(gamma+way*1.5707963),dot(d,v)/max(.0005,l)-.025,fall));
+      }
+      if(s==0)horizon.x=best;else horizon.y=best;
+     }
+     float a=-acos(clamp(horizon.x,-1.,1.)),b=acos(clamp(horizon.y,-1.,1.));
+     a=gamma+max(a-gamma,-1.5707963);b=gamma+min(b-gamma,1.5707963);
+     float arc=.25*(-cos(2.*a-gamma)+cos(gamma)+2.*a*sin(gamma))+.25*(-cos(2.*b-gamma)+cos(gamma)+2.*b*sin(gamma));
+     open+=weight*arc;
     }
-    gl_FragColor=vec4(min(.72,sum*.154)*(1.-smoothstep(32.,85.,z)));
+    open=clamp(open*.5,0.,1.);
+    gl_FragColor=vec4(mix(open,1.,smoothstep(40.,90.,z)),z,0.,1.);
+   }`})
+ // The 4x4 rotation tile averages out exactly under this kernel. Planes
+ // tilted away from the camera keep their own gradient instead of a cut-off.
+ const denoise=new T.ShaderMaterial({uniforms:globals,depthTest:false,depthWrite:false,vertexShader,
+  fragmentShader:common+`
+   void main(){
+    vec2 c=textureLod(tShade,uvFrame,0.).rg;
+    float z1=textureLod(tShade,uvFrame+axis,0.).g,z0=textureLod(tShade,uvFrame-axis,0.).g;
+    float slope=abs(z1-c.g)<abs(c.g-z0)?z1-c.g:c.g-z0;
+    float sum=c.r*1.,total=1.;
+    for(int i=-3;i<=3;i++){
+     if(i==0)continue;
+     vec2 s=textureLod(tShade,uvFrame+axis*float(i),0.).rg;
+     float w=(abs(i)==3?.5:1.)*exp(-abs(s.g-c.g-slope*float(i))/(.006+.0035*c.g)*.9);
+     sum+=s.r*w;total+=w;
+    }
+    gl_FragColor=vec4(sum/total,c.g,0.,1.);
    }`})
  const finish=new T.ShaderMaterial({uniforms:globals,depthTest:false,depthWrite:false,vertexShader,
   fragmentShader:common+`
    void main(){
     vec2 uv=uvFrame;float z=distanceZ(uv);
-    vec3 rgb=texture2D(tScene,uv).rgb;
-    float occ=0.,count=0.;
-    if(z<85.){
-     for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-      vec2 v=uv+vec2(float(i),float(j))*pixel*2.;
-      float w=1./(1.+abs(distanceZ(v)-z)/(.013+.006*z));
-      occ+=textureLod(tContact,v,0.).r*w;
-      count+=w;
+    vec4 centre=textureLod(tScene,uv,0.);
+    vec3 rgb=centre.rgb;
+    if(z<90.){
+     // Joint upsampling: take the shade of our own surface at silhouettes.
+     vec2 cell=2.*pixel,base=(floor(uv/cell-.5)+.5)*cell,f=(uv-base)/cell;
+     float open=0.,total=0.;
+     for(int i=0;i<4;i++){
+      vec2 o=vec2(float(i&1),float(i>>1));
+      vec2 s=textureLod(tShade,base+o*cell,0.).rg;
+      vec2 q=mix(1.-f,f,o);
+      float w=(q.x*q.y+.001)/(1e-3+abs(s.g-z)/(.02+.01*z));
+      open+=s.r*w;total+=w;
      }
-     occ/=max(.01,count);
-     rgb*=1.-occ*vec3(.93,.91,.87);
+     open/=total;
+     // Cut-out foliage, sea and glass leave no share: assume half a day sky.
+     float ambient=centre.a>.965?.30:clamp(1.-centre.a/.96,0.,1.);
+     // Light bounced between pale surfaces fills a corner (Jimenez 2016).
+     vec3 albedo=vec3(.36,.32,.27);
+     vec3 a=2.0404*albedo-.3324,b=-4.7951*albedo+.6417,c=2.7552*albedo+.6903;
+     vec3 filled=max(vec3(open),((open*a+b)*open+c)*open);
+     rgb*=1.-ambient*(1.-filled)-.22*(1.-ambient)*pow(1.-open,2.);
     }
-    // A thin veil lifted by the sea breeze. Optical distance is the
-    // integral through a height-dependent layer, so raising the camera
-    // does not add a uniform milky tint to nearby roofs.
-    vec3 ray=worldRotation*unprojectPoint(uv,z);
-    float metres=length(ray);
-    float dz=ray.y/214.;
-    float column=exp(-max(.0,eyeY)/214.)*(abs(dz)<.009?1.-.5*dz:(1.-exp(-clamp(dz,-2.,20.)))/dz);
-    // The telephoto views keep more local contrast through haze.
-    float tele=smoothstep(2.8,8.6,1./projection.y);
-    float optical=max(.0,metres-32.)*column*mix(.00035,.000151,sunlit)*(1.-.63*tele);
-    float airWeight=(1.-exp(-optical))*(1.-smoothstep(2750.,5310.,z));
-    vec3 unitRay=normalize(ray);
-    float forward=pow(max(.0,dot(unitRay,lightRay)),5.);
-    vec3 scattering=mix(vec3(.384,.407,.435),vec3(.385,.494,.654),sunlit);
-    scattering+=sunlit*forward*vec3(.17,.15,.105);
-    scattering=mix(scattering,vec3(.37,.275,.251)+forward*vec3(.61,.209,.035),goldenHour);
-
-
     // Resolve fine detail at native pixel pitch. Limit enhancement in
     // bright edges and smooth sparse glints smaller than one pixel.
-    vec3 n=texture2D(tScene,uv+vec2(0.,pixel.y)).rgb;
-    vec3 s=texture2D(tScene,uv-vec2(0.,pixel.y)).rgb;
-    vec3 w=texture2D(tScene,uv-vec2(pixel.x,0.)).rgb;
-    vec3 e=texture2D(tScene,uv+vec2(pixel.x,0.)).rgb;
-    vec3 mid=texture2D(tScene,uv).rgb;
+    vec3 n=textureLod(tScene,uv+vec2(0.,pixel.y),0.).rgb;
+    vec3 s=textureLod(tScene,uv-vec2(0.,pixel.y),0.).rgb;
+    vec3 w=textureLod(tScene,uv-vec2(pixel.x,0.),0.).rgb;
+    vec3 e=textureLod(tScene,uv+vec2(pixel.x,0.),0.).rgb;
     vec3 high=max(max(n,s),max(e,w)),low=min(min(n,s),min(e,w));
     vec3 blur=.25*(n+s+w+e);
     float contrast=dot(high-low,vec3(.2126,.7152,.0722));
     float smoothness=1.-smoothstep(.10,.38,contrast);
-    vec3 deviation=mid-blur;
-    float outlier=dot(abs(mid-clamp(mid,low,high)),vec3(.2126,.7152,.0722));
+    float outlier=dot(abs(centre.rgb-clamp(centre.rgb,low,high)),vec3(.2126,.7152,.0722));
     float stipple=smoothstep(60.,150.,z)*smoothstep(.095,.41,outlier);
-    rgb+=clamp(deviation,vec3(-.028),vec3(.028))*.35*smoothness*(1.-smoothstep(65.,220.,z));
+    rgb+=clamp(centre.rgb-blur,vec3(-.028),vec3(.028))*.35*smoothness*(1.-smoothstep(65.,220.,z));
     rgb=mix(rgb,blur,.70*stipple);
-    rgb=mix(rgb,scattering,min(.34,airWeight));
-    // Daylight film response with an open shoulder in cloud highlights.
-    float y=dot(rgb,vec3(.2126,.7152,.0722));
-    // Keep the photographed blue sky through the AgX shoulder. Fade
-    // smoothly through the far haze rather than keying on a hard sky mask.
-    float sky=smoothstep(2200.,5900.,z);
-    float chroma=mix(1.005,1.061,sunlit)+sky*sunlit*.28-.12*sky*goldenHour;
-    rgb=mix(vec3(y),rgb,chroma);
-    rgb*=mix(vec3(.971,1.,1.046),vec3(1.034,1.,.993),sunlit);
-    rgb*=1.-.10*dot(uv-.5,uv-.5);
     gl_FragColor=vec4(max(vec3(0.),rgb),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    gl_FragColor.rgb=clamp((gl_FragColor.rgb-.46)*1.205+.46,0.,1.);
+    // Break up the eight-bit steps of a clear sky.
+    gl_FragColor.rgb+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;
    }`})
  const quad=new FullScreenQuad(occlusion)
+ const pass=(target:T.WebGLRenderTarget|null,material:T.ShaderMaterial)=>{renderer.setRenderTarget(target);quad.material=material;quad.render(renderer)}
  return {
-  paint(scene:T.Scene,cam:T.PerspectiveCamera,day:boolean,sunset=false){
+  paint(scene:T.Scene,cam:T.PerspectiveCamera){
    renderer.getDrawingBufferSize(size)
    const width=size.x,height=size.y
    if(width<2||height<2||width*height>4200000||renderer.getRenderTarget())return renderer.render(scene,cam)
    frame.setSize(width,height)
-   contacts.setSize(Math.ceil(width/2),Math.ceil(height/2))
+   for(const t of [raw,soft])t.setSize(Math.ceil(width/2),Math.ceil(height/2))
    globals.pixel.value.set(1/width,1/height)
    globals.clipRange.value.set(cam.near,cam.far)
    const m=cam.projectionMatrix.elements
    globals.projection.value.set(1/m[0],1/m[5],m[8],m[9])
-   globals.sunlit.value=day?1:0
-   globals.goldenHour.value=sunset?1:0
-   if(sunset)globals.lightRay.value.set(78.65,6.67,-61.73).normalize()
-   else globals.lightRay.value.set(35,78,-53).normalize()
    cam.updateMatrixWorld()
-   globals.worldRotation.value.setFromMatrix4(cam.matrixWorld)
-   globals.eyeY.value=cam.position.y
-   const tone=renderer.toneMapping,exposure=renderer.toneMappingExposure
    try{
     renderer.setRenderTarget(frame);renderer.render(scene,cam)
-    renderer.setRenderTarget(contacts);quad.material=occlusion;quad.render(renderer)
-    renderer.setRenderTarget(null)
-    renderer.toneMapping=T.AgXToneMapping;renderer.toneMappingExposure=sunset?1.09:day?1.17:.96
-    quad.material=finish;quad.render(renderer)
-   }finally{
-    renderer.setRenderTarget(null)
-    renderer.toneMapping=tone;renderer.toneMappingExposure=exposure
-   }
+    pass(raw,occlusion)
+    globals.tShade.value=raw.texture;globals.axis.value.set(1/raw.width,0);pass(soft,denoise)
+    globals.tShade.value=soft.texture;globals.axis.value.set(0,1/raw.height);pass(raw,denoise)
+    globals.tShade.value=raw.texture;pass(null,finish)
+   }finally{renderer.setRenderTarget(null)}
   },
-  dispose(){frame.dispose();contacts.dispose();finish.dispose();occlusion.dispose();quad.dispose()}
+  dispose(){frame.dispose();depth.dispose();raw.dispose();soft.dispose();for(const m of [finish,occlusion,denoise])m.dispose();quad.dispose()}
  }
 }

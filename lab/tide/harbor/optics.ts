@@ -91,11 +91,9 @@ export function macroLens(renderer:T.WebGLRenderer){
      }
      if(weight>.001)colour=mix(centre,sum/weight,smoothstep(.012,.084,amount));
     }
-    colour*=1.-.098*dot(at-.5,at-.5);
     gl_FragColor=vec4(max(vec3(0.),colour),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
-    gl_FragColor.rgb=clamp((gl_FragColor.rgb-.46)*1.14+.46,0.,1.);
    }`})
  const card=new T.Mesh(new T.PlaneGeometry(2,2),glass),screen=new T.Scene(),camera=new T.Camera()
  screen.add(card)
@@ -125,7 +123,6 @@ export function macroLens(renderer:T.WebGLRenderer){
      aperture.set(1/soft.width,1/soft.height)
      renderer.setRenderTarget(soft);renderer.render(screen,camera)
      card.material=resolve
-     if(floating)renderer.toneMapping=T.AgXToneMapping
     }
     renderer.setRenderTarget(target)
     renderer.render(screen,camera)
