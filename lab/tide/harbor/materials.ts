@@ -1,8 +1,6 @@
 import * as T from 'three'
 import {sculptApron} from './shore-apron'
 import {fabricMaps,marineFinish} from './campusFabric'
-import {cutLandwardGallery,cutServiceLights} from './campusCourt'
-import {applyFacadeStudy,marineAtlas,rememberFacadeFrame} from './facadeStudy'
 import {beachScrub,shelfMaps,tidalShelf} from './shore-shelf'
 import reefNormalUrl from './rock_face_03-nor_gl.jpg'
 export {surf} from './shore-water'
@@ -17,21 +15,18 @@ async function surfaces(name:string){
 // Fetch the facade and beach scans with the model. Applying the scans
 // still waits for the surveyed apertures and the common shelf textures.
 export function siteScans(){
- return Promise.all([fabricMaps(),surfaces('concrete_wall_006'),marineAtlas(),
+ return Promise.all([fabricMaps(),surfaces('concrete_wall_006'),
   new T.TextureLoader().loadAsync(reefNormalUrl),surfaces('coast_sand_rocks_02')] as const)
 }
 type Scans=Awaited<ReturnType<typeof siteScans>>
 export async function inspectMaterials(model:T.Object3D,gust:{value:number},coast:Awaited<ReturnType<typeof shelfMaps>>,scans:Scans){
- const [fabric,concrete,study]=scans,stone=coast.capping
- cutLandwardGallery(model)
- cutServiceLights(model)
+ const [fabric,concrete]=scans,stone=coast.capping
  model.updateWorldMatrix(true,true)
  stone.colorSpace=T.SRGBColorSpace;stone.wrapS=stone.wrapT=T.RepeatWrapping;stone.anisotropy=8
  concrete.albedo.repeat.set(1.9,1.9);concrete.normal.repeat.copy(concrete.albedo.repeat);concrete.roughness.repeat.copy(concrete.albedo.repeat)
  model.traverse(o=>{
   if(!(o instanceof T.Mesh))return
   o.castShadow=true;o.receiveShadow=true
-  if(([] as T.Material[]).concat(o.material).some(m=>/glass|facade|panel|concrete|soaked|spandrel|under|roof|yard|louvre/i.test(m.name)))rememberFacadeFrame(o)
   for(const m of ([] as T.MeshStandardMaterial[]).concat(o.material)){
    if(m.userData.coastal)continue
    m.userData.coastal=true
@@ -83,8 +78,7 @@ export async function inspectMaterials(model:T.Object3D,gust:{value:number},coas
    }
    if(/insignia/i.test(m.name)){m.visible=false;continue}
    if(/louvre/i.test(m.name)){
-    m.color.set(0xcfc6a9);m.metalness=.18;m.roughness=.62
-    applyFacadeStudy(m,study,'hood');continue
+    m.color.set(0xcfc6a9);m.metalness=.18;m.roughness=.62;continue
    }
    if(!glass&&!wall)continue
    if(/yard/i.test(m.name)){
@@ -169,13 +163,12 @@ export async function inspectMaterials(model:T.Object3D,gust:{value:number},coas
       `}
      `).replace('#include <opaque_fragment>',`\n      vec3 pp=portPos;float edgeShadow=exp(-max(0.,pp.y-3.85)*1.4);\n      float underside=1.-smoothstep(-.72,.05,normalize(portN).y);\n      outgoingLight*=1.-.44*underside;outgoingLight*=1.-.24*edgeShadow*(1.-smoothstep(2.8,5.,pp.y));\n      ${glass?'float upperEdge=min(abs(pp.y-8.8),min(abs(pp.y-12.55),abs(pp.y-15.62)));outgoingLight*=.68+.30*smoothstep(.0,.63,upperEdge);':''}\n      #include <opaque_fragment>`)
    }
-   applyFacadeStudy(m,study,glass?'glass':'wall')
    if(glass||!/roof|rock/i.test(m.name))marineFinish(m,fabric,glass?'pane':'original')
   }
  })
 }
 export async function coastMaterials(model:T.Object3D,maps:Awaited<ReturnType<typeof shelfMaps>>,scans:Scans){
- const [,,,normal,beach]=scans
+ const [,,normal,beach]=scans
  normal.wrapS=normal.wrapT=T.RepeatWrapping;normal.anisotropy=8
  const old=new Set<T.Material>()
  const original:T.Mesh[]=[]

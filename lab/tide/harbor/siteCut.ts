@@ -1,33 +1,6 @@
 import * as T from 'three'
 
-/** Open the light court between the two independently surveyed roofs, in metres. */
-export function cutRegisteredAtrium(object:T.Object3D){
- clipOpening(object,new T.Box3(new T.Vector3(-65,10.40,-10.38),new T.Vector3(-5.25,23.0,-4.0)),'atriumCut')
-}
-/** The lower entrance gallery is also open between the two landward returns in 026/031.
- * Its cut starts above the independent single-storey service roof, which remains physically intact. */
-export function cutLandwardGallery(object:T.Object3D){
- clipOpening(object,new T.Box3(new T.Vector3(-32,5.12,-8.56),new T.Vector3(-21.52,15.42,.20)),'entranceCut')
-}
-// A cut into the low service block only. The adjacent approach and doorway
-// do not intersect this range. The glazing is built in facadeStudyEntrance.
-export function cutServiceLights(object:T.Object3D){
- const recess=new T.Box3(new T.Vector3(-33.72,3.73,-5.64),new T.Vector3(-33.14,4.40,-.16))
- object.traverse(m=>{
-  if(m instanceof T.Mesh&&m.material.name==='IOLR / spandrel')clipOpening(m,recess,'serviceCut')
- })
-}
-// The original oblique bay and its backing crossed the new entrance.
-// Cut just this one wing, before the occupied rooms are added.
-export function openWorkrooms(wing:T.Object3D){
- clipOpening(wing,new T.Box3(new T.Vector3(-28.15,2.328,-14.717),new T.Vector3(-23.96,4.368,-6.859)),'sampleRoomCut')
- clipOpening(wing,new T.Box3(new T.Vector3(-28.15,4.354,-10.02),new T.Vector3(-24.61,5.247,-6.875)),'entranceHeadCut')
-}
-function clipOpening(object:T.Object3D,bounds:T.Box3,mark:string){
- const planes=[[-1,0,0,bounds.max.x],[1,0,0,-bounds.min.x],[0,-1,0,bounds.max.y],[0,1,0,-bounds.min.y],[0,0,-1,bounds.max.z],[0,0,1,-bounds.min.z]]
- cutSiteVolume(object,bounds,planes,mark)
-}
-
+/** Clip the meshes of an object that reach into a box; the cut follows the given planes. */
 export function cutSiteVolume(object:T.Object3D,bounds:T.Box3,planes:number[][],mark:string){
  object.updateWorldMatrix(true,true)
  object.traverse(mesh=>{
