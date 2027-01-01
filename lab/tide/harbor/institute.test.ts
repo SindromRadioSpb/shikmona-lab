@@ -20,7 +20,7 @@ const down=(x:number,z:number,from=40)=>new T.Raycaster(new T.Vector3(x,from,z),
 
 it('keeps the surveyed size of the institute',()=>{
  const box=new T.Box3().setFromObject(shell),size=box.getSize(new T.Vector3())
- expect(box.max.y).toBeGreaterThan(18);expect(box.max.y).toBeLessThan(23)
+ expect(box.max.y).toBeGreaterThan(25.9);expect(box.max.y).toBeLessThan(26.5)
  expect(size.x).toBeGreaterThan(35);expect(size.x).toBeLessThan(52);expect(size.z).toBeGreaterThan(36);expect(size.z).toBeLessThan(52)
 })
 it('covers both wings with roofs that face the sky',()=>{
@@ -28,8 +28,12 @@ it('covers both wings with roofs that face the sky',()=>{
  expect(roof.length).toBeGreaterThan(0)
  for(const m of roof){const n=m.geometry.getAttribute('normal');for(let i=0;i<n.count;i++)expect(n.getY(i)).toBeGreaterThan(.5)}
 })
-it('carries the tower on the building and not on air',()=>{
- const hit=down(towerAxis.x,towerAxis.z);expect(hit).toBeDefined();expect(hit.point.y).toBeGreaterThan(17);expect(hit.point.y).toBeLessThan(20.5)
+it('carries the tower on a stem that stands on the building',()=>{
+ const hit=down(towerAxis.x,towerAxis.z);expect(hit.point.y).toBeCloseTo(26.08,1)
+ const from=towerAxis.clone().add(new T.Vector3(6*Math.cos(Math.PI/18),20.4,6*Math.sin(Math.PI/18)))
+ const stem=new T.Raycaster(from,towerAxis.clone().setY(20.4).sub(from).normalize()).intersectObject(shell)[0]
+ expect(6-stem.distance).toBeCloseTo(.78,1)
+ const plinth=down(towerAxis.x+1.05,towerAxis.z,20.5);expect(plinth.point.y).toBeGreaterThan(18);expect(plinth.point.y).toBeLessThan(19.6)
  expect(underInstitute(towerAxis.x,towerAxis.z,0)).toBe(true);expect(underInstitute(60,60,0)).toBe(false)
 })
 it('bakes sky light only where its coordinates exist',()=>{

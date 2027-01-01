@@ -53,6 +53,7 @@ const cast=`
  float jointY=min(abs(inPane.y-.5),.5)*1.73,jointX=min(inPane.x,1.-inPane.x)*3.66;
  float keep=1.-smoothstep(.03,.16,aa);
  float seamY=(1.-smoothstep(.010,.022+aa,jointY))*keep,seamX=(1.-smoothstep(.006,.014+aa,jointX))*keep*.75;
+ keep*=step(hallP.y,20.6);seamY*=keep;seamX*=keep;                  // the tower head is cast in one piece per plate
  float seam=max(seamY,seamX)*vertical;
  float broad=hallTwo(hallMineral,hallUV+hallP.y*.03,.061),mid=hallTwo(hallCast,hallUV,.29),fine=texture2D(hallCast,hallUV*1.9).g;
  float tone=hallHash(floor(pane)+floor(hallP.y/1.73)*7.);
@@ -66,6 +67,7 @@ const cast=`
  float comb=texture2D(hallMineral,vec2(hallUV.x*.83+tone,hallP.y*.045)).g;
  float comb2=texture2D(hallMineral,vec2(hallUV.x*.21+.4,hallP.y*.021)).g;
  float run=smoothstep(.44,.22,comb)*(1.-smoothstep(.05,1.45,below+comb2*.9))*vertical;
+ run*=smoothstep(.0,.30,below+.25*(comb2-.3))*smoothstep(.0,.5,jointX);
  float pier=smoothstep(3.4,.3,hallP.y);
  paint*=1.-.40*run*(.5+comb2);
  paint=mix(paint,paint*vec3(.80,.71,.58),.30*smoothstep(.33,.2,comb2)*vertical);
@@ -118,10 +120,12 @@ const glass=`
  inside*=mix(.34,.05,smoothstep(.0,.8,deepness))*vec3(.88,1.,1.03);
  // Furniture at the sill and blinds dropped to a height of their own.
  float bay=floor(hallUV.x/1.22),own=hallHash(vec2(bay,storey+40.*seed));
- float hang=own>.38?(own-.30)*1.9:0.,drop=(floorY+2.75-hallP.y)/1.75;
+ // Blinds in every third or fourth bay; the tall gallery over the court has none.
+ bool gallery=!alongV&&hallP.z>4.6&&hallP.z<5.2&&hallP.x<7.3;
+ float hang=own>.66&&!gallery?(own-.60)*2.3:0.,drop=(floorY+2.75-hallP.y)/1.75;
  float blind=step(drop,hang)*step(.0,drop+1.);
  float slat=.82+.18*smoothstep(.2,.5,abs(fract(hallP.y*18.)-.5))*(1.-smoothstep(.02,.05,fwidth(hallP.y)));
- vec3 cloth=mix(vec3(.50,.47,.40),vec3(.42,.47,.47),step(.5,fract(own*9.)))*slat;
+ vec3 cloth=mix(vec3(.30,.285,.24),vec3(.17,.215,.22),step(.45,fract(own*9.)))*slat;
  vec3 behind=mix(inside,cloth,blind*.9);
  float salt=smoothstep(.20,.52,hallTwo(hallMineral,hallUV+own,.61)),edge=texture2D(hallCast,hallUV*.9+own).g;
  diffuseColor.rgb=behind*.95+vec3(.012,.014,.013)*salt;
@@ -136,7 +140,7 @@ const paneLight=`
  float facing=abs(dot(normal,normalize(vViewPosition)));
  // Films and different batches of glass: neighbouring panes do not mirror equally.
  float batch=.55+1.1*hallHash(vec2(floor(hallUV.x/1.22)+3.,floor(hallP.y/1.73)));
- reflectedLight.indirectSpecular*=mix(vec3(2.6,3.3,3.5)*batch,vec3(1.1),pow(1.-facing,3.));
+ reflectedLight.indirectSpecular*=mix(vec3(2.3,3.2,3.5)*batch,vec3(1.1),pow(1.-facing,3.));
 `
 type Recipe={code:string;lit?:boolean;color?:number;rough?:number;metal?:number;env?:number;walk?:boolean}
 const recipes:Record<string,Recipe>={

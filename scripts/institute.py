@@ -197,6 +197,20 @@ for s,h in ((qf,(True,True)),(qs,(True,True)),(qe,(True,False)),(qn,(True,False)
 fin(qs,6.1,8.58,7.08);fin(qf,-8.2,8.58,7.08)
 for s in (Side('-u',Qu[0]+1.0,Qv[0]+1,Qv[1]-1),Side('-v',Qv[0]+1.0,Qu[0]+1,Qu[1]-1),Side('+u',Qu[1]-1.0,Qv[0]+1,Sv[0])):curtain(s,3.62,5.45,1.3,(4.6,))
 box('concrete',Qu[0]+.9,Qu[1]-.9,Qv[0]+.9,Qv[1]-.9,.2,3.64,BEV)                                       # A: base
+# ---------------------------------------------------------------- tower: S size and levels (046, 125, 183, 026), cast octagon on a square stem
+def octagon():
+    U,Vv=TOWER;K=1/math.cos(math.pi/8);prof=[(22.42,.90),(23.62,1.945),(23.66,1.975),(25.12,1.975),(25.16,1.945),(26.02,1.20),(26.08,1.14)]
+    P=[];F=[]
+    for y,a in prof:P+=[W(U+a*K*math.cos(math.pi/8+i*math.pi/4),Vv+a*K*math.sin(math.pi/8+i*math.pi/4),y) for i in range(8)]
+    for j in range(len(prof)-1):F+=[(8*j+i,8*j+(i+1)%8,8*j+8+(i+1)%8,8*j+8+i) for i in range(8)]
+    put('concrete',P,F+[tuple(range(8))[::-1],tuple(range(8*len(prof)-8,8*len(prof)))])
+    for i in range(8):                                       # raised joints between the plates
+        q=[(U+(a+.004)*K*math.cos(math.pi/8+i*math.pi/4),Vv+(a+.004)*K*math.sin(math.pi/8+i*math.pi/4),y) for y,a in prof[:-1]]
+        for a,b in zip(q,q[1:]):rod('concrete',a,b,.018,4)
+    box('concrete',U-.78,U+.78,Vv-.78,Vv+.78,18.0,22.5,.03)
+    for s in (Side('-u',U-.78,Vv-.78,Vv+.78),Side('+u',U+.78,Vv-.78,Vv+.78),Side('-v',Vv-.78,U-.78,U+.78),Side('+v',Vv+.78,U-.78,U+.78)):
+        c=(s.a+s.b)/2;s.quad('dark',[(c-.13,20.9,.004),(c,20.68,.004),(c+.13,20.9,.004),(c,21.12,.004)])   # S: diamond vents
+octagon()
 # ---------------------------------------------------------------- tower plinth and roof plant
 box('concrete',4.45,11.2,4.54,8.60,16.9,19.35,BEV);box('door',4.38,4.46,5.2,6.05,17.1,18.9)
 for u,v,y,rr,h in ((6.4,4.9,19.35,.72,.75),(6.9,.8,17.62,1.02,1.05),(9.3,-4.2,17.64,.78,.66),(-7.4,8.2,19.45,.62,.55),(-.6,18.9,17.02,.8,1.25),(3.9,20.4,17.02,.66,1.1)):

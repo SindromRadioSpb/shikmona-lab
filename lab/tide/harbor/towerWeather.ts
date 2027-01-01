@@ -47,54 +47,15 @@ class Hardware{
  }
 }
 
-// The rim axes follow the planes of the radiused eight-sided shell.
-// Independent bolt heads bridge the seam rails, staying normal to the
-// shoulder even as the radius changes between courses.
+// Clamped lightning conductor from the head of the tower down to the roof.
+// Distances from the axis divide by the .76 plan scale of the whole set.
 function fastenShell(h:Hardware){
- const bands=[[21.60,1.36],[22.68,2.59],[24.55,2.59],[25.80,1.59],[26.04,.86]]
- const c=Math.cos(Math.PI/8),s=Math.sin(Math.PI/8)
- for(let i=0;i<8;i++){
-  const a=i*Math.PI/4,radial=v(Math.cos(a),0,Math.sin(a)),side=v(-Math.sin(a),0,Math.cos(a))
-  const point=(x:number,y:number,r:number)=>v(4,y,-1).addScaledVector(radial,r).addScaledVector(side,x)
-  for(let j=0;j<bands.length-1;j++){
-   const [bottom,r0]=bands[j],[top,r1]=bands[j+1]
-   const normal=radial.clone().addScaledVector(up,-c*(r1-r0)/(top-bottom)).normalize()
-   const at=(u:number,f:number)=>{
-    const r=T.MathUtils.lerp(r0,r1,f)
-    return point(u*s*r,T.MathUtils.lerp(bottom,top,f),r*c+.039)
-   }
-   for(const u of [-.81,.81])for(const f of [.09,.91]){
-    const p=at(u,f)
-    h.rod(p.clone().addScaledVector(normal,-.003),p.clone().addScaledVector(normal,.007),.021,0x626460,7)
-    h.rod(p.clone().addScaledVector(normal,.006),p.clone().addScaledVector(normal,.017),.014,inox,6)
-   }
-   if(j===1)for(const u of [-.866,.866]){
-    const p=at(u,.5)
-    h.rod(p,p.clone().addScaledVector(normal,.012),.019,steel,7)
-   }
-  }
-  h.rod(point(0,26.073,.633),point(0,26.12,.633),.034,steel)
-  // Short caps at the shoulders catch the rim light in 006.
-  h.rod(point(-.135,24.617,2.396),point(.134,24.617,2.396),.016,steel,6)
- }
- // Recesses in the supporting shaft are real openings in fieldTower().
- // Keep the diamond clear instead of covering it with an opaque plate.
- for(let i=0;i<4;i++){
+ for(const i of [1,2]){
   const out=v(Math.cos(i*Math.PI/2),0,Math.sin(i*Math.PI/2))
-  const at=(u:number,y:number,d:number)=>v(4,y,-1).addScaledVector(out,d).add(v(-out.z*u,0,out.x*u))
-  const rim=[at(-.161,19.5,1.129),at(0,19.717,1.129),at(.161,19.50,1.129),at(0,19.283,1.129)]
-  for(let j=0;j<4;j++)h.rod(rim[j],rim[(j+1)%4],.014,0x6e6c60,6)
-  // Clamped lightning conductor from the lower bell to the roof collar.
-  if(i!==1&&i!==2)continue
-  const u=i===1?.93:.95
-  h.rod(at(u,17.45,1.176),at(u,21.5,1.176),.018,0x776d5e)
-  for(let j=0;j<6;j++)h.rod(at(u,17.6+.736*j,1.098),at(u,17.6+.736*j,1.193),.029,inox,6)
-  h.cable([at(u,17.675,1.176),at(u,17.483,1.24),at(u,17.367,1.331),at(u,17.065,1.383)],.019,steel)
+  const at=(u:number,y:number,d:number)=>v(4,y,-1).addScaledVector(out,d).add(v(-out.z*u,0,out.x*u)),u=.84
+  h.rod(at(u,19.4,1.06),at(u,22.3,1.06),.018,0x776d5e)
+  for(let j=0;j<4;j++)h.rod(at(u,19.7+.736*j,1.0),at(u,19.7+.736*j,1.085),.029,inox,6)
  }
- h.box(v(2.764,18.25,-.76),.031,.21,.077,black)
- h.rod(v(2.686,18.247,-.751),v(2.795,18.247,-.751),.021,inox)
- h.rod(v(2.686,18.247,-.751),v(2.686,18.247,-.917),.021,inox)
- for(const y of [17.642,18.944])h.box(v(2.771,y,-1.443),.046,.089,.098,inox)
 }
 
 function mastEquipment(gear:Hardware,rotors:Hardware){

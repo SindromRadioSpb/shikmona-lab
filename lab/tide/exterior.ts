@@ -9,7 +9,6 @@ import stoneApronUrl from './harbor/worn-stones.glb?url'
 import {fieldPassage,passageRubble,passageEye,passageEntry,passageAim,windowAim,cutPassageDaylight,trimPassageHeads,removeCircularFoundation} from './harbor/fieldPassage'
 import {installStrandSurface} from './harbor/shore-selection'
 import type {StoneField} from './harbor/shoreStones'
-import {removeOldTowerStem} from './harbor/fieldTower'
 import {towerFinish} from './harbor/towerFinish'
 import shoreUrl from './harbor/shore.glb?url'
 import benchUrl from '../bench/bench.glb?url'
@@ -718,7 +717,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   body.add(worn)
   worn.name='shore wave-worn apron'
   removeOldSlipCover(body)
-  removeCircularFoundation(body);removeOldTowerStem(body)
+  removeCircularFoundation(body)
   // The inferred building of the early versions gives way to the surveyed one; its yard and slipway stay.
   for(const part of [...body.children])if(/^(Main_laboratory|Stair_core|Octagonal_tower|Raised_letters)/.test(part.name))part.removeFromParent()
   const former=body.getObjectByName('Shore_palms')??body.getObjectByName('Shore palms')
@@ -729,7 +728,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   if(signal.aborted){dispose();return null}
   const preparing='Подготавливаем освещение и материалы…'
   onProgress(preparing,75)
-  const campus=new T.Group();campus.add(body,detail);cutPassageDaylight(campus);trimPassageHeads(passage);tower.scale.set(.76,1,.76);tower.position.set(towerAxis.x-4*.76,0,towerAxis.z+.76);campus.add(tower,passage,arrival,gardens);institute=campus;scene.add(campus)
+  const campus=new T.Group();campus.add(body,detail);cutPassageDaylight(campus);trimPassageHeads(passage);tower.scale.set(.76,1,.76);tower.rotation.y=-Math.PI/18;tower.position.copy(new T.Vector3(-4,0,1).multiply(tower.scale).applyEuler(tower.rotation)).add(towerAxis);campus.add(tower,passage,arrival,gardens);institute=campus;scene.add(campus)
   // Map X increases west and map Z north. Local coordinates keep the approved workshop camera.
   installStrandSurface(terrain,water.maps,water.water.material.uniforms.time)
   crab=shoreCrab(water.maps.capping,water.maps.rockNormal,gust,fieldRain,compact)
