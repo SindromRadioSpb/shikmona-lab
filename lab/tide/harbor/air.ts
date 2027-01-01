@@ -67,7 +67,13 @@ export async function coastalAir(compact:boolean,clock:{value:number}){
     // Summer sky over this coast photographs towards cyan. Shift the clear
     // blue only; clouds stay neutral.
     float blue=smoothstep(.12,.55,(radiance.b-radiance.r)/max(.001,radiance.b));
-    radiance*=mix(vec3(.87,.99,1.085),mix(vec3(1.),vec3(.97,1.17,1.05),blue),clearSky)*scale;
+    // Close to the sun the panorama is white haze. Keep its own hue there.
+    blue*=1.-smoothstep(.45,.9,mu);
+    radiance*=mix(vec3(.87,.99,1.085),mix(vec3(1.1),vec3(1.62,1.74,1.46),blue),clearSky)*scale;
+    // Sunlit cloud tops reach twenty times the blue. Fold them under the
+    // white point of the film so that they keep their relief.
+    float crest=max(radiance.r,max(radiance.g,radiance.b));
+    radiance*=crest>.8?(.8+1.5*(1.-exp(-(crest-.8)/1.5)))/crest:1.;
     radiance=mix(radiance,haze,horizon*.72+.06*air);
     if(lowSun>.5){
      vec3 source=(exp2(8.*textureGrad(hemisphere,st,dx,dy).rgb)-1.)/12.;
@@ -76,7 +82,7 @@ export async function coastalAir(compact:boolean,clock:{value:number}){
      float broad=pow(mu,2.3);
      float glow=exp(-max(0.,1.-mu)*681.);
      vec3 twilight=mix(vec3(.69,.67,.76),vec3(1.11,.75,.49),gold);
-     twilight*=mix(vec3(.89,.94,1.05),vec3(1.20,.80,.63),air);
+     twilight*=mix(vec3(1.42,1.20,1.02),vec3(1.20,.80,.63),air);
      radiance=mix(source*twilight*scale,haze,horizon*.62);
      radiance+=(glow*vec3(1.92,.54,.077)+gold*vec3(.15,.045,.01))*scale;
     }
