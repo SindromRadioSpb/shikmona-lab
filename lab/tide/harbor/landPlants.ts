@@ -5,6 +5,7 @@ import modelUrl from './land-plants.glb?url'
 import sheetUrl from './land-plants.webp'
 import sheetSmall from './land-plants-small.webp'
 import {thickets,depthIn,hedgeWall,openView} from './landLayout'
+import {agave} from './gardenSprigs'
 import type {WalkSurface} from './navigation'
 
 /** Shrubs and small trees of the shore. Every species exists in three levels of
@@ -24,7 +25,7 @@ const species=[
  {name:'saltbush',h:1.8,r:1.7,hue:[.98,1.0,1.0]},{name:'deadwood',h:2.15,r:1.6,hue:[1.05,.98,1.02]},
  {name:'lentisk_low',h:1.6,r:1.65,hue:[.92,1.04,.86]},{name:'burnet',h:.84,r:.84,hue:[1.0,.92,.90]},
  {name:'tamarisk',h:5.7,r:2.75,hue:[.98,1.02,.92]},{name:'wattle',h:5.9,r:3.05,hue:[.90,1.04,.88]},
- {name:'lentisk_low',h:1.6,r:1.65,hue:[1.20,1.66,.66]}
+ {name:'lentisk_low',h:1.6,r:1.65,hue:[1.04,1.13,.76]}
 ] as const
 type Plant={x:number,y:number,z:number,r:number,matrix:T.Matrix4,tint:T.Color,lift:number}
 type Habitat=(x:number,z:number)=>{brush:number,path:number,setback:number,blocked:boolean}
@@ -59,11 +60,15 @@ function foliage(sheet:T.Texture,gust:{value:number},lens:{value:number},range:T
     #include <map_fragment>
     vec2 texels=vMapUv*vec2(textureSize(map,0));
     float blur=max(0.,.5*log2(max(dot(dFdx(texels),dFdx(texels)),dot(dFdy(texels),dFdy(texels)))));
-    diffuseColor.a=min(1.,diffuseColor.a*(1.+.34*blur));`)
+    diffuseColor.a=min(1.,diffuseColor.a*(1.+.24*blur));`)
    .replace('#include <color_fragment>',`#include <color_fragment>
+    // Fine leaves cast shade on each other: keep that contrast at every size.
+    float leafy=dot(diffuseColor.rgb,vec3(.28,.59,.13));diffuseColor.rgb*=clamp(.42+5.6*leafy,.5,1.35);
+    // Salt and dust: coastal evergreens are greyer than garden ones.
+    diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.30,.59,.11))),diffuseColor.rgb,.62+.20*leafShade.g);
     // Openness to the sky is baked per twig; the tone varies from twig to twig.
     diffuseColor.rgb*=mix(vec3(.84,.90,.86),vec3(1.20,1.12,1.02),leafShade.g);
-    diffuseColor.rgb*=1.22*mix(leafShade.r,1.,.22);`)
+    diffuseColor.rgb*=vec3(.84,.85,.90)*mix(leafShade.r,1.,.14);`)
    .replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
    .replace('#include <opaque_fragment>',`
     // Sun through the blades on the far side of a crown.
@@ -93,7 +98,7 @@ export function landPlants(assets:LandAssets,site:Site,gust:{value:number},compa
  let state=77231;const rand=()=>((state=Math.imul(state,1664525)+1013904223|0)>>>0)/4294967296
  const stands:Plant[][]=species.map(()=>[]),up=new T.Vector3(0,1,0),q=new T.Quaternion(),tilt=new T.Quaternion(),axis=new T.Vector3()
  function add(k:number,x:number,z:number,tall:number,wide=1,tone=1){
-  const kind=species[k],y=floor(x,z),s=tall/kind.h,w=s*wide*(.92+.2*rand()),v=(.80+.42*rand())*tone,warm=1+.16*(rand()-.5)
+  const kind=species[k],y=floor(x,z),s=tall/kind.h,w=s*wide*(.92+.2*rand()),v=(.66+.50*rand())*tone,warm=1+.26*(rand()-.42)
   q.setFromAxisAngle(up,rand()*6.2832).premultiply(tilt.setFromAxisAngle(axis.set(rand()-.5,0,rand()-.5).normalize(),.13*rand()))
   const slope=Math.max(0,y-Math.min(floor(x+.8,z),floor(x-.8,z),floor(x,z+.8),floor(x,z-.8)))
   stands[k].push({x,y:y+tall*.45,z,r:Math.max(kind.r*w,tall*.55),lift:tall,matrix:new T.Matrix4().compose(new T.Vector3(x,y-.05*tall-.8*slope,z),q,new T.Vector3(w,s,w*(.88+.24*rand()))),tint:new T.Color(kind.hue[0]*v*warm,kind.hue[1]*v,kind.hue[2]*v/warm)})
@@ -121,6 +126,15 @@ export function landPlants(assets:LandAssets,site:Site,gust:{value:number},compa
   wall.forEach((a,i)=>{const b=wall[(i+1)%wall.length];fence(nav,a,b,floor(...a)-.6,floor(...b)-.6,3.4)})
  }
 
+ // Agaves stand before the belt at the corner of the yard (026, 191).
+ const succulent=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.72,envMapIntensity:.5})
+ const rosettes=[[-33.2,-33.1,1.25],[-35.1,-37.2,1.5],[-37.6,-38.6,1.1],[-36.2,-39.0,.8],[-66.2,-39.8,1.4],[-67.1,-36.6,1.0],[-85.8,16.1,1.3],[-88.4,18.9,1.0]].filter(([x,z])=>nav.clear(x,z,floor(x,z),.1)&&habitat(x,z).path<.5)
+ ;[151,163].forEach((seed,k)=>{
+  const own=rosettes.filter((_,i)=>i%2===k),mesh=new T.InstancedMesh(agave(seed),succulent,Math.max(1,own.length));mesh.count=own.length
+  own.forEach(([x,z,s],i)=>{mesh.setMatrixAt(i,new T.Matrix4().compose(new T.Vector3(x,floor(x,z)-.03,z),q.setFromAxisAngle(up,rand()*6.28),new T.Vector3(s*1.3,s*1.5,s*1.3)));shade.plant(x,z,s*.9,s*.9,.7)})
+  mesh.castShadow=mesh.receiveShadow=true;mesh.layers.set(3);mesh.name='Agaves '+k;mesh.computeBoundingSphere();group.add(mesh)
+ })
+
  // 2. Single mounds and loose groups on the meadow and the tell.
  const open=(x:number,z:number,margin:number)=>{
   const y=floor(x,z);if(y<1||!site.keep(x,z,margin))return false
@@ -132,7 +146,7 @@ export function landPlants(assets:LandAssets,site:Site,gust:{value:number},compa
   const x=minX+8+rand()*(maxX-minX-16),z=minZ+8+rand()*(maxZ-minZ-16),g=site.grove(x,z)
   if(rand()>T.MathUtils.smoothstep(g,.48,.80)+.035||!open(x,z,1.7))continue
   const inland=T.MathUtils.smoothstep(habitat(x,z).setback,22,90),view=openView(x,z),rail=x<-128
-  const fresh=rand()<.24,size=(view||rail?.55:1)*(.62+.38*inland),crowns=1+Math.floor(rand()*(view?2:4))+(fresh?3:0)
+  const fresh=rand()<.13,size=(view||rail?.55:1)*(.62+.38*inland),crowns=1+Math.floor(rand()*(view?2:4))+(fresh?3:0)
   for(let m=0;m<crowns;m++){
    const a=rand()*6.28,far=m?1.1+1.5*rand():0,xx=x+far*Math.cos(a),zz=z+far*Math.sin(a);if(m&&!open(xx,zz,1.4))continue
    const roll=rand(),k=fresh?8:m===0?(roll<.58?0:roll<.80?1:2):roll<.5?4:roll<.78?2:roll<.9?5:3
@@ -146,7 +160,7 @@ export function landPlants(assets:LandAssets,site:Site,gust:{value:number},compa
  for(let tries=0,n=0;tries<5200&&n<(compact?110:300);tries++){
   const x=-60+rand()*112,z=-172+rand()*140,h=habitat(x,z)
   if(h.setback<14||h.setback>38||h.path>.3||rand()>.25+.9*site.grove(x*1.7,z*1.7)||!open(x,z,1.25))continue
-  const roll=rand();add(roll<.58?5:roll<.76?2:roll<.88?8:4,x,z,(roll<.58?.42+.42*rand():.55+.5*rand())*(openView(x,z)?.8:1),1.2,.92);n++
+  const roll=rand();add(roll<.58?5:roll<.80?2:roll<.85?8:4,x,z,(roll<.58?.42+.42*rand():.55+.5*rand())*(openView(x,z)?.8:1),1.2,.92);n++
  }
  // 4. Surveyed solitary trees.
  for(const [x,z,h] of site.trees){

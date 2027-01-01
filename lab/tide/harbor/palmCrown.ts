@@ -25,10 +25,10 @@ export async function palmStudies(){
  function crown(apex:T.Vector3,size:number,fan:boolean,seed:number){
   const random=gardenRandom(seed)
   const turn=tau*random(),storm=random(),vigor=random(),pruned=random()
-  const alive=fan?Math.round(29+13*vigor):Math.round(38+16*vigor)
-  const skirt=fan?Math.floor(2+pruned**2*13):3+Math.floor(4*pruned)
+  const alive=fan?Math.round(25+10*vigor):Math.round(38+16*vigor)
+  const skirt=fan?Math.floor(10+pruned*14):3+Math.floor(4*pruned)
   const lean=3.52+.58*random()
-  const sun=new T.Color(1.08,.99,.61),sage=new T.Color(.69,.92,.91)
+  const sun=fan?new T.Color(1.02,.66,.50):new T.Color(.98,.72,.62),sage=fan?new T.Color(.74,.60,.66):new T.Color(.74,.68,.86)
   const baseTone=sage.lerp(sun,random()*.8)
   // Each leaf has an actual insertion point, a radial pitch and a
   // cross-wind roll. Lower ranks bend down into the old fibre skirt.
@@ -88,7 +88,7 @@ export async function palmStudies(){
     underside=.27+.54*blade+.21*exposure;`)
    s.fragmentShader='centroid varying float underside;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
     float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
-    float backLight=(.16+.24*grazing)*underside;
+    float backLight=(.08+.15*grazing)*underside;
     outgoingLight+=diffuseColor.rgb*vec3(.86,1.,.72)*backLight;
     #include <opaque_fragment>`)
   }

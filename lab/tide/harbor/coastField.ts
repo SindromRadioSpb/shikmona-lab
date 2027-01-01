@@ -46,7 +46,7 @@ export function coastCover(x:number,z:number,brush:number,path:number,setback:nu
  // one crosses the meadow of photograph 116 from the yard towards Carmel.
  const shore=Math.abs(setback-25-9*(noise(z*.021+5,x*.013+5)-.5)),cross=Math.abs(z+47+7*Math.sin(x*.047)+3*Math.sin(x*.113+1)+40*step(-x,122,190))
  const track=Math.max((1-step(shore+1.1*(fine-.5),1.25,2.5))*step(-z,24,34),(1-step(cross+.9*(fine-.5),.95,1.9))*step(-x,0,14))
- const worn=step(path,.50,.98)
+ const worn=step(path+.22*(fine-.5),.62,1.)
  return {track,turf:open*step(broad+.36*(fine-.5)+.20*brush-.62*worn-.8*track,.10,.30),dry:step(noise(x*.061+71,z*.061+71)+.25*(fine-.5),.24,.56),
   stone:step(noise(x*.083+97,z*.083+97),.55,.82),broad,fine,open}
 }
@@ -65,7 +65,7 @@ const coverLibrary=`
   float shore=abs(setback-25.-9.*(fieldNoise(p.yx*vec2(.021,.013)+5.)-.5));
   float crossing=abs(p.y+47.+7.*sin(p.x*.047)+3.*sin(p.x*.113+1.)+40.*smoothstep(122.,190.,-p.x));
   c.track=max((1.-smoothstep(1.25,2.5,shore+1.1*(c.fine-.5)))*smoothstep(24.,34.,-p.y),(1.-smoothstep(.95,1.9,crossing+.9*(c.fine-.5)))*smoothstep(0.,14.,-p.x));
-  c.turf=c.open*smoothstep(.10,.30,c.broad+.36*(c.fine-.5)+.20*brush-.62*smoothstep(.50,.98,path)-.8*c.track);
+  c.turf=c.open*smoothstep(.10,.30,c.broad+.36*(c.fine-.5)+.20*brush-.62*smoothstep(.62,1.,path+.22*(c.fine-.5))-.8*c.track);
   c.dry=smoothstep(.24,.56,fieldNoise(p*.061+71.)+.25*(c.fine-.5));
   c.stone=smoothstep(.55,.82,fieldNoise(p*.083+97.));
   return c;
@@ -99,6 +99,11 @@ export async function fieldAssets(){
  const compact=small()
  const [soils,model,plants]=await Promise.all([layers(compact?[colourSmall,reliefSmall]:[colourUrl,reliefUrl],compact?2:8),
   new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(modelUrl),landAssets(compact)])
+ // The cycle path asks this model for two shrubs by name: hand it the new ones.
+ const leaves=new T.MeshStandardMaterial({map:plants.sheet})
+ for(const [name,part,size] of [['broom_a','burnet_0',.62],['lentisk_b','lentisk_low_0',.95]] as const){
+  const shrub=new T.Mesh(plants.part(part),leaves);shrub.name=name;shrub.scale.setScalar(size);model.scene.add(shrub)
+ }
  return {soils,model:model.scene,plants}
 }
 type Assets=Awaited<ReturnType<typeof fieldAssets>>
@@ -128,6 +133,7 @@ export function installFieldGround(mat:T.MeshStandardMaterial,assets:Pick<Assets
    void main() {`).replace(marker,`
    float fieldIn=smoothstep(6.5+shoreReach,14.+1.5*shoreReach,easting+3.4*(fieldNoise(ss*.31)-.5)+1.6*(fieldNoise(ss*1.7)-.5));
    // Asphalt, yards and the surveyed Carmel slopes keep their own material.
+   fieldIn*=1.-growth*smoothstep(150.,230.,length(land));
    fieldIn*=(1.-settlement)*(1.-planted)*(1.-.78*smoothstep(205.,350.,length(land)));
    if(fieldIn>.002){
     Cover cover=coastCover(ss,belt.x,belt.y,easting);
@@ -139,19 +145,20 @@ export function installFieldGround(mat:T.MeshStandardMaterial,assets:Pick<Assets
     float rubble=clamp(cover.stone*(.55+.6*cover.fine)+steep,0.,1.)*(1.-.7*max(belt.y,cover.track));
     if(rubble>.01)bed=grade(bed,soil(4.,ss,3.9,mat2(.28,.96,-.96,.28),reach,gradX,gradY),rubble);
     // Straw litter reaches past the living turf and frays along its rim.
-    float litter=clamp(smoothstep(.02,.62,cover.turf+.42*(grain-.42)),0.,1.);
+    float litter=clamp(smoothstep(.02,.50,cover.turf+.50*(grain-.38)),0.,1.);
     if(litter>.01)bed=grade(bed,soil(2.,ss,1.9,mat2(.6,.8,-.8,.6),reach,gradX,gradY),litter*.94);
     float green=cover.turf*(1.-cover.dry)*smoothstep(.25,.6,cover.fine+.3*(grain-.4));
     if(green>.01)bed=grade(bed,soil(3.,ss,1.6,mat2(.92,-.39,.39,.92),reach,gradX,gradY),green*.85);
     float photo=clamp(dot(diffuseColor.rgb,vec3(.3,.59,.11))/.19,.62,1.32);
     vec3 earth=bed.tint*mix(vec3(.80,.76,.70),vec3(1.05,1.03,1.),cover.broad)*(.70+.42*bed.height)*mix(1.,photo,.34);
     earth*=mix(1.,.80+.36*grain,1.-reach);
-    earth*=1.+.16*cover.track;
+    earth*=1.+.10*cover.track;
+    earth=mix(earth,earth*vec3(.80,.76,.74),litter);
     // Light that the stems keep from the soil.
     earth*=1.-.44*cover.turf*(1.-smoothstep(60.,140.,cameraRange));
     // Beyond the last grass blade the ground itself carries the colour of the stand.
     float stand=smoothstep(34.,110.,cameraRange);
-    vec3 sward=mix(vec3(.150,.140,.070),vec3(.300,.236,.158),cover.dry)*(.72+.62*cover.fine);
+    vec3 sward=mix(vec3(.160,.146,.082),vec3(.245,.196,.142),cover.dry)*(.72+.62*cover.fine);
     earth=mix(earth,sward,stand*cover.turf*.72);
     // Evergreen maquis on the slopes that nobody walks: dark crowns with
     // straw and limestone between them, resolved down to two metres.
@@ -161,8 +168,11 @@ export function installFieldGround(mat:T.MeshStandardMaterial,assets:Pick<Assets
     // From the observation heights the shrubs stand too far off to be drawn
     // one by one, so their crowns and the denser straw are carried by the soil.
     float aloft=smoothstep(11.,30.,cameraPosition.y)*smoothstep(45.,120.,cameraRange);
-    earth=mix(earth,sward*vec3(.62,.66,.58),aloft*cover.turf*.62);
-    maquis=max(maquis,aloft*smoothstep(.37,.52,crowns+.10*(cover.fine-.5))*cover.turf*.88);
+    earth=mix(earth,sward*vec3(.66,.60,.58),aloft*cover.turf*.72);
+    // Tussocks and lodged straw, as far as a pixel can still show them.
+    float wisp=1.-smoothstep(.25,1.1,length(fwidth(ss)));
+    earth*=1.+aloft*cover.turf*wisp*(1.1*(.6*fieldNoise(ss*vec2(1.1,1.7))+.4*fieldNoise(ss*2.9+7.))-.55);
+    maquis=max(maquis,aloft*smoothstep(.58,.72,crowns+.10*(cover.fine-.5))*cover.turf*.5);
     earth=mix(earth,mix(vec3(.030,.040,.018),vec3(.085,.098,.045),fieldNoise(ss*.83+3.)*.6+.4*cover.fine),maquis*.90);
     // Gravel and bare soil inside the preserved sectors. Reuse the
     // scanned field layers: no seventeenth fragment sampler.
@@ -244,7 +254,7 @@ const placement=`
 type Ring={mesh:T.Mesh,span:number,ahead:number,centre:{value:T.Vector2},select?:ReturnType<typeof seedWindow>}
 type Shared={siteMap:{value:T.Texture},fieldEye:{value:T.Vector3},fieldGust:{value:number}}
 /** Instances sit on a fixed world lattice. Only the window onto it moves. */
-function ring(source:T.BufferGeometry,material:T.Material,shared:Shared,span:number,count:number,ahead:number,seed:number,vertex:string,fragment='',growth?:number|'stone'):Ring{
+function ring(source:T.BufferGeometry,material:T.Material,shared:Shared,span:number,count:number,ahead:number,seed:number,vertex:string,fragment='',growth?:number|'stone',sight?:number,chosen?:(x:number,z:number,lot:number)=>boolean):Ring{
  const g=new T.InstancedBufferGeometry()
  g.index=source.index;for(const name of ['position','normal','uv','color'])if(source.attributes[name])g.setAttribute(name,source.attributes[name])
  // Without this attribute three.js would shade the stems as flat facets.
@@ -276,7 +286,7 @@ function ring(source:T.BufferGeometry,material:T.Material,shared:Shared,span:num
   if(fragment)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
  }
  const mesh=new T.Mesh(g,m);mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.layers.set(3);mesh.matrixAutoUpdate=false
- return {mesh,span,ahead,centre,select:growth?seedWindow(g,span,growth):undefined}
+ return {mesh,span,ahead,centre,select:growth?seedWindow(g,span,growth,sight,chosen):undefined}
 }
 
 // Tone of the stand, shared by stems, cards and the far ground.
@@ -286,13 +296,23 @@ const sward=`
   float stature=mix(.52,1.12,tall)*mix(.55,1.,smoothstep(12.,30.,site.w))*(.60+.40*cover.turf)*(.80+.42*turnLot);
   float gold=.55*smoothstep(.62,.82,fieldNoise(home*.047+120.)),lush=1.-cover.dry;
   float pickLot=fieldHash(home*1.91+fieldSeed.z*7.);
-  fieldTint=mix(vec3(.56,.60,.70),vec3(.80,.80,.84),fieldHash(home*5.3+2.))*mix(vec3(1.),vec3(.80,.77,.78),fieldNoise(home*.21+60.));
+  fieldTint=mix(vec3(.54,.60,.67),vec3(.77,.80,.80),fieldHash(home*5.3+2.))*mix(vec3(1.),vec3(.80,.77,.78),fieldNoise(home*.21+60.));
   // The edge of a stand is a fringe of single low stems.
-  float rim=smoothstep(.10,.85,cover.turf);stature*=.45+.55*rim;`
+  float rim=smoothstep(.10,.85,cover.turf);stature*=.72+.28*rim;`
 // Share of the lattice taken by straw, gold, green and by dead herbs.
 const shares=['(1.-.8*gold)*(1.-.62*lush)','.85*gold*(1.-.5*lush)','.70*lush','(.26+.24*tall)*(1.-.4*gold)']
 const before=(i:number)=>i?shares.slice(0,i).join('+'):'0.'
-const elected=(i:number)=>`float total=${shares.join('+')};float at=pickLot*total;float mine=step(${before(i)},at)*step(at,${before(i+1)});${i===2?'fieldTint*=vec3(.74,1.12,.72);':i===1?'fieldTint*=vec3(.86,.90,1.02);':''}`
+const elected=(i:number)=>`float total=${shares.join('+')};float at=pickLot*total;float mine=step(${before(i)},at)*step(at,${before(i+1)});${i===2?'fieldTint*=vec3(.72,.95,.70);':i===1?'fieldTint*=vec3(.86,.90,1.02);':''}`
+/** The same election on the CPU, for the modelled stems: a clump that does not
+ * grow here is then never sent to the card. */
+const electedHere=(i:number)=>(x:number,z:number,seed:number)=>{
+ const tall=step(.65*noise(x*.083+31,z*.083+31)+.35*noise(x*.37+9,z*.37+9),.22,.74),gold=.55*step(noise(x*.047+120,z*.047+120),.62,.82)
+ const fine=.55*noise(x*.41+90,z*.41+90)+.45*noise(x*1.13+200,z*1.13+200),lush=1-step(noise(x*.061+71,z*.061+71)+.25*(fine-.5),.24,.56)
+ const part=[(1-.8*gold)*(1-.62*lush),.85*gold*(1-.5*lush),.70*lush,(.26+.24*tall)*(1-.4*gold)]
+ let at=hash(x*1.91+seed*7,z*1.91+seed*7)*part.reduce((a,b)=>a+b)
+ for(let k=0;k<i;k++)at-=part[k]
+ return at>=0&&at<part[i]
+}
 const stemMotion=`
   float lift=transformed.y,wave=sin(.37*home.x-.53*home.y+1.9*fieldGust)+.4*sin(1.3*home.x+.9*home.y+3.7*fieldGust+6.*lot);
   transformed.xz+=lift*lift*(.13*wave+.10)*vec2(-.96,-.28);
@@ -349,19 +369,19 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
  const clumps:[string,number,number][]=[['grass_a',0,1.12],['grass_b',1,1.16],['grass_c',2,1.18],['herb_a',3,1.1]]
  const lattice=compact?270:1560
  for(const [n,[name,i,grow]] of clumps.entries())add(grown(ring(assets.plants.part(name),stem,shared,near,lattice,.24,101+n,`
-   ${sward}${elected(i)}
-   float keep=mine*step(lot,cover.turf*1.02)*(1.-built)*step(.6,site.x);
+   ${sward}${elected(i).replace(/float mine=[^;]*;/,'')}
+   float keep=step(lot,cover.turf*1.02)*(1.-built)*step(.6,site.x);
    float leave=1.-smoothstep(${(hand*.86).toFixed(2)},${(hand*1.42).toFixed(2)},eyeRange);
    float size=${grow.toFixed(2)}*stature*fade*keep*leave;
    fieldRise=clamp(position.y/.5,0.,1.);transformed.xz=turn*transformed.xz*1.15;transformed*=size;${stemMotion}
-   transformed+=vec3(home.x,site.x-.01,home.y);`,'diffuseColor.rgb*=vColor.rgb;'+stemFragment,grow*1.5),stem))
+   transformed+=vec3(home.x,site.x-.01,home.y);`,'diffuseColor.rgb*=vColor.rgb*vec3(.80,.78,.78);'+stemFragment,grow*1.5,hand*1.43,electedHere(i)),stem))
  // Flattened litter closes the gaps between the clumps.
  add(grown(ring(assets.plants.part('grass_d'),stem,shared,near,lattice*.9,.24,131,`
    float keep=step(lot,smoothstep(.05,.5,cover.turf)*.95+.05*cover.open)*(1.-built)*step(.6,site.x);
    float leave=1.-smoothstep(${(hand*.9).toFixed(2)},${(hand*1.45).toFixed(2)},eyeRange);
    float size=(.8+.7*turnLot)*fade*keep*leave;fieldTint=vec3(.86+.3*fieldSeed.z);
    fieldRise=clamp(position.y/.2+.25,0.,1.);transformed.xz=turn*transformed.xz*1.1;transformed*=size;${stemMotion}
-   transformed+=vec3(home.x,site.x-.012,home.y);`,'diffuseColor.rgb*=vColor.rgb;'+stemFragment,1.5),stem))
+   transformed+=vec3(home.x,site.x-.012,home.y);`,'diffuseColor.rgb*=vColor.rgb;'+stemFragment,1.5,hand*1.46),stem))
  const sheet=lit(new T.MeshLambertMaterial({map:assets.plants.sheet,alphaTest:.36,alphaToCoverage:true,side:T.DoubleSide}))
  const spans:[number,number,number,number][]=compact?[[36,1900,1.,.30],[110,3400,1.7,.34]]:[[46,4300,1.,.30],[150,11500,1.55,.36]]
  spans.forEach(([span,count,grow,ahead],level)=>{for(let i=0;i<4;i++){
@@ -371,7 +391,7 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
    float keep=mine*step(lot,cover.turf*1.02)*(1.-built)*step(.6,site.x);
    float arrive=smoothstep(${(from*.74).toFixed(1)},${(from*1.2).toFixed(1)},eyeRange)${out?`*(1.-smoothstep(${(out*.86).toFixed(1)},${(out*1.35).toFixed(1)},eyeRange))`:''};
    float size=${grow.toFixed(2)}*fade*keep*arrive;
-   fieldRise=clamp(position.y/.55,0.,1.);transformed.xz=turn*transformed.xz*(.9+.35*lot)*(.38+.62*rim);transformed.y*=stature${level?'*.74':''};transformed*=size;${stemMotion}
+   fieldRise=clamp(position.y/.55,0.,1.);transformed.xz=turn*transformed.xz*(.9+.35*lot)*(.5+.5*rim);transformed.y*=stature${level?'*.74':''};transformed*=size;${stemMotion}
    transformed+=vec3(home.x,site.x-.02,home.y);`,`
    vec2 texels=vMapUv*vec2(textureSize(map,0));float blur=max(0.,.5*log2(max(dot(dFdx(texels),dFdx(texels)),dot(dFdy(texels),dFdy(texels)))));
    diffuseColor.a=min(1.,diffuseColor.a*(1.+.42*blur));

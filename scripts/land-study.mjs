@@ -42,8 +42,16 @@ try{
   const at=await page.evaluate(({v,light})=>{survey.light(light);survey.setTime(7);const g=(x,y,z)=>y.startsWith('+')?survey.walkGround(x,z)+Number(y):Number(y),x=+v[0],z=+v[2],tx=+v[3],tz=+v[5],e=[x,g(x,v[1],z),z];survey.free(e,[tx,g(tx,v[4],tz),tz],+v[6]);return e},{v,light})
   await page.waitForTimeout(250);await page.evaluate(()=>{dispatchEvent(new Event('x'))})
   await page.screenshot({path:`${dir}/${name}.jpg`,type:'jpeg',quality:92})
-  if(process.env.COST){const ms=await page.evaluate(()=>{const g=survey.gl,c=g.getContext(),px=new Uint8Array(4),t=[];const e=survey.cam.position.toArray(),d=new survey.T.Vector3();survey.cam.getWorldDirection(d);for(let i=0;i<16;i++){const a=performance.now();survey.free(e,e.map((q,k)=>q+d.getComponent(k)*9),survey.cam.fov);g.setRenderTarget(null);c.readPixels(0,0,1,1,c.RGBA,c.UNSIGNED_BYTE,px);t.push(performance.now()-a)}return +t.slice(4).sort((a,b)=>a-b)[6].toFixed(1)});console.log(name,'ms',ms)}
-  else console.log(name,at.map(q=>+q.toFixed(2)).join(' '))
+  if(process.env.COST){
+   // Frame time with everything, then without the thickets, without the meadow and without both.
+   const ms=await page.evaluate(()=>{
+    const g=survey.gl,c=g.getContext(),px=new Uint8Array(4),e=survey.cam.position.toArray(),d=new survey.T.Vector3();survey.cam.getWorldDirection(d)
+    const to=e.map((q,k)=>q+d.getComponent(k)*9),fov=survey.cam.fov,parts=survey.plains.group.children,bush=parts.filter(o=>o.name==='Shore thickets'),sward=parts.filter(o=>!bush.includes(o))
+    g.info.autoReset=false
+    const run=(a,b)=>{bush.forEach(o=>o.visible=a);sward.forEach(o=>o.visible=b);const t=[];for(let i=0;i<14;i++){g.info.reset();const s=performance.now();survey.free(e,to,fov);g.setRenderTarget(null);c.readPixels(0,0,1,1,c.RGBA,c.UNSIGNED_BYTE,px);t.push(performance.now()-s)}return [+t.slice(4).sort((a,b)=>a-b)[4].toFixed(1),g.info.render.calls,+(g.info.render.triangles/1e6).toFixed(2)].join(' ms, ').replace(/, ([^,]*)$/,' calls, $1 M')}
+    const out=[run(true,true),run(false,true),run(true,false),run(false,false)];run(true,true);return out.join(' | ')})
+   console.log(name,'ms',ms)
+  }else console.log(name,at.map(q=>+q.toFixed(2)).join(' '))
  }
  console.log('ms',Date.now()-from,errors.length?'ERRORS '+[...new Set(errors)].join('\n'):'no errors')
 }finally{await browser.close();free();await srv.close()}

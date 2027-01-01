@@ -125,8 +125,10 @@ def burnet(m, rng, pts, v):
 
 # ------------------------------------------------------------------ dry grass
 STRAW = [lin("b39b74"), lin("a08660"), lin("c7b28b"), lin("8d755a"), lin("9a8878"), lin("bba88a")]; GOLD = [lin("c39d5c"), lin("b0874b"), lin("d3b377")]; GREEN = [lin("6f7a3c"), lin("828a49"), lin("5d6b35")]
+LITE = False  # stems drawn as geometry every frame get fewer segments than the photographed ones
 def culm(m, rng, x, y, h, pal, lean, head, width=.0042, segments=4, tint=1.):
     """One stem: rises, bends over with the seaward wind, may be snapped."""
+    if LITE: segments = min(segments, 3)
     a = rng.uniform(0, 2 * math.pi); d = unit(V([math.cos(a) * lean + rng.normal(.16, .1), math.sin(a) * lean, 1.])); c = pick(rng, pal, .12) * tint; p = V([x, y, -.02]); pts = [p]; broken = rng.integers(1, segments + 1) if rng.random() < .30 else 99
     for i in range(segments):
         d = unit(d + V([rng.normal(.10, .10), rng.normal(0, .10), -.07 * i * lean * 4]))
@@ -135,11 +137,11 @@ def culm(m, rng, x, y, h, pal, lean, head, width=.0042, segments=4, tint=1.):
     b = rng.uniform(0, math.pi); side = V([math.cos(b), math.sin(b), 0.])
     m.ribbon(pts, width, width * .34, c, side)
     if head == "oat":
-        for j in range(5):
+        for j in range(0, 5, 2 if LITE else 1):
             q, e = along(pts, .74 + .25 * j / 5); s = unit(e + rng.normal(0, .6, 3)); tip = q + s * .030 - UP * .012; m.ribbon([q, tip], .0016, .0012, c * .9); m.leaf(tip, s - UP * 1.1, V([rng.normal(), rng.normal(), .2]), .024, .0075, c * 1.25, .2, .1)
     if head == "ear":
         q, e = along(pts, .93)
-        for j in range(7): m.leaf(q + e * .0085 * j, unit(e + rng.normal(0, .55, 3)), V([rng.normal(), rng.normal(), .2]), .020, .0065, c * rng.uniform(.95, 1.25), .2, 0)
+        for j in range(0, 7, 3 if LITE else 1): m.leaf(q + e * .0085 * j, unit(e + rng.normal(0, .55, 3)), V([rng.normal(), rng.normal(), .2]), .020, .0065, c * rng.uniform(.95, 1.25), .2, 0)
     return pts, c
 def umbel(m, rng, x, y, h, rays=14, seeds=3):
     c = pick(rng, [lin("7d6a50"), lin("9a8768"), lin("6b5844")]); pts = grow(rng, [x, y, -.02], [rng.normal(.05, .08), rng.normal(0, .08), 1], h, 5, .05, .05); m.stem(pts, .0042, .0022, c, 3)
@@ -209,8 +211,8 @@ def billows(rng, w, d, h, count, size, base=0., crown=1.):
     """Overlapping spheres on a mound of w x d x h; older crowns lie lower."""
     out = []
     for i in range(count):
-        a = 2.39996 * i + rng.normal(0, .25); r = math.sqrt((i + .35) / count); k = size * (1.12 - .42 * r) * rng.uniform(.78, 1.22)
-        z = base + (h - base - k) * (1 - r ** 2.2 * crown) * rng.uniform(.86, 1.06); out.append((V([math.cos(a) * r * (w / 2 - k * .8), math.sin(a) * r * (d / 2 - k * .8), max(z, base + k * .35)]), k))
+        a = 2.39996 * i + rng.normal(0, .25); r = math.sqrt((i + .35) / count); k = size * (1.12 - .42 * r) * rng.uniform(.64, 1.30)
+        z = base + (h - base - k) * (1 - r ** 2.2 * crown) * rng.uniform(.78, 1.10); out.append((V([math.cos(a) * r * (w / 2 - k * .8), math.sin(a) * r * (d / 2 - k * .8), max(z, base + k * .35)]), k))
     return out
 def openness(points, normals, balls, rng):
     """Share of the sky a twig can see past the neighbouring billows."""
@@ -229,10 +231,18 @@ def mass(rng, balls, sprig, size, cover, mix=None, lift=.55, floor=0.):
             if p[2] < floor + .02 or o[2] < -.62: continue
             if min([np.linalg.norm(p - q) - s * .74 for j, (q, s) in enumerate(balls) if j != b] + [9]) < 0: continue
             recs.append((p, o, b))
+    # Browsed and wind-killed gaps let the dark inside show through the skin.
+    holes = [recs[j][0] for j in rng.integers(0, len(recs), max(2, len(balls) // 2))]; recs = [r for r in recs if min(np.linalg.norm(r[0] - q) for q in holes) > size * rng.uniform(.45, .95)]
+    # This year's shoots stand out of the mound singly and break its outline.
+    top = [r for r in recs if r[1][2] > .05 and r[2] >= 0]; shoots = []
+    for j in rng.choice(len(top), max(3, int(len(top) * .085)), replace=False):
+        p, o, b = top[j]; way = unit(o * .55 + UP * rng.uniform(.35, .95) + rng.normal(0, .22, 3)); far = rng.uniform(.55, 1.0)
+        for k in range(1, 2 + int(rng.random() < .55)): shoots.append((p + way * size * far * (.55 + .62 * (k - 1)), way, -1 - k))
+    recs += shoots
     sky = openness([r[0] for r in recs], None, balls, np.random.default_rng(5)); order = rng.permutation(len(recs)); out = []
     for i in order:
         p, o, b = recs[i]; kind = sprig if mix is None or rng.random() > mix[1] else mix[0]
-        axis = unit(o * .62 + UP * lift + rng.normal(0, .42, 3)); side = unit(np.cross(axis, o + rng.normal(0, .35, 3))); out.append(dict(p=p, o=o, axis=axis, side=side, kind=kind, size=size * rng.uniform(.78, 1.28), sky=sky[i], tone=rng.uniform(0, 1), b=b))
+        axis = unit(o * .62 + UP * lift + rng.normal(0, .42, 3)) if b >= 0 else unit(o + rng.normal(0, .14, 3)); side = unit(np.cross(axis, o + rng.normal(0, .35, 3))); out.append(dict(p=p, o=o, axis=axis, side=side, kind=kind, size=size * (rng.uniform(.78, 1.28) if b >= 0 else rng.uniform(.62, .86)), sky=sky[i], tone=rng.uniform(0, 1), b=b))
     return out
 def dress(plant, recs, share, grow, height):
     for r in recs[:max(8, int(len(recs) * share))]:
@@ -292,6 +302,7 @@ if mode == "models":
     plant("burnet", 106, 1.7, 1.5, .78, 9, .36, "burnet", .34, 4.6, ("dead", .25), heart=.45)
     plant("tamarisk", 107, 5.6, 5.0, 5.6, 17, 1.0, "tamarisk", .66, 5., ("dead", .07), base=1.5, heart=.42, trunks=4, r0=.13, lift=.25)
     plant("wattle", 108, 6.2, 5.8, 5.8, 21, 1.18, "wattle", .66, 4.8, ("buckthorn", .25), base=1.9, heart=.56, trunks=3, r0=.17, lift=.05)
+    LITE = True
     clump("grass_a", 201, lambda r: stand(r, "straw", .62, .62, 250))
     clump("grass_b", 202, lambda r: stand(r, "gold", .55, .55, 210))
     clump("grass_c", 203, lambda r: stand(r, "green", .55, .55, 300))

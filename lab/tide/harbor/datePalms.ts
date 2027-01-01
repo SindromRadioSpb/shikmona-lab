@@ -39,15 +39,16 @@ class Bark {
 
 type Palm=[number,number,number,number,number,boolean]
 // Coordinates of the planting, local ground, stem height, crown scale and form.
+// Heights and narrow heads follow photographs 106, 116 and 204.
 // The paired road trees lean inland. Stockier date palms frame the south gallery.
 const palms:Palm[]=[
  [-29.6,-12.6,1.66,10.25,2.51,false],
- [-35.4,-17.04,1.788,12.12,.99,true],[-38.5,-17.08,1.788,9.89,.91,true],
- [-47.65,2.29,1.78,9.91,.91,true],[-48.8,2.91,1.78,11.86,.99,true],
- [-50.7,3.48,1.78,12.75,1.04,true],[-52.28,3.67,1.78,9.32,.81,true],
- [-44.7,2.57,1.78,8.46,.91,true],[-42.4,2.68,1.78,7.59,.86,true],
+ [-35.4,-17.04,1.788,15.39,0.85,true],[-38.5,-17.08,1.788,12.56,0.78,true],
+ [-47.65,2.29,1.78,12.59,0.78,true],[-48.8,2.91,1.78,12.94,0.85,true],
+ [-50.7,3.48,1.78,13.38,0.89,true],[-52.28,3.67,1.78,11.84,0.70,true],
+ [-44.7,2.57,1.78,10.74,0.78,true],[-42.4,2.68,1.78,9.64,0.74,true],
  [-33.9,-19.2,0,12.3,2.42,false],[-46.4,-17.86,0,8.8,1.94,false],
- [-68.4,2.95,0,10.38,.96,true],[-64.9,-17.88,0,8.89,.81,true]
+ [-68.4,2.95,0,13.18,0.83,true],[-64.9,-17.88,0,8.89,.81,true]
 ]
 /** Successive tapered cross-sections bend with the prevailing wind.
  * Pruned frond bases are attached to the same varying radius as the stem. */
