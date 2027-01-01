@@ -8,7 +8,7 @@ import workshopUrl from './world/room.glb?url'
 import stoneApronUrl from './harbor/worn-stones.glb?url'
 import {fieldPassage,passageRubble,passageEye,passageEntry,passageAim,windowAim,cutPassageDaylight,trimPassageHeads,removeCircularFoundation} from './harbor/fieldPassage'
 import {installStrandSurface} from './harbor/shore-selection'
-import type {StoneField} from './harbor/shoreStones'
+import {indexStones,prepareStones} from './harbor/shoreStones'
 import {removeOldTowerStem} from './harbor/fieldTower'
 import {towerFinish} from './harbor/towerFinish'
 import shoreUrl from './harbor/shore.glb?url'
@@ -305,7 +305,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    sunSpot.lerpVectors(camera.position,sunSpot,Math.min(1,Math.max(.5,1-half*.6/Math.max(1,reach))))
   }
   sunMap.windows.elements[12]=visitor&&walker?Math.max(.1,walker.foot):1.1
-  sunMap.update(sunSpot,half,sunRay,day,clock,shadowPending||!!shadowView&&shadowView!==camera)
+  prepareStones(camera);sunMap.update(sunSpot,half,sunRay,day,clock,shadowPending||!!shadowView&&shadowView!==camera)
   shadowView=camera;shadowPending=false
  }
  let shadowPending=true,shadowView:T.Camera|undefined
@@ -760,7 +760,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   crab.index(nav)
   nav.addObject(path);nav.addObject(platform);nav.addObject(perimeter);fieldCamp.index(nav);surveyor.index(nav)
   nav.addObject(campus);nav.addObject(yard);nav.addObject(palms)
-  ;(terrain.getObjectByName('Shore stones') as StoneField).index(nav)
+  indexStones(nav)
   grain.wrapS=grain.wrapT=T.RepeatWrapping
   const dock=placeDock(fittings,grain,walkGround)
   scene.add(dock.group);dock.index(nav)

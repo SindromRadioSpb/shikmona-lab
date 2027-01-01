@@ -28,6 +28,7 @@ async function layers(url:string,colour:boolean){
  return map
 }
 export async function loadShoreStones(){
+ live.clear()
  const compact=matchMedia('(pointer: coarse)').matches||innerWidth<650
  const [model,colour,relief]=await Promise.all([new GLTFLoader().loadAsync(modelURL),layers(compact?smallColourURL:colourURL,true),layers(compact?smallReliefURL:reliefURL,false)])
  model.scene.updateMatrixWorld(true)
@@ -60,6 +61,30 @@ export function stoneTone(pick:number,shade:number,index:number,target:T.Color){
 }
 
 const euler=new T.Euler(),spin=new T.Quaternion(),size=new T.Vector3()
+/** The older sculpted rocks keep their shapes. Give them the pitted, pale grey
+ * to ochre surface of the same kurkar: relief from the scan already bound as
+ * map, hollows dark, skin desaturated. point is their world-position varying. */
+export function weatherRock(shader:{fragmentShader:string},point:string,tone=.50){
+ shader.fragmentShader=shader.fragmentShader.replace('#include <lights_physical_fragment>',`
+  {
+   vec3 kN=abs(normalize(vNormal*mat3(viewMatrix)+1e-5));kN*=kN*kN;kN/=kN.x+kN.y+kN.z;
+   vec3 kA=${point}*.93,kB=${point}*3.1+.37;
+   float kBig=dot(kN,vec3(texture2D(map,kA.zy).g,texture2D(map,kA.xz).g,texture2D(map,kA.xy).g));
+   float kFine=dot(kN,vec3(texture2D(map,kB.zy).g,texture2D(map,kB.xz).g,texture2D(map,kB.xy).g));
+   float kPatch=.5+.5*sin(${point}.x*1.3+2.1*sin(${point}.z*.9+${point}.y*1.7));
+   float kHeight=.62*kBig+.38*kFine,kFar=1.-smoothstep(14.,45.,length(vViewPosition));
+   float kLuma=dot(diffuseColor.rgb,vec3(.3,.59,.11));
+   diffuseColor.rgb=mix(vec3(kLuma),diffuseColor.rgb,${tone.toFixed(2)}+.18*kPatch)*vec3(1.04,1.01,.95);
+   diffuseColor.rgb*=mix(1.,clamp(.28+4.6*kHeight,.38,1.5),.75);
+   vec3 kx=dFdx(-vViewPosition),ky=dFdy(-vViewPosition),kU=cross(ky,normal),kV=cross(normal,kx);
+   float kd=dot(kx,kU);vec2 kS=vec2(dFdx(kHeight),dFdy(kHeight))*.16;
+   vec3 kBump=sign(kd)*(kU*kS.x+kV*kS.y)/max(abs(kd),1e-9);
+   normal=normalize(normal-kFar*clamp(kBump,-.75,.75));
+   if(!(dot(normal,normal)>.5))normal=vec3(0.,0.,1.);
+  }
+  #include <lights_physical_fragment>`)
+}
+
 /** Put a stone on the terrain triangles: sunk by a share of its height below the lowest ground under it. */
 export function setStone(models:StoneModels,floor:Terrain,X:number,Z:number,r:number,shape:number,flat:number,aspect:number,yaw:number,tilt:[number,number],bury:number,tint:T.Color):Stone{
  const box=models.shapes[shape][0].boundingBox!
@@ -125,6 +150,47 @@ export function strandStones(models:StoneModels,floor:Terrain){
  return out
 }
 
+/** The blocks along the lane and under the institute: same places and sizes as
+ * the boxes of the registered apron, now broken stones instead of smooth humps.
+ * Long boxes become a row of overlapping blocks. Walking frame. */
+export function apronStones(models:StoneModels,boxes:Iterable<T.Box3>,ground:(x:number,z:number)=>number){
+ const rand=gardenRandom(4601983),out:Stone[]=[],centre=new T.Vector3(),half=new T.Vector3()
+ const turn=10*Math.PI/180,c=Math.cos(turn),s=Math.sin(turn)
+ // Distance to the surveyed north pier of the institute (scripts/institute.py), which stands in the water.
+ const gap=(x:number,z:number)=>{
+  const dx=x+14.33,dz=z-13.52,a=dx*c+dz*s,b=dz*c-dx*s
+  return Math.hypot(Math.max(0,Math.abs(a)-1.25),Math.max(0,Math.abs(b)-.50))
+ }
+ const plane=(x:number,z:number,r:number)=>{
+  const d=Math.max(.05,r*.6),y=ground(x,z),gx=(ground(x+d,z)-ground(x-d,z))/(2*d),gz=(ground(x,z+d)-ground(x,z-d))/(2*d)
+  return new T.Vector4(y-gx*x-gz*z,gx,gz,r)
+ }
+ for(const box of boxes){
+  box.getCenter(centre);box.getSize(half).multiplyScalar(.5)
+  // Blocks of one to two metres: a scan stretched over a longer box turns soft.
+  const nx=Math.max(1,Math.round(half.x/.95)),nz=Math.max(1,Math.round(half.z/.95)),many=nx*nz>1
+  for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+   if(many&&nx*nz>3&&rand()<.16)continue
+   const lx=half.x/nx*(1.04+.34*rand()),lz=half.z/nz*(1.04+.34*rand()),x=centre.x+((i+.5)/nx*2-1)*half.x+(many?(rand()-.5)*.5*half.x/nx:0),z=centre.z+((j+.5)/nz*2-1)*half.z+(many?(rand()-.5)*.5*half.z/nz:0)
+   const reach=Math.max(lx,lz);if(gap(x,z)<reach*1.05)continue
+   const shape=Math.floor(rand()*SHAPES),b=models.shapes[shape][0].boundingBox!,hx=(b.max.x-b.min.x)/2,hy=(b.max.y-b.min.y)/2,hz=(b.max.z-b.min.z)/2
+   // Lay the longer side of the model along the longer side of the block.
+   const swap=(hx>hz)!==(lx>lz),h=Math.min(half.y*(.72+.34*rand()),reach*.95)
+   size.set((swap?lz:lx)/hx,h/hy,(swap?lx:lz)/hz)
+   spin.setFromEuler(euler.set((rand()-.5)*.34,(swap?Math.PI/2:0)+(rand()<.5?Math.PI:0)+(rand()-.5)*.6,(rand()-.5)*.34,'YXZ'))
+   // Where the sand lies above the registered box, the crown still clears it.
+   const at=new T.Vector3(x,Math.max(box.min.y+h,ground(x,z)-h*.12),z)
+   out.push({matrix:new T.Matrix4().compose(at,spin,size),at,radius:reach,top:at.y+h,shape,tint:stoneTone(.30+.70*rand(),rand(),rand(),new T.Color()),seat:plane(x,z,reach)})
+  }
+  for(let i=0;i<8+8*rand();i++){
+   const a=rand()*6.283,r=.05+.24*rand()**2.2,x=centre.x+Math.cos(a)*(half.x+r*.6+rand()*.35),z=centre.z+Math.sin(a)*(half.z+r*.6+rand()*.35),y=ground(x,z)
+   if(y<-.55||y>1.3||gap(x,z)<r)continue
+   out.push(setStone(models,ground,x,z,r,Math.floor(rand()*SHAPES),.8+.4*rand(),.78+.28*rand(),rand()*6.283,[(rand()-.5)*.7,(rand()-.5)*.7],.16+.26*rand(),stoneTone(.2+.8*rand(),rand(),rand(),new T.Color())))
+  }
+ }
+ return out
+}
+
 function stoneMaterial(models:StoneModels,grain:T.Texture,clear:{value:number}){
  const mat=new T.MeshStandardMaterial({roughness:.9,envMapIntensity:.9});mat.name='Shore stones'
  mat.onBeforeCompile=s=>{
@@ -173,6 +239,12 @@ function stoneMaterial(models:StoneModels,grain:T.Texture,clear:{value:number}){
  return mat
 }
 
+// The fields of the current scene. A new scene starts with an empty set.
+const live=new Set<StoneField>()
+/** Choose the levels before the sun windows are drawn, or their first pass finds no stones. */
+export function prepareStones(camera:T.Camera){for(const field of live)field.update(camera)}
+export function indexStones(nav:WalkSurface){for(const field of live)field.index(nav)}
+
 /** All stones of the strand in at most 24 draws. The visible set and its
  * levels are refilled when the walker has moved, by apparent size. */
 export class StoneField extends T.LOD{
@@ -180,7 +252,7 @@ export class StoneField extends T.LOD{
  private readonly last=new T.Vector3(1e9,0,0)
  private readonly eye=new T.Vector3()
  constructor(private readonly stones:Stone[],private readonly models:StoneModels,grain:T.Texture,clear:{value:number}){
-  super();this.name='Shore stones'
+  super();this.name='Shore stones';live.add(this)
   const mat=stoneMaterial(models,grain,clear),count=new Array(SHAPES).fill(0);for(const s of stones)count[s.shape]++
   this.meshes=models.shapes.map((levels,k)=>levels.map((g,level)=>{
    const geometry=new T.InstancedBufferGeometry();geometry.index=g.index
@@ -195,11 +267,12 @@ export class StoneField extends T.LOD{
   }))
  }
  override update(camera:T.Camera){
-  const e=camera.matrixWorld.elements;if(e[13]<0)return
+  // Mirror cameras stand below the sea; shadow passes render through a bare camera.
+  const e=camera.matrixWorld.elements;if(e[13]<0||!(camera instanceof T.PerspectiveCamera))return
   this.eye.set(e[12],e[13],e[14]);this.worldToLocal(this.eye)
   if(this.eye.distanceToSquared(this.last)<.16)return
   this.last.copy(this.eye)
-  const lens=camera instanceof T.PerspectiveCamera?camera.projectionMatrix.elements[5]:1.7,small=this.models.compact,fill=this.meshes.map(l=>l.map(()=>0))
+  const lens=camera.projectionMatrix.elements[5],small=this.models.compact,fill=this.meshes.map(l=>l.map(()=>0))
   const near=small?.16:.085,mid=small?.050:.026,drop=small?.0052:.0026
   for(const s of this.stones){
    const view=s.radius*lens/Math.max(.3,s.at.distanceTo(this.eye));if(view<drop)continue

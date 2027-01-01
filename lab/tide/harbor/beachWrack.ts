@@ -2,6 +2,7 @@ import * as T from 'three'
 import shoreline from './landscapeShoreline.json'
 import type {Terrain} from './landscapeHabitat'
 import {stoneGrain} from './beachClasts'
+import {weatherRock} from './shoreStones'
 
 /** Loose storm deposits on the actual terrain triangles. The low strand is
  * kept visually separate from the gravel along the path above. */
@@ -199,6 +200,7 @@ export function coastalRock(capping:T.Texture,pores:T.Texture){
    vec3 bubble=texture2D(normalMap,veins*2.74).xyz*2.-1.;
    mat3 faceFrame=getTangentFrame(-vViewPosition,normal,veins);
    normal=normalize(faceFrame*vec3(bubble.xy*1.51+exposed*.77,1.));`)
+  weatherRock(s,'tideRock')
  }
  return rock
 }

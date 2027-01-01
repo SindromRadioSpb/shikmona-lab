@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {sculptApron} from './shore-apron'
+import {weatherRock} from './shoreStones'
+import {blockApron} from './shore-apron'
 import {fabricMaps,marineFinish} from './campusFabric'
 import {beachScrub,shelfMaps,tidalShelf} from './shore-shelf'
 import reefNormalUrl from './rock_face_03-nor_gl.jpg'
@@ -24,6 +25,7 @@ export async function inspectMaterials(model:T.Object3D,gust:{value:number},coas
  model.updateWorldMatrix(true,true)
  stone.colorSpace=T.SRGBColorSpace;stone.wrapS=stone.wrapT=T.RepeatWrapping;stone.anisotropy=8
  concrete.albedo.repeat.set(1.9,1.9);concrete.normal.repeat.copy(concrete.albedo.repeat);concrete.roughness.repeat.copy(concrete.albedo.repeat)
+ const fields:T.Object3D[]=[]
  model.traverse(o=>{
   if(!(o instanceof T.Mesh))return
   o.castShadow=true;o.receiveShadow=true
@@ -32,10 +34,7 @@ export async function inspectMaterials(model:T.Object3D,gust:{value:number},coas
    m.userData.coastal=true
    if(/rockDry|rockWet|limestone/i.test(m.name)){
     if(m.name==='rockWet shore stone'&&o.geometry.index){
-     const block=o.geometry
-     o.geometry=sculptApron(block,coast?.apron)
-     block.dispose()
-     m.vertexColors=true
+     fields.push(blockApron(o.geometry,coast.stones,coast.capping,coast.shoreDay,coast.apron));o.visible=false
     }
     m.map=stone;m.roughness=.82;m.metalness=0;m.color.set(0xe8f3ee)
     if(coast){m.normalMap=coast.rockNormal;m.normalScale.setScalar(.92)}
@@ -58,6 +57,7 @@ export async function inspectMaterials(model:T.Object3D,gust:{value:number},coas
       diffuseColor.rgb*=limestone*mix(vec3(.37,.46,.39),vec3(1.),sprayBelt)*mix(1.,.54,soaked);
      `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
       roughnessFactor=mix(.89,.36+.17*salt,soaked);`)
+     weatherRock(s,'localShelf',.42)
     }
     continue
    }
@@ -166,6 +166,7 @@ export async function inspectMaterials(model:T.Object3D,gust:{value:number},coas
    if(glass||!/roof|rock/i.test(m.name))marineFinish(m,fabric,glass?'pane':'original')
   }
  })
+ if(fields.length)model.add(...fields)
 }
 export async function coastMaterials(model:T.Object3D,maps:Awaited<ReturnType<typeof shelfMaps>>,scans:Scans){
  const [,,normal,beach]=scans

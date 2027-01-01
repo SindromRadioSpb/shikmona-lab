@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {weatherRock} from './shoreStones'
 import {encrustation} from './littoral'
 import {poolLedges,sillDepth,sillGLSL} from './marineSeaPool'
 import {rockPoolRim,etchedRim} from './rockPoolRim'
@@ -247,6 +248,8 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
    diffuseColor.rgb*=mix(vec3(1.),toast*pitted,rim);
    roughnessFactor=mix(roughnessFactor,.82-.42*dampRim+.08*bite,rim);
    ${etchedRim}
+   // Daylight limestone is paler and greyer than the evening photographs suggest.
+   diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.66)*1.06;
    gritNormal+=mat3(viewMatrix)*rough*rim*1.46;
    normal=normalize(normal+gritNormal-normal*dot(gritNormal,normal));`)
  }
@@ -408,6 +411,7 @@ export function tidalShelf(maps:ShelfMaps,normal:T.Texture){
    float wetFace=clamp(wetFilm+.43*(.27-pores),0.,1.);
    diffuseColor.rgb*=mix(vec3(.89,.95,.89),vec3(.23,.37,.26),wetFace)*clamp(.36+2.31*pores,.25,1.43);
    roughnessFactor=mix(.96,.61,wetFace)-.095*pores;`)
+  weatherRock(s,'rockP',.55)
  }
  const outcrops=new T.InstancedMesh(fragment,wet,ledge.length)
  ledge.forEach((m,i)=>{outcrops.setMatrixAt(i,m);outcrops.setColorAt(i,shades[i])})
