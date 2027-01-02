@@ -125,6 +125,15 @@ export class WalkSurface{
   if(ground>foot+low&&ground<=foot+high&&(top===undefined||ground>top))top=ground
   return top!==undefined&&this.clearance(x,z,top)?top:undefined
  }
+ /** Is there a slab or a canopy within nine metres overhead? */
+ roofed(x:number,z:number,head:number){
+  for(const f of this.near(x,z)){
+   if(f.maxY<head||f.minY>head+9)continue
+   const h=heightAt(f,x,z)
+   if(h!==undefined&&h>head)return true
+  }
+  return false
+ }
  /** True on a built surface, false on the open ground. */
  paved(x:number,z:number,foot:number){return foot>this.ground(x,z)+.012}
  slide(dx:number,dz:number){

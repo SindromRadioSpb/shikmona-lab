@@ -9,6 +9,7 @@ import stoneApronUrl from './harbor/worn-stones.glb?url'
 import {fieldPassage,passageRubble,passageEye,passageEntry,passageAim,windowAim,cutPassageDaylight,trimPassageHeads,removeCircularFoundation} from './harbor/fieldPassage'
 import {installStrandSurface} from './harbor/shore-selection'
 import {indexStones,prepareStones} from './harbor/shoreStones'
+import {EyeAdaptation} from './harbor/eyeAdaptation'
 import {towerFinish} from './harbor/towerFinish'
 import shoreUrl from './harbor/shore.glb?url'
 import benchUrl from '../bench/bench.glb?url'
@@ -197,7 +198,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   if(!resume&&key==='promenade')parkStart=clock
   if(walking()&&!resume)savePose(true)
   stopMotion();visit=undefined;visitorMode='walk';spot=walkSpot=resume&&walkPose?walkSpot:key;control.enabled=false
-  walker!.place(eye);rig.reset();cam.position.copy(eye);yaw=Math.atan2(Math.sin(dir.yaw),Math.cos(dir.yaw));pitch=T.MathUtils.clamp(dir.pitch,-1.48,1.48);cam.fov=visitorFov(cam.aspect);cam.near=.045;lensShift=undefined;frame();lighting();visitorLook();savePose(true);visitorState();workshopSound(shoreSound());return true
+  eyeJump=true;walker!.place(eye);rig.reset();cam.position.copy(eye);yaw=Math.atan2(Math.sin(dir.yaw),Math.cos(dir.yaw));pitch=T.MathUtils.clamp(dir.pitch,-1.48,1.48);cam.fov=visitorFov(cam.aspect);cam.near=.045;lensShift=undefined;frame();lighting();visitorLook();savePose(true);visitorState();workshopSound(shoreSound());return true
  }
  // Manual panning always releases the observation camera. Reset restores it.
  const focusPoint=new T.Vector3(),discard=new T.Vector3()
@@ -320,7 +321,7 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
   // Build the specular environment for the active sky only. Cache it on first use.
   scene.environment=warm?(eveningEnv??=reflection.fromEquirectangular(eveningMap!)).texture:clear?(dayEnv??=reflection.fromEquirectangular(dayMap)).texture
     :(skyEnv??=reflection.fromEquirectangular(skyMap)).texture
-  marineLight(scene,sun,hemisphere,gl,sunMap.windows.elements,mode==='orbit',clear,warm)
+  marineLight(scene,sun,hemisphere,gl,sunMap.windows.elements,mode==='orbit',clear,warm);weatherExposure=gl.toneMappingExposure;eyeJump=true
   if(mode!=='orbit'||!studio.environment){
    studio.environment=scene.environment
    studio.environmentRotation.y=1.74;studio.environmentIntensity=.75
@@ -347,7 +348,16 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
  function draw(){dirty=true}
  // A single update path is shared by normal rendering and reference
  // captures. Actors never run on a separate wall clock.
+ // Exposure set by the weather, and how far the eye has opened since.
+ const eye=new EyeAdaptation();let weatherExposure=1,eyeTime=performance.now()
+ function adapt(visitor:boolean){
+  const now=performance.now(),seconds=Math.min(.2,(now-eyeTime)/1000),foot=walker?.foot??0;eyeTime=now
+  const shade=visitor&&nav&&walker?EyeAdaptation.shade((x,z)=>nav!.roofed(x,z,foot+2),walker.position.x,walker.position.z,yaw):0
+  gl.toneMappingExposure=weatherExposure*(visitor&&!eyeJump&&!reduced?eye.follow(shade,seconds):eye.settle(shade));eyeJump=false
+ }
+ let eyeJump=true
  function outdoorPass(camera:T.PerspectiveCamera,which:Landmark,visitor:boolean){
+  adapt(visitor)
   plains?.update(camera)
   dig?.update(camera)
   southern?.update(camera)

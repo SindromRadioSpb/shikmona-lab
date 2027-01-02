@@ -30,6 +30,7 @@ export function fieldCamera(renderer:T.WebGLRenderer){
  const size=new T.Vector2()
  const globals={
   tDepth:{value:depth},tScene:{value:frame.texture},tShade:{value:raw.texture as T.Texture},
+  tGlare:{value:null as T.Texture|null},source:{value:null as T.Texture|null},step:{value:new T.Vector2()},
   projection:{value:new T.Vector4()},clipRange:{value:new T.Vector2()},pixel:{value:new T.Vector2()},axis:{value:new T.Vector2()}
  }
  const vertexShader=`varying vec2 uvFrame;
@@ -118,8 +119,20 @@ export function fieldCamera(renderer:T.WebGLRenderer){
     }
     gl_FragColor=vec4(sum/total,c.g,0.,1.);
    }`})
+ // Every lens and every eye scatters a few per cent of the light. Five
+ // halvings carry it from a pixel to a third of the frame. The sum replaces
+ // the same share of the picture, so nothing gets brighter on average.
+ const halo=[0,1,2,3,4].map(()=>new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false}))
+ const scatter=(body:string,extra={})=>new T.ShaderMaterial({uniforms:globals,depthTest:false,depthWrite:false,vertexShader,fragmentShader:`varying vec2 uvFrame;uniform sampler2D source;uniform vec2 step;
+  vec3 tap(vec2 o){return textureLod(source,uvFrame+o*step,0.).rgb;}
+  void main(){${body}}`,...extra})
+ // The first halving weighs by brightness: a single glint must not flash.
+ const gather=scatter('vec3 s=vec3(0.);float t=0.;for(int i=0;i<4;i++){vec3 c=min(vec3(24.),tap(vec2(float(i&1),float(i>>1))*2.-1.));float w=1./(1.+.35*max(c.r,max(c.g,c.b)));s+=c*w;t+=w;}gl_FragColor=vec4(s/t,1.);')
+ const shrink=scatter('gl_FragColor=vec4(.25*(tap(vec2(-1.,-1.))+tap(vec2(1.,-1.))+tap(vec2(-1.,1.))+tap(vec2(1.,1.))),1.);')
+ const spread=scatter('gl_FragColor=vec4((4.*tap(vec2(0.))+2.*(tap(vec2(1.,0.))+tap(vec2(-1.,0.))+tap(vec2(0.,1.))+tap(vec2(0.,-1.)))+tap(vec2(1.))+tap(vec2(-1.))+tap(vec2(1.,-1.))+tap(vec2(-1.,1.)))/16.,.56);',{transparent:true,blending:T.NormalBlending,premultipliedAlpha:false})
  const finish=new T.ShaderMaterial({uniforms:globals,depthTest:false,depthWrite:false,vertexShader,
   fragmentShader:common+`
+   uniform sampler2D tGlare;
    void main(){
     vec2 uv=uvFrame;float z=distanceZ(uv);
     vec4 centre=textureLod(tScene,uv,0.);
@@ -158,6 +171,7 @@ export function fieldCamera(renderer:T.WebGLRenderer){
     float stipple=smoothstep(60.,150.,z)*smoothstep(.095,.41,outlier);
     rgb+=clamp(centre.rgb-blur,vec3(-.028),vec3(.028))*.35*smoothness*(1.-smoothstep(65.,220.,z));
     rgb=mix(rgb,blur,.70*stipple);
+    rgb=mix(rgb,textureLod(tGlare,uv,0.).rgb,.055);
     gl_FragColor=vec4(max(vec3(0.),rgb),1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -173,6 +187,7 @@ export function fieldCamera(renderer:T.WebGLRenderer){
    if(width<2||height<2||width*height>4200000||renderer.getRenderTarget())return renderer.render(scene,cam)
    frame.setSize(width,height)
    for(const t of [raw,soft])t.setSize(Math.ceil(width/2),Math.ceil(height/2))
+   halo.forEach((t,i)=>t.setSize(Math.max(2,width>>i+2),Math.max(2,height>>i+2)))
    globals.pixel.value.set(1/width,1/height)
    globals.clipRange.value.set(cam.near,cam.far)
    const m=cam.projectionMatrix.elements
@@ -183,9 +198,18 @@ export function fieldCamera(renderer:T.WebGLRenderer){
     pass(raw,occlusion)
     globals.tShade.value=raw.texture;globals.axis.value.set(1/raw.width,0);pass(soft,denoise)
     globals.tShade.value=soft.texture;globals.axis.value.set(0,1/raw.height);pass(raw,denoise)
+    const auto=renderer.autoClear
+    for(let i=0;i<halo.length;i++){
+     const from=i?halo[i-1]:frame
+     globals.source.value=from.texture;globals.step.value.set((i?.5:1)/from.width,(i?.5:1)/from.height);pass(halo[i],i?shrink:gather)
+    }
+    renderer.autoClear=false
+    for(let i=halo.length-1;i>0;i--){globals.source.value=halo[i].texture;globals.step.value.set(1/halo[i].width,1/halo[i].height);pass(halo[i-1],spread)}
+    renderer.autoClear=auto
+    globals.tGlare.value=halo[0].texture
     globals.tShade.value=raw.texture;pass(null,finish)
    }finally{renderer.setRenderTarget(null)}
   },
-  dispose(){frame.dispose();depth.dispose();raw.dispose();soft.dispose();for(const m of [finish,occlusion,denoise])m.dispose();quad.dispose()}
+  dispose(){frame.dispose();depth.dispose();raw.dispose();soft.dispose();halo.forEach(t=>t.dispose());for(const m of [finish,occlusion,denoise,gather,shrink,spread])m.dispose();quad.dispose()}
  }
 }
