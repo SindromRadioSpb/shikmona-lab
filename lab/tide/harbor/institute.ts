@@ -59,7 +59,7 @@ const cast=`
  float tone=hallHash(floor(pane)+floor(hallP.y/1.73)*7.);
  // Painted cement, grey-green; paler where the old coat shows, as in 026, 031 and 125.
  // Level set by 046, 183 and 204: a mid grey in full sun, never white.
- vec3 paint=vec3(.318,.312,.262)*(.90+.17*tone);
+ vec3 paint=vec3(.310,.318,.258)*(.90+.17*tone);
  paint*=.86+.52*(mid-.23)+.34*(fine-.23)+.30*(broad-.3);
  // The old coat survives under the copings and peels in sharp-edged islands.
  float coping=smoothstep(.75,.0,(1.-inPane.y)*1.73);
@@ -140,10 +140,13 @@ const glass=`
  float bay=floor(hallUV.x/1.22),own=hallHash(vec2(bay,storey+40.*seed));
  // Blinds in every third or fourth bay; the tall gallery over the court has none.
  bool gallery=!alongV&&hallP.z>4.6&&hallP.z<5.2&&hallP.x<7.3;
- float hang=own>.66&&!gallery?(own-.60)*2.3:0.,drop=(floorY+2.75-hallP.y)/1.75;
+ // The south rooms live behind drawn blinds, whole runs of them painted over (125, 183, 026).
+ bool south=!alongV&&hallN.z<0.&&!gallery;
+ float hang=south&&own>(hallP.y>14.5?.22:.52)?.45+.9*fract(own*7.7):own>.66&&!gallery?(own-.60)*2.3:0.,drop=(floorY+2.75-hallP.y)/1.75;
  float blind=step(drop,hang)*step(.0,drop+1.);
  float slat=.82+.18*smoothstep(.2,.5,abs(fract(hallP.y*18.)-.5))*(1.-smoothstep(.02,.05,fwidth(hallP.y)));
  vec3 cloth=mix(vec3(.30,.285,.24),vec3(.17,.215,.22),step(.45,fract(own*9.)))*slat;
+ if(south)cloth=mix(vec3(.46,.43,.355),vec3(.30,.265,.20),step(.72,fract(own*9.)))*mix(slat,1.,.6);
  vec3 behind=mix(inside,cloth,blind*.9);
  float salt=smoothstep(.20,.52,hallTwo(hallMineral,hallUV+own,.61)),edge=texture2D(hallCast,hallUV*.9+own).g;
  diffuseColor.rgb=behind*.95+vec3(.012,.014,.013)*salt;

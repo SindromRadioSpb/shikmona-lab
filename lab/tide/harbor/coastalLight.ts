@@ -235,9 +235,9 @@ export function installCoastalLight(compact:boolean){
  edit('lights_fragment_begin','irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );','irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal ) * coastVisible;')
  edit('lights_fragment_begin','vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );',`${ambientModel}
 	vec3 irradiance = getAmbientLightIrradiance( ambientLightColor ) + coastBounce;`)
- edit('lights_fragment_maps','irradiance += getIBLIrradiance( geometryNormal );',`// A camera balances the blue of an evening sky: shade keeps about half of it.
+ edit('lights_fragment_maps','irradiance += getIBLIrradiance( geometryNormal );',`// A camera balances the blue of an evening sky: shade keeps a quarter of it.
 		vec3 coastSkylight = getIBLIrradiance( geometryNormal );
-		irradiance += mix( coastSkylight, vec3( dot( coastSkylight, vec3( .2126, .7152, .0722 ) ) ) * vec3( 1.03, 1., .97 ), .55 * coastDusk ) * coastVisible;`)
+		irradiance += mix( coastSkylight, vec3( dot( coastSkylight, vec3( .2126, .7152, .0722 ) ) ) * vec3( 1.06, 1., .93 ), .74 * coastDusk ) * coastVisible;`)
  edit('lights_fragment_maps','radiance += iblRadiance;','radiance += iblRadiance * mix( 1., coastVisible, .55 * material.roughness + .35 );')
  // Opaque lit surfaces store how much of their light arrived directly.
  // The desktop pass applies contact shade to the remainder only.

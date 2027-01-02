@@ -123,6 +123,8 @@ const surface=`
   vec3 strand=bed.tint;
   strand*=(.50+.34*broad.x+.24*mid.x+.14*near.x)*mix(1.,.86,smoothstep(5.,14.,easting));
   strand*=1.-soft*.26*smoothstep(.42,.86,hollow)*(1.-smoothstep(.10,.5,pixel));
+  // Salt-white at the wash, browner with soil towards the yard.
+  strand*=mix(vec3(.90,.84,.75),vec3(.80,.705,.585),smoothstep(3.,13.,easting+2.*ragged));
   strand=mix(strand,vec3(.060,.043,.022)*(.45+1.5*bed.height+.5*near.x),weed*.93);
   // Water fills the pores: darker, and richer because light crosses the grains twice.
   float luma=dot(strand,vec3(.25,.62,.13));

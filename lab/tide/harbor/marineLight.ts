@@ -29,7 +29,7 @@ export function marineLight(scene:T.Scene,sun:T.DirectionalLight,hemisphere:T.He
   // the source panorama. Use the same direction for the water and PMREM.
   scene.environmentRotation.y=scene.backgroundRotation.y=.626631-Math.atan2(-464,591)
   sun.position.copy(sunRays.evening)
-  sun.color.set(0xff9f5e);sun.intensity=5.4
+  sun.color.set(0xff9a50);sun.intensity=4.3
   hemisphere.color.set(0xa9bbe6);hemisphere.intensity=.20
   haze.density=weatherFog.evening
   scene.backgroundIntensity=.69;scene.environmentIntensity=.46

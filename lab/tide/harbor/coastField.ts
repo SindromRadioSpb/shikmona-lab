@@ -152,6 +152,8 @@ export function installFieldGround(mat:T.MeshStandardMaterial,assets:Pick<Assets
     float photo=clamp(dot(diffuseColor.rgb,vec3(.3,.59,.11))/.19,.62,1.32);
     vec3 earth=bed.tint*mix(vec3(.80,.76,.70),vec3(1.05,1.03,1.),cover.broad)*(.70+.42*bed.height)*mix(1.,photo,.34);
     earth*=mix(1.,.80+.36*grain,1.-reach);
+    // Brown loam with pale shell in it: 125 and 183 by evening, 046 by day.
+    earth*=vec3(.80,.705,.585);
     earth*=1.+.10*cover.track;
     earth=mix(earth,earth*vec3(.80,.76,.74),litter);
     // Light that the stems keep from the soil.
@@ -302,7 +304,7 @@ const sward=`
 // Share of the lattice taken by straw, gold, green and by dead herbs.
 const shares=['(1.-.8*gold)*(1.-.62*lush)','.85*gold*(1.-.5*lush)','.70*lush','(.26+.24*tall)*(1.-.4*gold)']
 const before=(i:number)=>i?shares.slice(0,i).join('+'):'0.'
-const elected=(i:number)=>`float total=${shares.join('+')};float at=pickLot*total;float mine=step(${before(i)},at)*step(at,${before(i+1)});${i===2?'fieldTint*=vec3(.72,.95,.70);':i===1?'fieldTint*=vec3(.86,.90,1.02);':''}`
+const elected=(i:number)=>`float total=${shares.join('+')};float at=pickLot*total;float mine=step(${before(i)},at)*step(at,${before(i+1)});${i===2?'fieldTint*=vec3(.80,.90,.62);':i===1?'fieldTint*=vec3(.86,.90,1.02);':''}`
 /** The same election on the CPU, for the modelled stems: a clump that does not
  * grow here is then never sent to the card. */
 const electedHere=(i:number)=>(x:number,z:number,seed:number)=>{
@@ -391,7 +393,7 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
    float keep=mine*step(lot,cover.turf*1.02)*(1.-built)*step(.6,site.x);
    float arrive=smoothstep(${(from*.74).toFixed(1)},${(from*1.2).toFixed(1)},eyeRange)${out?`*(1.-smoothstep(${(out*.86).toFixed(1)},${(out*1.35).toFixed(1)},eyeRange))`:''};
    float size=${grow.toFixed(2)}*fade*keep*arrive;
-   fieldRise=clamp(position.y/.55,0.,1.);transformed.xz=turn*transformed.xz*(.9+.35*lot)*(.5+.5*rim);transformed.y*=stature${level?'*.74':''};transformed*=size;${stemMotion}
+   fieldRise=clamp(position.y/.55,0.,1.);transformed.xz=turn*transformed.xz*(.9+.35*lot)*mix(.30,1.,rim*smoothstep(.25,.75,stature));transformed.y*=stature${level?'*.74':''};transformed*=size;${stemMotion}
    // Lay the foot of a card along the slope. Level feet read as terraces on the tell.
    vec2 rise=clamp(vec2(siteAt(home+vec2(.8,0.)).x-siteAt(home-vec2(.8,0.)).x,siteAt(home+vec2(0.,.8)).x-siteAt(home-vec2(0.,.8)).x)/1.6,-.8,.8);
    transformed.y+=dot(rise,transformed.xz);
