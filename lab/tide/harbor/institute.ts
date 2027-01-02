@@ -58,10 +58,13 @@ const cast=`
  float broad=hallTwo(hallMineral,hallUV+hallP.y*.03,.061),mid=hallTwo(hallCast,hallUV,.29),fine=texture2D(hallCast,hallUV*1.9).g;
  float tone=hallHash(floor(pane)+floor(hallP.y/1.73)*7.);
  // Painted cement, grey-green; paler where the old coat shows, as in 026, 031 and 125.
- vec3 paint=vec3(.445,.437,.372)*(.93+.10*tone);
+ // Level set by 046, 183 and 204: a mid grey in full sun, never white.
+ vec3 paint=vec3(.318,.312,.262)*(.90+.17*tone);
  paint*=.86+.52*(mid-.23)+.34*(fine-.23)+.30*(broad-.3);
- float flake=smoothstep(.40,.47,broad*.72+mid*.55+.10*(fine-.23))*smoothstep(.30,.62,hallTwo(hallMineral,hallUV+7.,.113)+.25*tone);
- paint=mix(paint,vec3(.56,.545,.475)*(.9+.3*(fine-.1)),flake*.62*vertical);
+ // The old coat survives under the copings and peels in sharp-edged islands.
+ float coping=smoothstep(.75,.0,(1.-inPane.y)*1.73);
+ float flake=smoothstep(.425,.450,broad*.72+mid*.60+.16*(fine-.23)+.045*coping)*smoothstep(.34,.56,hallTwo(hallMineral,hallUV+7.,.113)+.25*tone);
+ paint=mix(paint,vec3(.49,.472,.398)*(.9+.3*(fine-.1)),flake*.72*vertical);
  // Rain carries dirt down from the open tops and out of the joints.
  float below=(1.-inPane.y)*1.73;
  float comb=texture2D(hallMineral,vec2(hallUV.x*.83+tone,hallP.y*.045)).g;
@@ -69,9 +72,12 @@ const cast=`
  float run=smoothstep(.44,.22,comb)*(1.-smoothstep(.05,1.45,below+comb2*.9))*vertical;
  run*=smoothstep(.0,.30,below+.25*(comb2-.3))*smoothstep(.0,.5,jointX);
  float pier=smoothstep(3.4,.3,hallP.y);
- paint*=1.-.40*run*(.5+comb2);
- paint=mix(paint,paint*vec3(.80,.71,.58),.30*smoothstep(.33,.2,comb2)*vertical);
- paint*=1.-.20*seamY-.13*seamX;
+ paint*=1.-.62*run*(.55+comb2);
+ // Long black tongues where water leaves the roof; narrow, a few per panel.
+ float tongue=smoothstep(.25,.13,texture2D(hallMineral,vec2(hallUV.x*1.9+.7*tone,hallP.y*.031+.2)).g)*(1.-smoothstep(.25,2.6,below+1.73*step(.5,hallHash(floor(pane)+3.))))*vertical*keep;
+ paint*=1.-.55*tongue;
+ paint=mix(paint,paint*vec3(.80,.71,.58),.42*smoothstep(.33,.2,comb2)*vertical);
+ paint*=1.-.34*seamY-.22*seamX;
  paint*=1.-.10*smoothstep(.05,.0,jointY-.02)*vertical;
  paint=mix(paint,paint*vec3(.60,.63,.52),pier*(.35+.5*mid));
  // Splash zone: dark algae film up to half a metre over the water.
