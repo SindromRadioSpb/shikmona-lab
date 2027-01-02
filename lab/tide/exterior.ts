@@ -306,10 +306,11 @@ export async function openSiteView(root:HTMLElement,signal:AbortSignal,reduced:b
    sunSpot.lerpVectors(camera.position,sunSpot,Math.min(1,Math.max(.5,1-half*.6/Math.max(1,reach))))
   }
   sunMap.windows.elements[12]=visitor&&walker?Math.max(.1,walker.foot):1.1
-  prepareStones(camera);sunMap.update(sunSpot,half,sunRay,day,clock,shadowPending||!!shadowView&&shadowView!==camera)
+  prepareStones(camera);shadowDue=sunMap.update(sunSpot,half,sunRay,day,clock,shadowPending||!!shadowView&&shadowView!==camera)
   shadowView=camera;shadowPending=false
+  if(shadowDue)draw()
  }
- let shadowPending=true,shadowView:T.Camera|undefined
+ let shadowDue=false,shadowPending=true,shadowView:T.Camera|undefined
  let rainFilm:{value:number}|undefined
  function lighting(){
   if(!skyMap||!dayMap)return

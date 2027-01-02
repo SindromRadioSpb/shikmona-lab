@@ -22,7 +22,7 @@ export const skyTop=60,skyRange=90
 class Windows extends T.Vector2{
  readonly elements=new Float32Array(16)
 }
-type Layer={camera:T.OrthographicCamera,half:number,x:number,y:number,stale:boolean,store:T.WebGLRenderTarget,column:number,row:number}
+type Layer={camera:T.OrthographicCamera,half:number,x:number,y:number,next:[number,number],stale:boolean,store:T.WebGLRenderTarget,column:number,row:number}
 
 /** Recentre a window only after a quarter of it has been walked. */
 export function snapWindow(value:number,current:number,half:number,texels:number,force:boolean){
@@ -48,7 +48,7 @@ export function sunShadow(renderer:T.WebGLRenderer,scene:T.Scene,sun:T.Direction
  const atlas=plate(2*n,true)
  const scratch=plate(n,false)
  const ortho=()=>{const c=new T.OrthographicCamera(-1,1,1,-1,0,2*sunReach);c.matrixAutoUpdate=false;c.layers.enable(3);return c}
- const layer=(half:number,column:number,row:number,store=scratch):Layer=>({camera:ortho(),half,x:Infinity,y:Infinity,stale:true,store,column,row})
+ const layer=(half:number,column:number,row:number,store=scratch):Layer=>({camera:ortho(),half,x:Infinity,y:Infinity,next:[Infinity,Infinity],stale:true,store,column,row})
  const near=layer(16,0,0,plate(n,false)),mid=layer(54,1,0,plate(n,false)),far=layer(196,0,1),sky=layer(compact?30:34,1,1)
  const all=[near,mid,far,sky]
  const windows=new Windows(n,n)
@@ -92,9 +92,10 @@ export function sunShadow(renderer:T.WebGLRenderer,scene:T.Scene,sun:T.Direction
  }
  function place(l:Layer,force:boolean){
   const x=l===sky?centre.x:centre.dot(right),y=l===sky?centre.z:centre.dot(top)
-  const nx=snapWindow(x,l.x,l.half,n,force||!isFinite(l.x)),ny=snapWindow(y,l.y,l.half,n,force||!isFinite(l.y))
-  if(!force&&nx===l.x&&ny===l.y)return
-  l.x=nx;l.y=ny;l.stale=true;aim(l)
+  const nx=snapWindow(x,l.next[0],l.half,n,force||!isFinite(l.x)),ny=snapWindow(y,l.next[1],l.half,n,force||!isFinite(l.y))
+  if(!force&&nx===l.next[0]&&ny===l.next[1])return
+  // The old picture stays valid at its old place until the new one is drawn.
+  l.next=[nx,ny];l.stale=true
  }
  function pack(){
   const e=windows.elements
@@ -106,6 +107,7 @@ export function sunShadow(renderer:T.WebGLRenderer,scene:T.Scene,sun:T.Direction
    .multiply(clip.multiplyMatrices(far.camera.projectionMatrix,far.camera.matrixWorldInverse))
  }
  function draw(l:Layer){
+  [l.x,l.y]=l.next;aim(l)
   clip.multiplyMatrices(l.camera.projectionMatrix,l.camera.matrixWorldInverse)
   shadow._frustum.setFromProjectionMatrix(clip)
   shadow.camera=l.camera;shadow.map=l.store
@@ -135,7 +137,9 @@ export function sunShadow(renderer:T.WebGLRenderer,scene:T.Scene,sun:T.Direction
    centre.copy(focus)
    const resized=Math.abs(near.half-half)>.5
    if(resized){near.half=half;mid.half=Math.max(54,half*3)}
-   const jump=force||turned||resized
+   // A change of place outruns the windows: fill them all in the same frame.
+   const left=(l:Layer)=>isFinite(l.x)&&Math.max(Math.abs((l===sky?centre.x:centre.dot(right))-l.x),Math.abs((l===sky?centre.z:centre.dot(top))-l.y))>l.half*.7
+   const jump=force||turned||resized||left(near)||left(sky)
    for(const l of all)place(l,jump)
    let moving=false
    if(day)for(const g of actors.children)for(const child of g.children){
@@ -144,7 +148,7 @@ export function sunShadow(renderer:T.WebGLRenderer,scene:T.Scene,sun:T.Direction
    }
    const todo=all.filter(l=>l.stale),work=jump||todo.length===all.length?todo:todo.slice(0,1)
    const refresh=moving&&time!==seconds||live&&!moving
-   if(!work.length&&!refresh)return
+   if(!work.length&&!refresh)return false
    const target=renderer.getRenderTarget(),auto=renderer.autoClear,pending=renderer.shadowMap.needsUpdate
    try{
     for(const l of work){renderer.autoClear=true;draw(l);renderer.autoClear=false;compose(l,moving&&(l===near||l===mid))}
@@ -154,6 +158,7 @@ export function sunShadow(renderer:T.WebGLRenderer,scene:T.Scene,sun:T.Direction
     renderer.setRenderTarget(target);renderer.autoClear=auto;renderer.shadowMap.needsUpdate=pending
    }
    live=moving;time=seconds;pack()
+   return all.some(l=>l.stale)
   },
   dispose(){
    sun.shadow.map=null

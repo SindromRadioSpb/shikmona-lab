@@ -21,7 +21,7 @@ try{
   if(await page.getAttribute('#harbor-'+light,'aria-pressed')!=='true')throw Error('Unexpected lighting '+light)
   for(const key of only.length?only:places){
    await page.selectOption('#visitor-places',key)
-   await page.waitForTimeout(250)
+   await page.waitForTimeout(650)
    const png=await canvas.screenshot()
    if(errors.length)throw Error(errors[0])
    if(await page.inputValue('#visitor-places')!==key)throw Error('Camera not available '+key)
