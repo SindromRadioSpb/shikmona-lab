@@ -49,11 +49,11 @@ if reef:
         fresh[f'licenses/{name}.md']=root/f'docs/{name}.md'
     for name in ['cycleRoute.json','field-sources.md','facadeStudySources.md']:
         fresh[f'licenses/{name}']=root/f'lab/tide/harbor/{name}'
-stage=version=='0.14.0'
+stage={'0.14.0':'0.13.0','0.15.0':'0.14.0'}.get(version)
 if stage:
     # New site, film and comparison. The teaching media stay as they are; the
-    # pictures, film and gallery of 0.13.0 move to the archive.
-    for name in ['PHOTOREAL-INSTITUTE-RU','PHOTOREAL-SHORE-RU','PHOTOREAL-LAND-RU','PHOTOREAL-LIGHT-RU','WORLD-0140-RU','SHORE-LIFE','INSTITUTE-EXTERIOR']:
+    # pictures, film and gallery of the previous release move to the archive.
+    for name in ['PHOTOREAL-INSTITUTE-RU','PHOTOREAL-SHORE-RU','PHOTOREAL-LAND-RU','PHOTOREAL-LIGHT-RU','WORLD-0140-RU',f'WORLD-{tag}-RU','SHORE-LIFE','INSTITUTE-EXTERIOR']:
         fresh[f'licenses/{name}.md']=root/f'docs/{name}.md'
     fresh['licenses/facadeStudySources.md']=root/'lab/tide/harbor/facadeStudySources.md'
     fresh['Start Reef.cmd']=root/'Start Reef.cmd'
@@ -72,7 +72,7 @@ with ZipFile(sys.argv[1]) as old,ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=4) 
     elif version=='0.12.0':
         assert before['version']=='0.11.0'
     elif stage:
-        assert before['version']=='0.13.0'
+        assert before['version']==stage
 
     def put(name,data):
         hashes[name]=sha(data)
@@ -87,7 +87,7 @@ with ZipFile(sys.argv[1]) as old,ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=4) 
         for name,digest in before['files'].items():
             if name in ('Shikmona.mp4','Сравнение.html','Начните здесь.txt') or name.startswith('4K/'):
                 data=old.read(name);assert sha(data)==digest
-                put('archive/0.13.0/'+name,data)
+                put(f'archive/{stage}/'+name,data)
     for name,digest in before['files'].items():
         if stage and name.startswith('4K/'):continue
         if name in fresh or name.startswith('build/lab/'):continue
