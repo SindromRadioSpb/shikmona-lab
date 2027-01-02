@@ -491,10 +491,12 @@ export async function surf(){
    vec3 chips=textureGrad(seabed,bedAt*1.67,poolDx*1.67,poolDy*1.67).rgb;
    mat2 turn=mat2(.6,.8,-.8,.6);
    vec3 sand=textureGrad(seabed,turn*bedAt*3.72,turn*poolDx*3.72,turn*poolDy*3.72).rgb;
-   vec3 stoneColour=.81*chips+.19*sand;
+   // A film of silt evens the sheltered floor, so the shoal reads against it.
+   vec3 silt=textureLod(seabed,bedAt,7.).rgb;
+   vec3 stoneColour=mix(silt,.81*chips+.19*sand,.50);
    vec3 gravel=stoneColour*vec3(.65,1.,1.24)*throughput+coastalLight*(1.-throughput);
    gravel*=1.+sunlight*2.16*lens;
-   base=mix(base,gravel,.54*closePool);
+   base=mix(base,gravel,.80*closePool);
    float bedBlend=mix(.48,1.,1.-smoothstep(2.,6.1,length(cameraPosition-worldPosition.xyz)));
    base=mix(base,base*(1.-shadows.a)+shadows.rgb,shelter*validUV(atBed)*bedBlend);
    base=mix(base,base*(1.-shoal.a)+shoal.rgb,shelter*validUV(st));
