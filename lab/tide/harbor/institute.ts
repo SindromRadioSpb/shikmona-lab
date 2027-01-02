@@ -158,10 +158,12 @@ const glass=`
 // Two surfaces per sheet and a faint green body: about twice the mirror of bare glass.
 const paneLight=`
  reflectedLight.directDiffuse*=.55;
+ // The disc of a low sun is straw-yellow to the camera, only its light on a wall is orange.
+ {float disc=dot(reflectedLight.directSpecular,vec3(.2126,.7152,.0722));reflectedLight.directSpecular=min(vec3(6.),mix(vec3(disc)*vec3(1.18,1.,.70),reflectedLight.directSpecular,.22)*.55);}
  float facing=abs(dot(normal,normalize(vViewPosition)));
  // Films and different batches of glass: neighbouring panes do not mirror equally.
  float batch=.55+1.1*hallHash(vec2(floor(hallUV.x/1.22)+3.,floor(hallP.y/1.73)));
- reflectedLight.indirectSpecular*=mix(vec3(2.3,3.2,3.5)*batch,vec3(1.1),pow(1.-facing,3.));
+ reflectedLight.indirectSpecular*=mix(vec3(2.5,3.05,3.2)*batch,vec3(1.1),pow(1.-facing,3.));
 `
 type Recipe={code:string;lit?:boolean;color?:number;rough?:number;metal?:number;env?:number;walk?:boolean}
 const recipes:Record<string,Recipe>={

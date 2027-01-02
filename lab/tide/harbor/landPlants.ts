@@ -21,10 +21,10 @@ export const landAssets=async(compact:boolean)=>{
 export type LandAssets=Awaited<ReturnType<typeof landAssets>>
 /** Model name, modelled height, crown radius, tint over the sheet. */
 const species=[
- {name:'lentisk',h:2.75,r:2.45,hue:[.86,.98,.88]},{name:'buckthorn',h:3.55,r:2.15,hue:[.96,1.10,.84]},
+ {name:'lentisk',h:2.75,r:2.45,hue:[1.12,1.11,.80]},{name:'buckthorn',h:3.55,r:2.15,hue:[1.12,1.18,.80]},
  {name:'saltbush',h:1.8,r:1.7,hue:[.98,1.0,1.0]},{name:'deadwood',h:2.15,r:1.6,hue:[1.05,.98,1.02]},
- {name:'lentisk_low',h:1.6,r:1.65,hue:[.92,1.04,.86]},{name:'burnet',h:.84,r:.84,hue:[1.0,.92,.90]},
- {name:'tamarisk',h:5.7,r:2.75,hue:[.98,1.02,.92]},{name:'wattle',h:5.9,r:3.05,hue:[.90,1.04,.88]},
+ {name:'lentisk_low',h:1.6,r:1.65,hue:[1.16,1.15,.80]},{name:'burnet',h:.84,r:.84,hue:[1.0,.92,.90]},
+ {name:'tamarisk',h:5.7,r:2.75,hue:[1.05,1.05,.88]},{name:'wattle',h:5.9,r:3.05,hue:[1.02,1.08,.84]},
  {name:'lentisk_low',h:1.6,r:1.65,hue:[1.04,1.13,.76]}
 ] as const
 type Plant={x:number,y:number,z:number,r:number,matrix:T.Matrix4,tint:T.Color,lift:number}
