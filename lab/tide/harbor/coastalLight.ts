@@ -170,7 +170,7 @@ const ambientModel=`
 		}
 		// A low sun strikes the side of every pebble and blade. Flat ground would
 		// take a fifteenth of it; in 125 and 183 the beach is as golden as the wall.
-		if ( coastDusk > 0. ) reflectedLight.directDiffuse += BRDF_Lambert( material.diffuseColor ) * directLight.color * .13 * coastDusk * smoothstep( .25, .9, coastN.y );
+		if ( coastDusk > 0. ) reflectedLight.directDiffuse += BRDF_Lambert( material.diffuseColor ) * directLight.color * .15 * coastDusk * smoothstep( .25, .9, coastN.y ) * smoothstep( .35, .8, coastVisible );
 		coastVisible = mix( 1., coastVisible, coastWindows[ 3 ].w );
 	}
 	#endif`
@@ -207,6 +207,9 @@ export const filmGLSL=`
  }
  vec3 coastalFilm(vec3 colour){
   colour=max(vec3(0.),colour);
+  // A sensor loses colour before it loses light: the last stops are nearly grey.
+  float deep=dot(colour,vec3(.2126,.7152,.0722));
+  colour=mix(vec3(deep),colour,.30+.70*smoothstep(.0,.055,deep));
   // Cameras on this coast print a full stop more contrast below sunlit
   // concrete than above it. Measured on the building in 026, 046, 031, 205.
   colour*=pow(min(vec3(1.),colour/.8+1e-4),vec3(.17));

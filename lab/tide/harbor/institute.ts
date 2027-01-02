@@ -58,13 +58,13 @@ const cast=`
  float broad=hallTwo(hallMineral,hallUV+hallP.y*.03,.061),mid=hallTwo(hallCast,hallUV,.29),fine=texture2D(hallCast,hallUV*1.9).g;
  float tone=hallHash(floor(pane)+floor(hallP.y/1.73)*7.);
  // Painted cement, grey-green; paler where the old coat shows, as in 026, 031 and 125.
- // Level set by 046, 183 and 204: a mid grey in full sun, never white.
- vec3 paint=vec3(.310,.318,.258)*(.90+.17*tone);
+ // Level set by 026, 046, 183 and 204, where the median of a sunlit band is 195 to 207.
+ vec3 paint=vec3(.392,.392,.322)*(.90+.17*tone);
  paint*=.86+.52*(mid-.23)+.34*(fine-.23)+.30*(broad-.3);
  // The old coat survives under the copings and peels in sharp-edged islands.
  float coping=smoothstep(.75,.0,(1.-inPane.y)*1.73);
- float flake=smoothstep(.425,.450,broad*.72+mid*.60+.16*(fine-.23)+.045*coping)*smoothstep(.34,.56,hallTwo(hallMineral,hallUV+7.,.113)+.25*tone);
- paint=mix(paint,vec3(.49,.472,.398)*(.9+.3*(fine-.1)),flake*.72*vertical);
+ float flake=smoothstep(.478,.500,broad*.72+mid*.60+.16*(fine-.23)+.045*coping)*smoothstep(.34,.56,hallTwo(hallMineral,hallUV+7.,.113)+.25*tone);
+ paint=mix(paint,vec3(.52,.508,.436)*(.9+.3*(fine-.1)),flake*.72*vertical);
  // Rain carries dirt down from the open tops and out of the joints.
  float below=(1.-inPane.y)*1.73;
  float comb=texture2D(hallMineral,vec2(hallUV.x*.83+tone,hallP.y*.045)).g;
