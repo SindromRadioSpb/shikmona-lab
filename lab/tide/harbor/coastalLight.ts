@@ -168,6 +168,9 @@ const ambientModel=`
 			float lit = receiveShadow ? mix( coastGroundLit( coastWindows, coastP, coastN ), 1., .24 * ( 1. - abs( coastN.y ) ) ) : .8;
 			coastBounce = soil * below * directionalLights[ 0 ].color * coastWindows[ 3 ].z * lit * coastWindows[ 3 ].y;
 		}
+		// A low sun strikes the side of every pebble and blade. Flat ground would
+		// take a fifteenth of it; in 125 and 183 the beach is as golden as the wall.
+		if ( coastDusk > 0. ) reflectedLight.directDiffuse += BRDF_Lambert( material.diffuseColor ) * directLight.color * .13 * coastDusk * smoothstep( .25, .9, coastN.y );
 		coastVisible = mix( 1., coastVisible, coastWindows[ 3 ].w );
 	}
 	#endif`
