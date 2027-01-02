@@ -1,0 +1,122 @@
+{
+ "version": "0.14.0",
+ "machine": "RTX 3070, Ryzen 5600G, Chrome, local server",
+ "desktop": {
+  "mode": "desktop",
+  "coldMs": 16966,
+  "transferMB": 67.5,
+  "route": {
+   "beach walk": {
+    "fps": 59.9,
+    "p95": 16.8,
+    "low1": 51.2,
+    "calls": 475,
+    "tris": 8275484,
+    "n": 561
+   },
+   "court walk": {
+    "fps": 60,
+    "p95": 16.8,
+    "low1": 59.4,
+    "calls": 453,
+    "tris": 8167522,
+    "n": 432
+   },
+   "entrance rain": {
+    "fps": 60,
+    "p95": 16.8,
+    "low1": 59.3,
+    "calls": 590,
+    "tris": 12084016,
+    "n": 372
+   },
+   "park sunset": {
+    "fps": 60,
+    "p95": 16.8,
+    "low1": 59.5,
+    "calls": 503,
+    "tris": 9105116,
+    "n": 369
+   },
+   "facade view": {
+    "fps": 60,
+    "p95": 16.8,
+    "low1": 59.5,
+    "calls": 463,
+    "tris": 8330985,
+    "n": 240
+   },
+   "cycle view": {
+    "fps": 59.8,
+    "p95": 16.8,
+    "low1": 44.7,
+    "calls": 587,
+    "tris": 8794252,
+    "n": 300
+   }
+  },
+  "textureMB": 1273,
+  "bufferMB": 134,
+  "errors": [],
+  "warmMs": 7994
+ },
+ "touch": {
+  "mode": "touch emulation",
+  "coldMs": 26929,
+  "transferMB": 59,
+  "route": {
+   "beach walk": {
+    "fps": 30.5,
+    "p95": 33.4,
+    "low1": 18,
+    "calls": 430,
+    "tris": 5882328,
+    "n": 284
+   },
+   "court walk": {
+    "fps": 31,
+    "p95": 33.4,
+    "low1": 29.9,
+    "calls": 390,
+    "tris": 5477069,
+    "n": 223
+   },
+   "entrance rain": {
+    "fps": 30.3,
+    "p95": 33.4,
+    "low1": 29.9,
+    "calls": 560,
+    "tris": 8803583,
+    "n": 185
+   },
+   "park sunset": {
+    "fps": 30.7,
+    "p95": 33.4,
+    "low1": 29.9,
+    "calls": 580,
+    "tris": 7654767,
+    "n": 188
+   },
+   "facade view": {
+    "fps": 30,
+    "p95": 33.4,
+    "low1": 29.9,
+    "calls": 418,
+    "tris": 5681042,
+    "n": 121
+   },
+   "cycle view": {
+    "fps": 30,
+    "p95": 33.4,
+    "low1": 29.9,
+    "calls": 526,
+    "tris": 6798636,
+    "n": 151
+   }
+  },
+  "textureMB": 863,
+  "bufferMB": 125,
+  "errors": [],
+  "warmMs": 12598
+ }
+}

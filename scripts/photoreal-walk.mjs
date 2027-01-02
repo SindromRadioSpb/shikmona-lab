@@ -26,7 +26,7 @@ try{
   near=Infinity;stuck=0
   for(;;){
    const s=await state(),now=Date.now(),dt=Math.min(.2,(now-when)/1000);when=now;walked+=Math.hypot(s[0]-prev[0],s[2]-prev[2]);prev=s
-   const d=Math.hypot(tx-s[0],tz-s[2]);if(d<1.6)break
+   const d=Math.hypot(tx-s[0],tz-s[2]);if(d<(Number(process.env.NEAR)||1.6))break
    if(d>near-.03){if((stuck+=dt)>2){stops.push(s.slice(0,3)+' → '+[tx,tz]);break}}else{near=d;stuck=0}
    const want=Math.atan2(tx-s[0],s[2]-tz),e=Math.atan2(Math.sin(want-s[3]),Math.cos(want-s[3])),turn=Math.sign(e)*Math.min(Math.abs(e)*1.6,.85)*dt,lift=(tilt-s[4])*1.2*dt
    if(Math.abs(px-cx)>box.width*.42||Math.abs(py-cy)>box.height*.4){await page.mouse.up();await down()}
@@ -35,6 +35,7 @@ try{
    await page.waitForTimeout(25)
   }
  }
+ if(process.env.STILL)await canvas.screenshot({path:process.env.STILL,type:'jpeg',quality:90})
  const seconds=(Date.now()-began)/1000;await page.keyboard.up('w');await page.mouse.up();await page.waitForTimeout(1500)
  const {film,times,size}=await page.evaluate(()=>filmEnd());writeFileSync(out,Buffer.from(film,'base64'))
  const t=times.filter(v=>v>0).sort((a,b)=>a-b),q=f=>+t[Math.min(t.length-1,Math.floor(f*t.length))].toFixed(1)

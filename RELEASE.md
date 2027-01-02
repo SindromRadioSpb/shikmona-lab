@@ -1,11 +1,13 @@
-# Шикмона · 0.13.0 · От рифа до парусов
+# Шикмона · 0.14.0 · Ближе к берегу
 
-[По велодорожке к Бат-Галиму](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/cycle/photo/day) · [Рыбы над рифом](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/shoal/photo/day) · [Краб под дождём](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/crab/photo/rain) · [Метеостанция](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/weatherstation/photo/sunset) · [Яхта на закате](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/yacht/photo/sunset)
+[К прибою](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/swash/photo/day) · [Южный фасад на закате](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/rear/photo/sunset) · [Под корпусом](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/passage/walk/day) · [Опоры у воды под дождём](https://kolosei.com/play/shikmona-lab/?lang=ru#/tide/orbit/piers/photo/rain)
 
-Камера движется рядом с велосипедистом, затем останавливается у обочины. На рифе можно рассмотреть краба и две стайки рыб. На крыше института вращаются чашки анемометра. За рифом под парусом идёт крейсерская яхта.
+Здание института построено заново по размерам с фотографий. На берегу ракушечный гравий, отсканированные камни и волна, которая обрушивается у песка и оставляет стекающую пену. Холм покрыт сухой травой и кустарником. Двор между корпусами замощён, по нему можно пройти.
 
-Выберите одно из восьми мест прогулки или 32 наблюдений. Пока открывается 3D, можно менять место и освещение по снимкам. Для движения нужен WebGL 2. Чтобы остановить сопровождение, поверните камеру. Чтобы вернуться, нажмите ↺.
+Прогулка стала плавнее: на компьютере с RTX 3070 все шесть проверенных участков идут с частотой около 60 кадров/с. Память больше не растёт при возвращении из уроков. Самый первый запуск в Windows длится дольше прежнего, следующие быстрее. На физическом телефоне выпуск не проверялся.
 
-В Windows распакуйте архив целиком. Запустите `Start Reef.cmd` для проезда по велодорожке, `Start Coast.cmd` для прогулки на холме или `Start.cmd` для учебной лаборатории. В комплекте 22 практикума на трёх языках, шесть учебных PDF, минутный фильм, десять снимков 4K и 13 сравнений с версией 0.12.0.
+Все 22 практикума, 8 мест прогулки и 32 наблюдения сохранены на русском, английском и иврите. Для движения нужен WebGL 2.
 
-[Скачать для Windows x64](https://github.com/SindromRadioSpb/shikmona-lab/releases/download/v0.13.0/Metrology-Lab-0.13.0-Windows-x64.zip) · [Источники и границы реконструкции](https://github.com/SindromRadioSpb/shikmona-lab/blob/v0.13.0/docs/SHORE-LIFE.md)
+В Windows распакуйте архив целиком и запустите `Start Coast.cmd`, `Start Reef.cmd` или `Start.cmd` для учебной лаборатории. В `Сравнение.html` 31 пара кадров 0.13.0 и 0.14.0.
+
+[Скачать для Windows x64](https://github.com/SindromRadioSpb/shikmona-lab/releases/download/v0.14.0/Metrology-Lab-0.14.0-Windows-x64.zip) · [Измерения и ограничения](https://github.com/SindromRadioSpb/shikmona-lab/blob/v0.14.0/docs/WORLD-0140-RU.md)

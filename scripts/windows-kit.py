@@ -49,6 +49,17 @@ if reef:
         fresh[f'licenses/{name}.md']=root/f'docs/{name}.md'
     for name in ['cycleRoute.json','field-sources.md','facadeStudySources.md']:
         fresh[f'licenses/{name}']=root/f'lab/tide/harbor/{name}'
+stage=version=='0.14.0'
+if stage:
+    # New site, film and comparison. The teaching media stay as they are; the
+    # pictures, film and gallery of 0.13.0 move to the archive.
+    for name in ['PHOTOREAL-INSTITUTE-RU','PHOTOREAL-SHORE-RU','PHOTOREAL-LAND-RU','PHOTOREAL-LIGHT-RU','WORLD-0140-RU','SHORE-LIFE','INSTITUTE-EXTERIOR']:
+        fresh[f'licenses/{name}.md']=root/f'docs/{name}.md'
+    fresh['licenses/facadeStudySources.md']=root/'lab/tide/harbor/facadeStudySources.md'
+    fresh['Start Reef.cmd']=root/'Start Reef.cmd'
+    fresh['Начните здесь.txt']=root/'lab/start-reef.txt'
+    fresh['Shikmona.mp4']=out/'Shikmona.mp4'
+    fresh['Сравнение.html']=out/'Сравнение.html'
 packed={'.mp4','.mp3','.jpg','.png','.webp','.woff2','.glb','.pdf'}
 sha=lambda b:hashlib.sha256(b).hexdigest()
 hashes={}
@@ -60,6 +71,8 @@ with ZipFile(sys.argv[1]) as old,ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=4) 
         assert before['version']=='0.12.0'
     elif version=='0.12.0':
         assert before['version']=='0.11.0'
+    elif stage:
+        assert before['version']=='0.13.0'
 
     def put(name,data):
         hashes[name]=sha(data)
@@ -70,7 +83,13 @@ with ZipFile(sys.argv[1]) as old,ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=4) 
             data=old.read(name)
             assert sha(data)==before['files'][name]
             put('archive/0.12.0/'+name,data)
+    if stage:
+        for name,digest in before['files'].items():
+            if name in ('Shikmona.mp4','Сравнение.html','Начните здесь.txt') or name.startswith('4K/'):
+                data=old.read(name);assert sha(data)==digest
+                put('archive/0.13.0/'+name,data)
     for name,digest in before['files'].items():
+        if stage and name.startswith('4K/'):continue
         if name in fresh or name.startswith('build/lab/'):continue
         data=old.read(name)
         assert sha(data)==digest,name
@@ -79,7 +98,7 @@ with ZipFile(sys.argv[1]) as old,ZipFile(temp,'w',ZIP_DEFLATED,compresslevel=4) 
         data=file.read_bytes()
         if name=='licenses/Harbor-3D.md':
             data=data.replace(b'../../../docs/',b'')
-        if reef and name=='licenses/INSTITUTE-EXTERIOR.md':
+        if (reef or stage) and name=='licenses/INSTITUTE-EXTERIOR.md':
             data=data.replace(b'../lab/tide/harbor/',b'')
         put(name,data)
     info=dict(version=version,kit=before['kit'],runtime=before['runtime'],carriedFrom=before['version'],files=hashes)
