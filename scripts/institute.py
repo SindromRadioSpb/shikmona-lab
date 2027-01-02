@@ -145,7 +145,7 @@ for g in (g1,g2):
 # south gallery over the court, 026 and 031
 side=Side('-v',IN,-7.82,7.2);curtain(side,5.57,15.95,1.3,(7.3,9.0,10.8,12.55,14.3))
 for y in (9.05,12.62):box('concrete',-7.82,.2,3.45,IN,y-.18,y);rail([(-7.8,3.5,y),(.1,3.5,y)])
-box('concrete',-.35,.18,3.30,3.95,2.4,15.97,BEV)            # S: column on the court
+box('concrete',-.35,.18,3.30,3.95,1.5,15.97,BEV)            # S: column on the court
 # ---------------------------------------------------------------- logo core and sign
 box('concrete',-11.71,-7.82,2.0,5.96,11.6,17.63,BEV)
 rail([(-11.6,2.1,17.6),(-11.6,5.85,17.6),(-9.6,5.85,17.6)],.9,0)
@@ -184,7 +184,8 @@ curtain(Side('-v',Sv[0]+1.0,11.0,20.0),5.46,7.19,1.25,(6.4,));curtain(Side('+u',
 for u,v in ((13.5,-7.75),(20.75,-7.6),(20.75,7.0),(20.75,-.3)):box('concrete',u-.2,u+.2,v-.06,v+.3,5.4,7.2)
 box('concrete',19.3,20.65,-7.8,-6.7,-1.6,3.7,BEV);box('concrete',19.3,20.65,5.9,7.1,-1.6,3.7,BEV)      # S west pier; A its twin
 curtain(Side('-u',GL,-5.2,IN),2.6,14.1,1.42,(4.45,6.3,8.15,10.0,11.85))
-box('concrete',5.05,5.6,-2.78,-2.25,2.0,14.12,BEV)          # S: column on the court
+box('concrete',GL-.06,GL+.34,-5.3,IN,1.3,2.62,BEV);box('concrete',GL-.06,7.3,IN-.1,6.3,1.3,3.8)       # A: plinth under the glass, closed corner
+box('concrete',5.05,5.6,-2.78,-2.25,1.5,14.12,BEV)          # S: column on the court
 box('concrete',4.73,8.52,-9.37,-5.23,8.0,15.80,BEV);rail([(4.85,-9.25,15.78),(4.85,-5.4,15.78),(7.2,-5.4,15.78)],.9,0);rail([(4.85,-9.25,15.78),(8.4,-9.25,15.78)],.9,0)
 box('concrete',7.5,11.5,-6.3,-2.2,15.1,17.64,BEV)           # S: plant room
 box('concrete',5.45,8.3,-1.3,3.25,15.1,17.62,BEV);box('door',5.40,5.46,1.2,2.05,15.25,17.15);box('board',5.36,5.45,1.95,2.15,15.25,17.2)
@@ -259,17 +260,25 @@ here('concrete',-26.72,-26.44,-15.0,-10.1,1.2,2.10);here('concrete',-26.72,-22.6
 for k in range(5):here('alu',-26.60,-26.46,-14.66+1.14*k,-14.60+1.14*k,2.1,4.42,0)
 for y in (2.1,4.36):here('alu',-26.60,-26.46,-14.66,-10.1,y,y+.06,0)
 
+# ---------------------------------------------------------------- A: paved court and the floor under the building, level with the car park, in scene metres
+# The aerial view shows an even court here. Its seaward end is a quay wall with a parapet.
+COURT=[(-17.2,-25.6),(-5.6,-24.5),(-5.0,-20.6),(-6.5,-12.1),(-2.0,-11.1),(-3.5,-2.4),(-4.3,-.9),(-14.3,-2.6),(-16.3,7.7),(-5.9,9.5),(-5.0,9.7),(-5.0,13.75),(-17.2,12.65)]
+def prism(mat,side,pts,y0,y1):
+    V=lambda y:[Vector((x,-z,y)) for x,z in pts];n=len(pts)
+    put(mat,V(y1),[tuple(reversed(range(n)))]);put(side,V(y0)+V(y1),[(i,n+i,n+(i+1)%n,(i+1)%n) for i in range(n)])
+prism('paving','concrete',COURT,-1.6,1.68)
+here('concrete',-5.28,-5.0,9.55,13.8,1.6,2.62)
 # ---------------------------------------------------------------- mesh, UV, light
 scene=bpy.context.scene
 for o in list(bpy.data.objects):bpy.data.objects.remove(o)
-LIT=('concrete','awning','board','roof');ALB=dict(concrete=(.36,.35,.31),awning=(.62,.56,.42),board=(.72,.71,.67),roof=(.24,.23,.21),glass=(.05,.06,.065),dark=(.02,)*3,alu=(.5,.5,.48),galv=(.4,)*3,strut=(.45,.43,.38),cable=(.05,)*3,sign=(.03,.14,.35),door=(.05,.09,.08))
+LIT=('paving','concrete','awning','board','roof');ALB=dict(paving=(.30,.28,.24),concrete=(.36,.35,.31),awning=(.62,.56,.42),board=(.72,.71,.67),roof=(.24,.23,.21),glass=(.05,.06,.065),dark=(.02,)*3,alu=(.5,.5,.48),galv=(.4,)*3,strut=(.45,.43,.38),cable=(.05,)*3,sign=(.03,.14,.35),door=(.05,.09,.08))
 objs={}
 for name,(V,F) in MESH.items():
     me=bpy.data.meshes.new(name);me.from_pydata(V,[],F);me.validate()
     m=bpy.data.materials.new('Institute / '+name);m.use_nodes=True;b=m.node_tree.nodes['Principled BSDF'];b.inputs['Base Color'].default_value=(*ALB[name],1);b.inputs['Roughness'].default_value=.8
     me.materials.append(m);o=bpy.data.objects.new('Institute '+name,me);scene.collection.objects.link(o);objs[name]=o
     bm=bmesh.new();bm.from_mesh(me)
-    if name=='roof':                                        # single sheets: turn every one of them up
+    if name in('roof','paving'):                                        # single sheets: turn every one of them up
         bm.normal_update();bmesh.ops.reverse_faces(bm,faces=[f for f in bm.faces if f.normal.z<0])
     elif name!='glass':bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:])
     bm.to_mesh(me);bm.free()

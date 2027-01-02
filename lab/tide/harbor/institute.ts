@@ -97,6 +97,18 @@ const membrane=`
  {float lap=abs(fract(hallP.z/1.02)-.5)*1.02;diffuseColor.rgb*=1.-.28*(1.-smoothstep(.0,.03+fwidth(hallP.z),.51-lap));}
  roughnessFactor=mix(.93,.25,hallRain*smoothstep(.34,.22,pond));
 `
+// Cast slabs of the court, 1.5 m square, with sand in the joints and old damp.
+const paving=`
+ vec2 slab=hallP.xz/1.5,inSlab=fract(slab),cell=floor(slab);
+ float gap=min(min(inSlab.x,1.-inSlab.x),min(inSlab.y,1.-inSlab.y))*1.5,aa=clamp(fwidth(hallP.x)+fwidth(hallP.z),.001,.4);
+ float worn=hallTwo(hallMineral,hallP.xz,.13),grit=texture2D(hallCast,hallP.xz*1.3).g,stain=hallTwo(hallMineral,hallP.xz+9.,.047);
+ diffuseColor.rgb=vec3(.285,.268,.232)*(.90+.16*hallHash(cell))*(.72+.62*worn+.34*(grit-.23));
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.288,.208),.45*smoothstep(.34,.52,stain+.5*(grit-.23)));
+ float joint=(1.-smoothstep(.006,.014+aa,gap))*min(1.,.02/max(.004,aa));
+ diffuseColor.rgb*=1.-.46*joint;
+ float puddle=hallRain*smoothstep(.36,.24,stain);
+ diffuseColor.rgb*=1.-.38*hallRain;roughnessFactor=mix(.90-.25*hallRain,.10,puddle);
+`
 // Each pane looks into a box room: floor, ceiling, walls, blinds. Nothing is
 // drawn behind the glass, so the depth costs one short calculation per pixel.
 const glass=`
@@ -144,6 +156,7 @@ const paneLight=`
 `
 type Recipe={code:string;lit?:boolean;color?:number;rough?:number;metal?:number;env?:number;walk?:boolean}
 const recipes:Record<string,Recipe>={
+ paving:{code:paving,lit:true,walk:true},
  concrete:{code:cast,lit:true,walk:true},
  roof:{code:membrane,lit:true},
  awning:{code:sheet('vec3(.64,.575,.43)','.72'),lit:true},

@@ -105,10 +105,10 @@ export function strandStones(models:StoneModels,floor:Terrain){
  const rand=gardenRandom(1620204),normal=()=>(rand()+rand()+rand()-1.5)*1.15
  const out:Stone[]=[],cells=new Map<number,[number,number,number][]>()
  // Walking starts, the visitor's photographs, birds, lily and crab stay clear. x, z, radius in the walking frame.
- const clear=[[25.7,-64,1.5],[27.25,-62,1.3],[28,-56.5,1.9],[37.8,-97.8,1.6],[35.5,-86.3,1.7],[27,-60,1.5],[24,-58,1.5],[14,-73,1.5],[13,-60,1.5]]
+ const clear=[[25.7,-64,1.5],[27.25,-62,1.3],[28.4,-56.6,2.6,.035],[37.8,-97.8,1.6],[35.5,-86.3,1.7],[27,-60,1.5],[24,-58,1.5],[14,-73,1.5],[13,-60,1.5]]
  function put(d:number,z:number,r:number,bury:number,crowd=.60){
   const x=waterEdge(z)-d
-  if(r>.11&&clear.some(([a,b,c])=>Math.hypot(a-x,b-z)<c+r))return false
+  if(clear.some(([a,b,c,least=.11])=>r>least&&Math.hypot(a-x,b-z)<c+r))return false
   const i=Math.floor(x/2),j=Math.floor(z/2)
   for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const [u,v,w] of cells.get((i+a)*1000+j+b)??[])if(Math.hypot(u-x,v-z)<crowd*(r+w))return false
   const X=9+x*CS-z*SN,Z=6+x*SN+z*CS,y=floor(X,Z)
@@ -165,6 +165,9 @@ export function apronStones(models:StoneModels,boxes:Iterable<T.Box3>,ground:(x:
   const d=Math.max(.05,r*.6),y=ground(x,z),gx=(ground(x+d,z)-ground(x-d,z))/(2*d),gz=(ground(x,z+d)-ground(x,z-d))/(2*d)
   return new T.Vector4(y-gx*x-gz*z,gx,gz,r)
  }
+ // The registered boxes of the first model also lay under its building and car
+ // park. Only the shore keeps its blocks; the court and the yard are paved.
+ const inland=(x:number,z:number)=>x<3.5&&z>-27&&z<11.6||x<-4.3&&z<(x<-17?15.4:14.4)&&z>-27
  for(const box of boxes){
   box.getCenter(centre);box.getSize(half).multiplyScalar(.5)
   // Blocks of one to two metres: a scan stretched over a longer box turns soft.
@@ -172,7 +175,7 @@ export function apronStones(models:StoneModels,boxes:Iterable<T.Box3>,ground:(x:
   for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
    if(many&&nx*nz>3&&rand()<.16)continue
    const lx=half.x/nx*(1.04+.34*rand()),lz=half.z/nz*(1.04+.34*rand()),x=centre.x+((i+.5)/nx*2-1)*half.x+(many?(rand()-.5)*.5*half.x/nx:0),z=centre.z+((j+.5)/nz*2-1)*half.z+(many?(rand()-.5)*.5*half.z/nz:0)
-   const reach=Math.max(lx,lz);if(gap(x,z)<reach*1.05)continue
+   const reach=Math.max(lx,lz);if(gap(x,z)<reach*1.05||inland(x,z))continue
    const shape=Math.floor(rand()*SHAPES),b=models.shapes[shape][0].boundingBox!,hx=(b.max.x-b.min.x)/2,hy=(b.max.y-b.min.y)/2,hz=(b.max.z-b.min.z)/2
    // Lay the longer side of the model along the longer side of the block.
    const swap=(hx>hz)!==(lx>lz),h=Math.min(half.y*(.72+.34*rand()),reach*.95)
@@ -184,7 +187,7 @@ export function apronStones(models:StoneModels,boxes:Iterable<T.Box3>,ground:(x:
   }
   for(let i=0;i<8+8*rand();i++){
    const a=rand()*6.283,r=.05+.24*rand()**2.2,x=centre.x+Math.cos(a)*(half.x+r*.6+rand()*.35),z=centre.z+Math.sin(a)*(half.z+r*.6+rand()*.35),y=ground(x,z)
-   if(y<-.55||y>1.3||gap(x,z)<r)continue
+   if(y<-.55||y>1.3||gap(x,z)<r||inland(x,z))continue
    out.push(setStone(models,ground,x,z,r,Math.floor(rand()*SHAPES),.8+.4*rand(),.78+.28*rand(),rand()*6.283,[(rand()-.5)*.7,(rand()-.5)*.7],.16+.26*rand(),stoneTone(.2+.8*rand(),rand(),rand(),new T.Color())))
   }
  }

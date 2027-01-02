@@ -141,7 +141,9 @@ export async function surf(){
   float g=1.-f,f2=f*f,f3=f2*f;
   float x=(g*g*g*a+(3.*f3-6.*f2+4.)*b+(-3.*f3+3.*f2+3.*f+1.)*c+f3*d)/6.;
   float along=(-g*g*a+(3.*f2-4.*f)*b+(-3.*f2+2.*f+1.)*c+f2*d)*.25;
-  return (p.x-x)*inversesqrt(1.+along*along);
+  // Where the shore turns, the slope of one station must not reach out to sea.
+  float off=p.x-x;
+  return off*mix(inversesqrt(1.+along*along),1.,smoothstep(5.,40.,off));
  }
  float beachDistance(vec2 p){
   vec2 uv=seaDepthUV(p);
@@ -171,7 +173,9 @@ export async function surf(){
   float calm=(1.-smoothstep(7.,20.,d))*smoothstep(-5.,-.7,d);
   float height=calm*level*mix(1.,sheet,beach)+amp*(form-.16);
   // What the crest has done by now, also for the water it left behind.
-  float broken=beach*smoothstep(.30,.56,pack)*(1.-smoothstep(point-.35,point+.55,d-max(0.,x)))*smoothstep(-.9,.3,d-max(0.,x));
+  // The crest ends on the sand. The foam it left further out drains on.
+  float landed=max(smoothstep(-1.5,-.1,d-max(0.,x)),smoothstep(.15,.7,x))*(1.-smoothstep(1.9,2.8,x));
+  float broken=beach*smoothstep(.30,.56,pack)*(1.-smoothstep(point-.35,point+.55,d-max(0.,x)))*landed;
   return vec3(height,x,broken);
  }
  float swellPhase(vec2 p,float t){
@@ -403,7 +407,7 @@ export async function surf(){
   // Bed of the bay out to some 120 m: sand in the channels, weed on the
   // ledges. Its tone fades with depth, so the patches belong to the bottom.
   float ledges=texture2D(normalSampler,fetch/92.+vec2(.41,.17)).b*.62+texture2D(normalSampler,fetch.yx/31.+.27).b*.38;
-  float weedy=smoothstep(.46,.58,ledges);
+  float weedy=.86*smoothstep(.37,.67,ledges+.10*(longWind.b-.5));
   float showBed=exp(-.10*shelfDepth)*smoothstep(1.,7.,shoreD);
   deep=mix(deep,mix(shoalLight*vec3(1.05,1.06,.99),vec3(.016,.046,.044),weedy),showBed*mix(.45,.95,clearDay));
   vec3 base=mix(deep,vec3(.050,.12,.124)+stones*vec3(.28,.31,.20),shallow);

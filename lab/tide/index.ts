@@ -272,5 +272,6 @@ export async function showTide(host:HTMLElement,signal:AbortSignal,reduced:boole
  }catch(e){
   if(!signal.aborted){console.warn('Marine 3D',e);live.hidden=true;status.textContent='Доступны статичные ракурсы. Для вращения требуется WebGL 2.';waves.hidden=true;host.querySelector<HTMLElement>('.harbor-zoom')!.hidden=true;get('harbor-load').style.setProperty('--loaded','0')}
  }
- return ()=>app?.dispose()
+ // The page may outlive its world in the history of the browser: let go of it.
+ return ()=>{app?.dispose();app=null}
 }

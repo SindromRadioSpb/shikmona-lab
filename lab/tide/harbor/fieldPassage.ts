@@ -52,6 +52,9 @@ export function cutPassageDaylight(model:T.Object3D){
 export function trimPassageHeads(passage:T.Object3D){
  const box=new T.Box3(new T.Vector3(-30,3.74,-40),new T.Vector3(40,9,40))
  cutSiteVolume(passage,box,[[0,1,0,-box.min.y]],'passageHeads')
+ // Its old ceiling reached into what the survey shows as the open court: end at the glass line u = 6.4.
+ const c=Math.cos(Math.PI/18),s=Math.sin(Math.PI/18)
+ cutSiteVolume(passage,new T.Box3(new T.Vector3(-40,-3,-14),new T.Vector3(4,9,4)),[[-c,0,-s,6.4-9.14-1.5*c-s]],'passageCourt')
 }
 
 export function outsidePassageWall(eye:T.Vector3){

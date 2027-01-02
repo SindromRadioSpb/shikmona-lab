@@ -392,6 +392,9 @@ export function coastField(gl:T.WebGLRenderer,assets:Assets,ground:T.Mesh,solids
    float arrive=smoothstep(${(from*.74).toFixed(1)},${(from*1.2).toFixed(1)},eyeRange)${out?`*(1.-smoothstep(${(out*.86).toFixed(1)},${(out*1.35).toFixed(1)},eyeRange))`:''};
    float size=${grow.toFixed(2)}*fade*keep*arrive;
    fieldRise=clamp(position.y/.55,0.,1.);transformed.xz=turn*transformed.xz*(.9+.35*lot)*(.5+.5*rim);transformed.y*=stature${level?'*.74':''};transformed*=size;${stemMotion}
+   // Lay the foot of a card along the slope. Level feet read as terraces on the tell.
+   vec2 rise=clamp(vec2(siteAt(home+vec2(.8,0.)).x-siteAt(home-vec2(.8,0.)).x,siteAt(home+vec2(0.,.8)).x-siteAt(home-vec2(0.,.8)).x)/1.6,-.8,.8);
+   transformed.y+=dot(rise,transformed.xz);
    transformed+=vec3(home.x,site.x-.02,home.y);`,`
    vec2 texels=vMapUv*vec2(textureSize(map,0));float blur=max(0.,.5*log2(max(dot(dFdx(texels),dFdx(texels)),dot(dFdy(texels),dFdy(texels)))));
    diffuseColor.a=min(1.,diffuseColor.a*(1.+.42*blur));

@@ -6,7 +6,7 @@ import {WalkSurface} from './navigation'
 describe('Thickets of the shore',()=>{
  it('keep the walking wall inside the leaves all the way round',()=>{
   // The smallest edge plant roots .55 m inside and is .78 m in radius.
-  for(const t of thickets)for(const [x,z] of hedgeWall(t,.65))expect(thicketDepth(x,z)).toBeGreaterThan(-.23)
+  for(const t of thickets)for(const [x,z] of hedgeWall(t,.25))expect(thicketDepth(x,z)).toBeGreaterThan(-.23)
  })
  it('leave every observation point and its foreground open',()=>{
   for(const {eye} of Object.values(viewpoints))expect(thicketDepth(eye[0],eye[2])).toBeLessThan(-.8)

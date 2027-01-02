@@ -53,7 +53,7 @@ export function fence(nav:WalkSurface,a:[number,number],b:[number,number],ya:num
 }
 /** A continuous wall just inside the leaves, rounded so that nobody snags. */
 export function raiseHedge(nav:WalkSurface,t:Thicket,floor:(x:number,z:number)=>number){
- const wall=hedgeWall(t,.65)
+ const wall=hedgeWall(t,.25)
  wall.forEach((a,i)=>{const b=wall[(i+1)%wall.length];fence(nav,a,b,floor(...a)-.6,floor(...b)-.6,3.4)})
 }
 /** Sight lines of the observation points that low growth must respect. */
