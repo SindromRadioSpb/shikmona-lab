@@ -36,6 +36,21 @@ export async function coastalAir(compact:boolean,clock:{value:number}){
    uniform sampler2D hemisphere;
    uniform float skyYaw,clearSky,skyTime,scale,lowSun;
    uniform vec3 sunAxis;
+   // Eight bits of a log scale step by two per cent and WebP prints its blocks
+   // into the clear sky. Where the surroundings differ by no more than such a
+   // step there is nothing but a gradient: take their mean. Cloud stays exact.
+   vec3 smoothSky(vec2 st,vec2 dx,vec2 dy){
+    vec3 here=textureGrad(hemisphere,st,dx,dy).rgb,sum=here,low=here,high=here;
+    float turn=6.2832*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    vec2 o=vec2(cos(turn),sin(turn)),texel=1./vec2(textureSize(hemisphere,0));
+    for(int i=0;i<4;i++){
+     vec3 c=textureGrad(hemisphere,st+o*texel*(i<2?7.:17.),dx,dy).rgb;
+     sum+=c;low=min(low,c);high=max(high,c);
+     o=i==1?vec2(-o.y,o.x):-o;
+    }
+    vec3 spread=high-low;
+    return mix(sum*.2,here,smoothstep(.014,.030,max(spread.r,max(spread.g,spread.b))));
+   }
    void main(){
     vec3 d=normalize(look);
     float mu=max(0.,dot(d,sunAxis));
@@ -57,7 +72,7 @@ export async function coastalAir(compact:boolean,clock:{value:number}){
     // Wrapped derivatives protect the panorama seam at a grazing angle.
     vec2 dx=dFdx(st),dy=dFdy(st);
     dx.x-=round(dx.x);dy.x-=round(dy.x);
-    vec3 radiance=(exp2(8.*textureGrad(hemisphere,st,dx,dy).rgb)-1.)/12.;
+    vec3 source=(exp2(8.*smoothSky(st,dx,dy))-1.)/12.,radiance=source;
     // The sea and Carmel fade into exactly this colour at the horizon.
     vec3 haze=coastalHorizon(normalize(vec3(d.x,max(d.y,0.),d.z)),clearSky,lowSun);
     float horizon=1.-smoothstep(-.02,.085,d.y);
@@ -69,14 +84,13 @@ export async function coastalAir(compact:boolean,clock:{value:number}){
     float blue=smoothstep(.12,.55,(radiance.b-radiance.r)/max(.001,radiance.b));
     // Close to the sun the panorama is white haze. Keep its own hue there.
     blue*=1.-smoothstep(.45,.9,mu);
-    radiance*=mix(vec3(.87,.99,1.085),mix(vec3(1.1),vec3(1.52,1.60,1.46),blue),clearSky)*scale;
+    radiance*=mix(vec3(.87,.99,1.085),mix(vec3(1.07,1.10,1.11),vec3(1.43,1.66,1.49),blue),clearSky)*scale;
     // Sunlit cloud tops reach twenty times the blue. Fold them under the
     // white point of the film so that they keep their relief.
     float crest=max(radiance.r,max(radiance.g,radiance.b));
     radiance*=crest>.8?(.8+1.5*(1.-exp(-(crest-.8)/1.5)))/crest:1.;
     radiance=mix(radiance,haze,horizon*.72+.06*air);
     if(lowSun>.5){
-     vec3 source=(exp2(8.*textureGrad(hemisphere,st,dx,dy).rgb)-1.)/12.;
      // The warm horizon is balanced independently of the cool zenith.
      float gold=pow(mu,9.);
      float broad=pow(mu,2.3);
