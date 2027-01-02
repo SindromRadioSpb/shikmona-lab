@@ -1,0 +1,476 @@
+{
+ "version": "0.15.0",
+ "desktop": {
+  "mode": "desktop",
+  "coldMs": 17301,
+  "transferMB": 67.8,
+  "route": {
+   "beach walk": {
+    "fps": 58.7,
+    "p95": 16.8,
+    "low1": 27.6,
+    "calls": 484,
+    "tris": 8274959,
+    "n": 550
+   },
+   "court walk": {
+    "fps": 60,
+    "p95": 16.8,
+    "low1": 59.5,
+    "calls": 462,
+    "tris": 8167495,
+    "n": 431
+   },
+   "entrance rain": {
+    "fps": 60,
+    "p95": 16.8,
+    "low1": 59.5,
+    "calls": 602,
+    "tris": 12126700,
+    "n": 370
+   },
+   "park sunset": {
+    "fps": 60,
+    "p95": 16.8,
+    "low1": 59.4,
+    "calls": 512,
+    "tris": 9104697,
+    "n": 369
+   },
+   "facade view": {
+    "fps": 60,
+    "p95": 16.8,
+    "low1": 59.5,
+    "calls": 472,
+    "tris": 8330994,
+    "n": 240
+   },
+   "cycle view": {
+    "fps": 60,
+    "p95": 16.8,
+    "low1": 59.5,
+    "calls": 596,
+    "tris": 8794397,
+    "n": 301
+   }
+  },
+  "textureMB": 1303,
+  "bufferMB": 134,
+  "errors": [],
+  "warmMs": 7046
+ },
+ "desktopBusy": {
+  "mode": "desktop",
+  "coldMs": 19193,
+  "transferMB": 67.8,
+  "route": {
+   "beach walk": {
+    "fps": 57.9,
+    "p95": 16.8,
+    "low1": 24,
+    "calls": 484,
+    "tris": 8274243,
+    "n": 557
+   },
+   "court walk": {
+    "fps": 60,
+    "p95": 16.8,
+    "low1": 59.1,
+    "calls": 462,
+    "tris": 8167015,
+    "n": 436
+   },
+   "entrance rain": {
+    "fps": 58.5,
+    "p95": 16.8,
+    "low1": 30,
+    "calls": 533,
+    "tris": 9477006,
+    "n": 380
+   },
+   "park sunset": {
+    "fps": 59.4,
+    "p95": 16.8,
+    "low1": 29.9,
+    "calls": 511,
+    "tris": 9071649,
+    "n": 376
+   },
+   "facade view": {
+    "fps": 60,
+    "p95": 16.8,
+    "low1": 59.2,
+    "calls": 472,
+    "tris": 8330994,
+    "n": 241
+   },
+   "cycle view": {
+    "fps": 51.5,
+    "p95": 33.4,
+    "low1": 29.9,
+    "calls": 596,
+    "tris": 8793951,
+    "n": 260
+   }
+  },
+  "textureMB": 1300,
+  "bufferMB": 134,
+  "errors": [],
+  "warmMs": 8807
+ },
+ "touchEmulation": {
+  "mode": "touch emulation",
+  "coldMs": 29624,
+  "transferMB": 59,
+  "route": {
+   "beach walk": {
+    "fps": 31,
+    "p95": 33.5,
+    "low1": 20,
+    "calls": 430,
+    "tris": 5917890,
+    "n": 292
+   },
+   "court walk": {
+    "fps": 30.6,
+    "p95": 33.4,
+    "low1": 29.9,
+    "calls": 390,
+    "tris": 5476309,
+    "n": 220
+   },
+   "entrance rain": {
+    "fps": 31,
+    "p95": 33.5,
+    "low1": 24,
+    "calls": 559,
+    "tris": 8793209,
+    "n": 195
+   },
+   "park sunset": {
+    "fps": 31,
+    "p95": 33.4,
+    "low1": 23.9,
+    "calls": 580,
+    "tris": 7652857,
+    "n": 191
+   },
+   "facade view": {
+    "fps": 30,
+    "p95": 33.5,
+    "low1": 29.8,
+    "calls": 418,
+    "tris": 5681042,
+    "n": 120
+   },
+   "cycle view": {
+    "fps": 30,
+    "p95": 33.5,
+    "low1": 29.8,
+    "calls": 526,
+    "tris": 6798300,
+    "n": 150
+   }
+  },
+  "textureMB": 870,
+  "bufferMB": 125,
+  "errors": [],
+  "warmMs": 14099
+ },
+ "desktop0140": {
+  "mode": "desktop",
+  "coldMs": 16966,
+  "transferMB": 67.5,
+  "route": {
+   "beach walk": {
+    "fps": 59.9,
+    "p95": 16.8,
+    "low1": 51.2,
+    "calls": 475,
+    "tris": 8275484,
+    "n": 561
+   },
+   "court walk": {
+    "fps": 60,
+    "p95": 16.8,
+    "low1": 59.4,
+    "calls": 453,
+    "tris": 8167522,
+    "n": 432
+   },
+   "entrance rain": {
+    "fps": 60,
+    "p95": 16.8,
+    "low1": 59.3,
+    "calls": 590,
+    "tris": 12084016,
+    "n": 372
+   },
+   "park sunset": {
+    "fps": 60,
+    "p95": 16.8,
+    "low1": 59.5,
+    "calls": 503,
+    "tris": 9105116,
+    "n": 369
+   },
+   "facade view": {
+    "fps": 60,
+    "p95": 16.8,
+    "low1": 59.5,
+    "calls": 463,
+    "tris": 8330985,
+    "n": 240
+   },
+   "cycle view": {
+    "fps": 59.8,
+    "p95": 16.8,
+    "low1": 44.7,
+    "calls": 587,
+    "tris": 8794252,
+    "n": 300
+   }
+  },
+  "textureMB": 1273,
+  "bufferMB": 134,
+  "errors": [],
+  "warmMs": 7994
+ },
+ "touch0140": {
+  "mode": "touch emulation",
+  "coldMs": 26929,
+  "transferMB": 59,
+  "route": {
+   "beach walk": {
+    "fps": 30.5,
+    "p95": 33.4,
+    "low1": 18,
+    "calls": 430,
+    "tris": 5882328,
+    "n": 284
+   },
+   "court walk": {
+    "fps": 31,
+    "p95": 33.4,
+    "low1": 29.9,
+    "calls": 390,
+    "tris": 5477069,
+    "n": 223
+   },
+   "entrance rain": {
+    "fps": 30.3,
+    "p95": 33.4,
+    "low1": 29.9,
+    "calls": 560,
+    "tris": 8803583,
+    "n": 185
+   },
+   "park sunset": {
+    "fps": 30.7,
+    "p95": 33.4,
+    "low1": 29.9,
+    "calls": 580,
+    "tris": 7654767,
+    "n": 188
+   },
+   "facade view": {
+    "fps": 30,
+    "p95": 33.4,
+    "low1": 29.9,
+    "calls": 418,
+    "tris": 5681042,
+    "n": 121
+   },
+   "cycle view": {
+    "fps": 30,
+    "p95": 33.4,
+    "low1": 29.9,
+    "calls": 526,
+    "tris": 6798636,
+    "n": 151
+   }
+  },
+  "textureMB": 863,
+  "bufferMB": 125,
+  "errors": [],
+  "warmMs": 12598
+ },
+ "repeat0140": [
+  {
+   "mode": "desktop",
+   "coldMs": 17143,
+   "transferMB": 67.5,
+   "route": {
+    "beach walk": {
+     "fps": 59.9,
+     "p95": 16.8,
+     "low1": 51.2,
+     "calls": 475,
+     "tris": 8276859,
+     "n": 562
+    },
+    "court walk": {
+     "fps": 60,
+     "p95": 16.8,
+     "low1": 59.5,
+     "calls": 453,
+     "tris": 8167032,
+     "n": 433
+    },
+    "entrance rain": {
+     "fps": 60,
+     "p95": 16.8,
+     "low1": 59.5,
+     "calls": 593,
+     "tris": 12128575,
+     "n": 371
+    },
+    "park sunset": {
+     "fps": 60,
+     "p95": 16.8,
+     "low1": 59.4,
+     "calls": 503,
+     "tris": 9090445,
+     "n": 371
+    },
+    "facade view": {
+     "fps": 60,
+     "p95": 16.8,
+     "low1": 59.3,
+     "calls": 463,
+     "tris": 8330985,
+     "n": 241
+    },
+    "cycle view": {
+     "fps": 60,
+     "p95": 16.8,
+     "low1": 59.5,
+     "calls": 587,
+     "tris": 8794388,
+     "n": 301
+    }
+   },
+   "textureMB": 1273,
+   "bufferMB": 134,
+   "errors": []
+  },
+  {
+   "mode": "desktop",
+   "coldMs": 17454,
+   "transferMB": 67.5,
+   "route": {
+    "beach walk": {
+     "fps": 59.2,
+     "p95": 16.8,
+     "low1": 27.7,
+     "calls": 475,
+     "tris": 8275336,
+     "n": 559
+    },
+    "court walk": {
+     "fps": 60,
+     "p95": 16.8,
+     "low1": 59.5,
+     "calls": 453,
+     "tris": 8190397,
+     "n": 431
+    },
+    "entrance rain": {
+     "fps": 60,
+     "p95": 16.8,
+     "low1": 59.5,
+     "calls": 593,
+     "tris": 12124304,
+     "n": 369
+    },
+    "park sunset": {
+     "fps": 60,
+     "p95": 16.8,
+     "low1": 59.5,
+     "calls": 503,
+     "tris": 9105276,
+     "n": 369
+    },
+    "facade view": {
+     "fps": 60,
+     "p95": 16.7,
+     "low1": 59.5,
+     "calls": 463,
+     "tris": 8330985,
+     "n": 241
+    },
+    "cycle view": {
+     "fps": 60,
+     "p95": 16.8,
+     "low1": 59.5,
+     "calls": 587,
+     "tris": 8794252,
+     "n": 301
+    }
+   },
+   "textureMB": 1273,
+   "bufferMB": 134,
+   "errors": []
+  }
+ ],
+ "repeat0150": [
+  {
+   "mode": "desktop",
+   "coldMs": 17605,
+   "transferMB": 67.8,
+   "route": {
+    "beach walk": {
+     "fps": 59.8,
+     "p95": 16.8,
+     "low1": 44.8,
+     "calls": 484,
+     "tris": 8275639,
+     "n": 560
+    },
+    "court walk": {
+     "fps": 60,
+     "p95": 16.8,
+     "low1": 58.8,
+     "calls": 462,
+     "tris": 8167531,
+     "n": 433
+    },
+    "entrance rain": {
+     "fps": 60,
+     "p95": 16.8,
+     "low1": 59.5,
+     "calls": 601,
+     "tris": 12095726,
+     "n": 376
+    },
+    "park sunset": {
+     "fps": 60,
+     "p95": 16.8,
+     "low1": 59.5,
+     "calls": 512,
+     "tris": 9109477,
+     "n": 370
+    },
+    "facade view": {
+     "fps": 60,
+     "p95": 16.8,
+     "low1": 59.5,
+     "calls": 472,
+     "tris": 8330994,
+     "n": 240
+    },
+    "cycle view": {
+     "fps": 60,
+     "p95": 16.8,
+     "low1": 59.5,
+     "calls": 596,
+     "tris": 8794261,
+     "n": 300
+    }
+   },
+   "textureMB": 1303,
+   "bufferMB": 134,
+   "errors": []
+  }
+ ]
+}
